@@ -187,6 +187,7 @@ internal sealed partial class BarSettings
     public bool WindowPeek { get; set; } = true;       // resting on a window's picture in the bar's preview shows that window, the others veiled
     public bool HideBanners { get; set; }              // Do Not Disturb: no system banners, notifications still become cards
     public bool RemoteVisible { get; set; }            // remote-control apps see Atrium; the glass shows the wallpaper
+    public bool RemoteAuto { get; set; } = true;
     public bool PauseDuringGames { get; set; }         // suspend Atrium while a game runs; resume when it exits
     public bool WinKeyStart { get; set; }              // the Windows key alone opens Atrium's start menu
     public bool WinNumbers { get; set; }               // Win + 1..9, 0 open the bar's apps
@@ -318,7 +319,7 @@ internal sealed partial class BarSettings
         WidgetLocationCoords == o.WidgetLocationCoords && WidgetLocationTimezone == o.WidgetLocationTimezone &&
         HideTaskbar == o.HideTaskbar && HideTaskbarKeepWindow == o.HideTaskbarKeepWindow && GenieMinimize == o.GenieMinimize && GenieSpeed == o.GenieSpeed &&
         WindowPeek == o.WindowPeek && HideBanners == o.HideBanners &&
-        RemoteVisible == o.RemoteVisible && PauseDuringGames == o.PauseDuringGames &&
+        RemoteVisible == o.RemoteVisible && RemoteAuto == o.RemoteAuto && PauseDuringGames == o.PauseDuringGames &&
         WinKeyStart == o.WinKeyStart && WinNumbers == o.WinNumbers &&
         StartOnLogin == o.StartOnLogin && StartupMode == o.StartupMode && AutoUpdate == o.AutoUpdate &&
         DockDisplayMode == o.DockDisplayMode && DockDisplayDelay == o.DockDisplayDelay && DockDisplay == o.DockDisplay && DesktopDisplay == o.DesktopDisplay &&

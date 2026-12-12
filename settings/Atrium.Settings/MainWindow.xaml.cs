@@ -535,6 +535,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         s.ShowTray = TraySwitch.IsOn;
         s.TrayHost = TrayHostSwitch.IsOn;
+        MainSystem.RefreshRemoteNote(s.TrayHost);
         s.ShowStatus = StatusSwitch.IsOn;
         s.ShowNotifications = NotificationsSwitch.IsOn;
         s.ShowDesktop = DesktopSwitch.IsOn;

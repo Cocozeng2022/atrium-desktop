@@ -522,6 +522,7 @@ void HandleTrayIconsMessage(HWND h, WPARAM w)
         }
         return;
     }
+    SyncRemoteCompatibility();
     if (g_app.trayPanel)
         g_app.trayPanel->Refresh();
     ForMenuBars([](MenuBar& bar) { bar.TrayChanged(); });
@@ -618,6 +619,31 @@ void HandleUsbMessage()
     g_app.notes->Post(std::move(notice));
 }
 
+void HandleStatusTimer()
+{
+    if (g_app.rustDesk.releaseAt)
+        SyncRemoteCompatibility();
+    std::erase_if(g_app.drainingBars, [](const auto& bar) { return bar->WaitStopRendering(0); });
+    if (!g_app.trayAdded)
+        AddTrayIcon();
+    if (g_app.guard && WaitForSingleObject(g_app.guard, 0) == WAIT_OBJECT_0) {
+        Log(L"guard: it went away; started again");
+        EnsureGuard(g_app.guard);
+    }
+    if (!g_app.gamePause.paused)
+        UpdateStatus();
+    ApplyTrayHostSetting(g_app.tray.get(), g_app.displaySettings.trayHost && g_app.shellReady); // one that failed is tried again
+    if (g_app.chrome)
+        g_app.chrome->Enforce();
+    static ULONGLONG lastPruneAt = 0;
+    const ULONGLONG now = GetTickCount64();
+    if ((!g_app.messengerSources.empty() || !RecentQqFlashes().empty()) && now - lastPruneAt >= 30000) {
+        lastPruneAt = now;
+        PruneDeadMessengerPids(now);
+    }
+    SyncGamePause(false, true);
+}
+
 bool HandleHostTimer(HWND h, WPARAM w)
 {
     if (w == kCaptureResumeTimer) {
@@ -630,26 +656,17 @@ bool HandleHostTimer(HWND h, WPARAM w)
     }
     if (w == kReadyTimer)
         return TrySignalReadyEvent(h), true;
+    if (w == kUuTimer) {
+        if (g_app.pollUu && !g_app.gamePause.paused && !g_app.gamePauseUpdating) {
+            const bool previous = g_app.uu.active;
+            if (g_app.uu.Update(UuWindows::Present(), GetTickCount64()) != previous)
+                Log(L"core: UU indicator %s", g_app.uu.active ? L"on" : L"off");
+            SyncRemoteCompatibility();
+        }
+        return true;
+    }
     if (w == kStatusTimer) {
-        std::erase_if(g_app.drainingBars, [](const auto& bar) { return bar->WaitStopRendering(0); });
-        if (!g_app.trayAdded)
-            AddTrayIcon();
-        if (g_app.guard && WaitForSingleObject(g_app.guard, 0) == WAIT_OBJECT_0) {
-            Log(L"guard: it went away; started again");
-            EnsureGuard(g_app.guard);
-        }
-        if (!g_app.gamePause.paused)
-            UpdateStatus();
-        ApplyTrayHostSetting(g_app.tray.get(), g_app.displaySettings.trayHost && g_app.shellReady); // one that failed is tried again
-        if (g_app.chrome)
-            g_app.chrome->Enforce();
-        static ULONGLONG lastPruneAt = 0;
-        const ULONGLONG now = GetTickCount64();
-        if ((!g_app.messengerSources.empty() || !RecentQqFlashes().empty()) && now - lastPruneAt >= 30000) {
-            lastPruneAt = now;
-            PruneDeadMessengerPids(now);
-        }
-        SyncGamePause(false, true);
+        HandleStatusTimer();
         return true;
     }
     if (w == kMessengerTimer) {

@@ -1,6 +1,8 @@
 #include "motion.h"
 #include "settings.h"
 #include "shell/displays.h"
+#include "shell/rustdesk_session.h"
+#include "shell/uu_session.h"
 #include "shell/system_chrome.h"
 #include "shell/task_model.h"
 #include "ui/notification_layout.h"
@@ -20,6 +22,52 @@
 using namespace atrium;
 
 namespace {
+
+TEST(RustDesk, SessionIndicatorAndDisconnectGrace)
+{
+    EXPECT_FALSE(RustDeskSessionTip(L"rustdesk.exe", L"RustDesk Service is running"));
+    EXPECT_FALSE(RustDeskSessionTip(L"another.exe", L"RustDesk - Ready\n1 sessions"));
+    EXPECT_FALSE(RustDeskSessionTip(L"rustdesk.exe", L"RustDesk - Ready\n0 sessions"));
+    EXPECT_TRUE(RustDeskSessionTip(L"C:\\Apps\\RustDesk.exe", L"RustDesk - Ready\n1 sessions"));
+    EXPECT_TRUE(RustDeskSessionTip(L"rustdesk.exe", L"RustDesk - 就绪\r\n2 个会话"));
+    RustDeskSession s;
+    EXPECT_FALSE(s.Update(false, true, 0));
+    EXPECT_TRUE(s.Update(true, true, 100));
+    EXPECT_TRUE(s.Update(true, false, 200));
+    EXPECT_TRUE(s.Update(true, false, 5199));
+    EXPECT_TRUE(s.Update(true, true, 5200));
+    EXPECT_TRUE(s.Update(true, false, 6000));
+    EXPECT_FALSE(s.Update(true, false, 11000));
+    EXPECT_TRUE(s.Update(true, true, 11100));
+    EXPECT_FALSE(s.Update(false, true, 11200));
+}
+
+TEST(UuRemote, HiddenToolOnly)
+{
+    EXPECT_TRUE(UuWindows::HiddenTool(L"Qt51519QWindowToolSaveBits", false));
+    EXPECT_TRUE(UuWindows::HiddenTool(L"Qt682QWindowToolSaveBits", false));
+    EXPECT_FALSE(UuWindows::HiddenTool(L"Qt51519QWindowToolSaveBits", true));
+    EXPECT_FALSE(UuWindows::HiddenTool(L"Qt51519QWindowToolTipSaveBits", false));
+    EXPECT_FALSE(UuWindows::HiddenTool(L"Qt51519QWindowPopupSaveBits", false));
+    EXPECT_FALSE(UuWindows::HiddenTool(L"QtQWindowToolSaveBits", false));
+}
+
+TEST(UuRemote, TwoConnectionsAndInterruptions)
+{
+    UuSession uu;
+    for (uint64_t t = 0; t < 116; ++t) {
+        const bool present = (16 <= t && t < 49) || (64 <= t && t < 96);
+        const bool expected = (18 <= t && t < 54) || (66 <= t && t < 101);
+        EXPECT_EQ(uu.Update(present, t * 1000), expected) << t;
+    }
+    EXPECT_FALSE(uu.Update(true, 116000));
+    EXPECT_FALSE(uu.Update(false, 117000));
+    EXPECT_FALSE(uu.Update(true, 118000));
+    EXPECT_FALSE(uu.Update(true, 130000));
+    EXPECT_TRUE(uu.Update(true, 132000));
+    EXPECT_TRUE(uu.Update(false, 133000));
+    EXPECT_TRUE(uu.Update(true, 134000));
+}
 
 bool NormalizerRequire(bool condition, const char* message)
 {
@@ -50,7 +98,13 @@ void CheckClockAndBadgeSettings(Settings& settings, Settings& parsed)
     {
         Settings remote;
         remote.remoteVisible = true;
+        remote.remoteAuto = false;
         EXPECT_TRUE(Settings::FromJson(remote.ToJson(), Settings{}, parsed) && parsed.remoteVisible) << "remote-control mode survives saving";
+        EXPECT_FALSE(parsed.remoteAuto);
+        EXPECT_TRUE(Settings{}.remoteAuto);
+        EXPECT_TRUE(Settings::FromJson(LR"({"rustDeskAuto":false,"uuAuto":false})", Settings{}, parsed) && !parsed.remoteAuto);
+        EXPECT_TRUE(Settings::FromJson(LR"({"uuAuto":true})", remote, parsed) && parsed.remoteAuto);
+        EXPECT_TRUE(Settings::FromJson(LR"({"rustDeskAuto":true,"remoteAuto":false})", Settings{}, parsed) && !parsed.remoteAuto);
     }
     EXPECT_TRUE(Settings::FromJson(LR"({"showClockSeconds":true})", settings, parsed) && parsed.showClockSeconds && parsed.showClock)
         << "clock seconds toggle independently of the clock";

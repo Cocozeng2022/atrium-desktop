@@ -343,8 +343,38 @@ void FinishGamePauseResume()
         PostMessageW(g_app.host, WM_UPDATE_READY, 0, 0);
 }
 
-void ApplyEffectiveSettings(const Settings& s, bool refreshDisplays)
+bool RemoteForSession(const Settings& s)
 {
+    const bool enabled = s.remoteAuto && !s.remoteVisible && s.trayHost;
+    const bool present = enabled && g_app.tray && std::ranges::any_of(g_app.tray->Icons(), [](const TrayIcon& icon) {
+                             return !icon.hostKey.empty() && icon.trustedIdentity && RustDeskSessionTip(icon.exe, icon.tip);
+                         });
+    const bool previous = g_app.rustDesk.active;
+    const bool automatic = g_app.rustDesk.Update(enabled, present, GetTickCount64());
+    if (previous != automatic)
+        Log(L"core: RustDesk indicator %s", automatic ? L"on" : L"off");
+    return s.remoteVisible || automatic || (s.remoteAuto && g_app.uu.active);
+}
+
+void ApplyEffectiveSettings(Settings s, bool refreshDisplays)
+{
+    const bool pollUu = s.remoteAuto && !s.remoteVisible;
+    if (pollUu != g_app.pollUu) {
+        if (pollUu) {
+            g_app.pollUu = SetTimer(g_app.host, kUuTimer, 1000, nullptr) != 0;
+            if (g_app.pollUu)
+                g_app.uu.Update(UuWindows::Present(), GetTickCount64());
+            else
+                Log(L"core: UU detection timer unavailable");
+        } else {
+            KillTimer(g_app.host, kUuTimer);
+            g_app.pollUu = false;
+            if (g_app.uu.active)
+                Log(L"core: UU indicator off (disabled)");
+            g_app.uu = {};
+        }
+    }
+    s.remoteVisible = RemoteForSession(s); // never save a transient connection as a manual override
     if (SetLanguage(s.language)) {
         if (g_app.widgets)
             g_app.widgets->ReloadLanguage();
@@ -471,6 +501,20 @@ void SyncGamePause(bool manualResume, bool fromTimer, const std::vector<TaskItem
 }
 
 void ResumeFromGamePause() { SyncGamePause(true); }
+
+void SyncRemoteCompatibility()
+{
+    if (!g_app.displaysReady || (!g_app.userSettings.remoteAuto || g_app.userSettings.remoteVisible) || g_app.gamePauseUpdating || g_app.gamePause.paused)
+        return;
+    const bool remote = RemoteForSession(g_app.userSettings);
+    if (remote == RemoteVisible())
+        return;
+    g_app.displaySettings.remoteVisible = remote;
+    SetRemoteVisible(remote);
+    RefreshCaptureExclusion();
+    ForBars([](Bar& bar) { bar.Apply(g_app.displaySettings); });
+    Log(L"core: automatic compatibility %s (RustDesk=%d UU=%d)", remote ? L"on" : L"off", g_app.rustDesk.active, g_app.uu.active);
+}
 
 void ApplyShellSettings(const Settings& s)
 {

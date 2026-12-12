@@ -51,7 +51,8 @@ public sealed partial class SystemPage : UserControl
         HideBannersSwitch.IsOn = s.HideBanners;
         WinKeySwitch.IsOn = s.WinKeyStart;
         WinNumbersSwitch.IsOn = s.WinNumbers;
-        RemoteVisibleSwitch.IsOn = s.RemoteVisible;
+        (s.RemoteVisible ? RemoteAlways : s.RemoteAuto ? RemoteAuto : RemoteOff).IsChecked = true;
+        RefreshRemoteNote(s.TrayHost);
         PauseDuringGamesSwitch.IsOn = s.PauseDuringGames;
         StartupSwitch.IsOn = s.StartOnLogin;
         UpdateStartupMethodState(s);
@@ -118,7 +119,33 @@ public sealed partial class SystemPage : UserControl
     private void OnHideBannersToggled(object sender, RoutedEventArgs e) => Apply(s => s.HideBanners = HideBannersSwitch.IsOn);
     private void OnWinKeyToggled(object sender, RoutedEventArgs e) => Apply(s => s.WinKeyStart = WinKeySwitch.IsOn);
     private void OnWinNumbersToggled(object sender, RoutedEventArgs e) => Apply(s => s.WinNumbers = WinNumbersSwitch.IsOn);
-    private void OnRemoteVisibleToggled(object sender, RoutedEventArgs e) => Apply(s => s.RemoteVisible = RemoteVisibleSwitch.IsOn);
+    private void OnModeRowSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool stacked = e.NewSize.Width < 440;
+        Grid.SetColumn(RemoteMode, stacked ? 0 : 1);
+        Grid.SetRow(RemoteMode, stacked ? 1 : 0);
+        RemoteMode.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        RemoteMode.Margin = new Thickness(0, stacked ? 10 : 0, 0, 0);
+    }
+
+    internal void RefreshRemoteNote(bool trayHost)
+    {
+        RemoteNote.Text = RemoteAlways.IsChecked == true
+            ? Loc.T("Keep Atrium visible during remote access, recording and screen sharing.")
+            : RemoteAuto.IsChecked != true ? Loc.T("Some remote apps may miss the taskbar.")
+            : trayHost ? Loc.T("Detect RustDesk and UU Remote. Keep the RustDesk tray icon visible.")
+            : Loc.T("Detects UU Remote only. To detect RustDesk too, enable Host tray icons and show the RustDesk tray icon.");
+    }
+
+    private void OnRemoteModeChanged(object sender, RoutedEventArgs e)
+    {
+        Apply(s =>
+        {
+            s.RemoteVisible = RemoteAlways.IsChecked == true;
+            s.RemoteAuto = RemoteAuto.IsChecked == true;
+            RefreshRemoteNote(s.TrayHost);
+        });
+    }
     private void OnPauseDuringGamesToggled(object sender, RoutedEventArgs e) => Apply(s => s.PauseDuringGames = PauseDuringGamesSwitch.IsOn);
     private void OnAdminActionClicked(object sender, RoutedEventArgs e) => AdminActionClicked?.Invoke(sender, e);
 }
