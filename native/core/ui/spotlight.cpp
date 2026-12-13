@@ -23,20 +23,33 @@ namespace atrium {
 namespace {
 
 // The field and the rows (DIP), after macOS's Spotlight.
-constexpr float kW = 680, kFieldH = 56, kFieldText = 22, kGlyphX = 20, kTextX = 54;
-constexpr float kRowH = 38, kHeaderH = 26, kListPad = 6, kMaxList = 440, kIcon = 24, kRowInset = 8;
-constexpr float kFromTop = 0.2f; // of the work area, where the field sits
+constexpr float kW = 760, kFieldH = 56, kFieldText = 22, kGlyphX = 20, kTextX = 54;
+constexpr float kRowH = 38, kHeaderH = 26, kListPad = 6, kMaxList = 600, kFooterH = 28, kIcon = 24, kRowInset = 10;
+constexpr float kFromTop = 0.14f; // of the work area, where the field sits
 constexpr UINT kQueryDelayMs = 40; // the files are asked once the typing pauses this long
-constexpr size_t kFilesMax = 60;
-constexpr size_t kMaxApps = 7, kMaxSettings = 4, kMaxFolders = 4, kMaxFiles = 10;
-constexpr size_t kScopedApps = 80, kScopedSettings = 60, kScopedFolders = 12, kScopedFiles = 48; // one kind asked for
+constexpr size_t kFilesMax = 200;
+constexpr size_t kMaxApps = 7, kMaxSettings = 4, kMaxFolders = 8, kMaxFiles = 10;
+constexpr size_t kScopedApps = 80, kScopedSettings = 60, kScopedFolders = 200, kScopedFiles = 200; // one kind asked for
+constexpr uint8_t kSecApps = 1, kSecSettings = 2, kSecFolders = 3, kSecFiles = 4;
 constexpr float kScopeR = 15, kScopeStep = 36, kAnswerText = 17;
+constexpr float kScrollHitW = 16.f;
+constexpr float kScrollTrackPad = 4.f;
+constexpr float kScrollMinThumb = 28.f;
+constexpr float kScrollWheelRows = 2.5f;
 // The buttons at the field's end, after macOS's: apps, files, settings.
 constexpr std::array<const wchar_t*, 3> kScopeGlyphs{L"\uF0E2", L"\uE8B7", L"\uE713"}; // AllApps, Folder, Settings
 constexpr std::array<const wchar_t*, 3> kScopeHints{L"Search Apps", L"Search Files", L"Search Settings"};
 constexpr size_t kMaxQuery = 200;
 
 D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
+
+std::wstring FormatCount(uint64_t n)
+{
+    std::wstring s = std::to_wstring(n);
+    for (int i = int(s.size()) - 3; i > 0; i -= 3)
+        s.insert(size_t(i), 1, L',');
+    return s;
+}
 
 bool StartsWith(const std::wstring& name, const std::wstring& query)
 {
@@ -164,14 +177,23 @@ void Spotlight::Open(RECT work, HWND previous)
     answers_.clear();
     apps_.clear();
     files_.clear();
+    fileTotalMatches_ = 0;
+    expandedSections_ = 0;
     results_.clear();
     rows_.clear();
-    sel_ = hover_ = -1;
-    scroll_ = 0;
+    sel_ = hover_ = headerActionHover_ = -1;
+    scroll_ = scrollTarget_ = 0;
+    scrollActiveUntil_ = 0;
+    scrollHover_ = scrollDragging_ = false;
+    scrollBarVis_ = {};
+    scrollHotAnim_ = {};
     fileQuery_ = 0;
     const float s = PopupScale(work);
-    w_ = kW;
-    maxH_ = kFieldH + 2 * kListPad + kMaxList;
+    const float workWDip = float(work.right - work.left) / s;
+    const float workHDip = float(work.bottom - work.top) / s;
+    w_ = std::min(kW, std::max(480.f, workWDip - 80.f));
+    maxListH_ = std::min(kMaxList, std::max(280.f, workHDip * 0.72f - kFieldH - 2 * kListPad - kFooterH));
+    maxH_ = kFieldH + 2 * kListPad + maxListH_ + kFooterH;
     shownH_ = kFieldH;
     iconPx_ = int(std::lround(kIcon * s));
     const LONG cx = (work.left + work.right) / 2, halfW = std::lround(w_ * s / 2);
@@ -208,8 +230,14 @@ void Spotlight::Close()
     lastClosed_ = GetTickCount64();
     if (mouseWatcherToken_ > 0)
         KeyboardHook::Instance().RemoveMouseDownWatcher(std::exchange(mouseWatcherToken_, 0));
+    if (scrollDragging_) {
+        scrollDragging_ = false;
+        if (GetCapture() == surface_.Hwnd())
+            ReleaseCapture();
+    }
     KillTimer(surface_.Hwnd(), kCaretTimer);
     KillTimer(surface_.Hwnd(), kQueryTimer);
+    KillTimer(surface_.Hwnd(), kScrollFadeTimer);
     composition_.clear();
     fileQuery_ = 0; // a late answer is dropped
     surface_.Hide(true);
@@ -247,9 +275,11 @@ void Spotlight::SetQuery(std::wstring query)
     if (query == query_)
         return;
     query_ = std::move(query);
-    scroll_ = 0;
-    sel_ = -1;
+    scroll_ = scrollTarget_ = 0;
+    sel_ = hover_ = headerActionHover_ = -1;
     files_.clear();
+    fileTotalMatches_ = 0;
+    expandedSections_ = 0;
     fileQuery_ = 0;
     Search();
     KillTimer(surface_.Hwnd(), kQueryTimer);
@@ -287,21 +317,25 @@ void Spotlight::Search()
 void Spotlight::AskFiles()
 {
     if (fileSearch_ && !query_.empty() && Visible() && ((scope_ == Scope::All && answers_.empty()) || scope_ == Scope::Files))
-        fileQuery_ = fileSearch_->Query(query_, scope_ == Scope::Files ? 2 * kFilesMax : kFilesMax);
+        fileQuery_ = fileSearch_->Query(query_, kFilesMax);
 }
 
 void Spotlight::OnFiles(uint32_t id)
 {
     std::vector<filesearch::Result> found;
-    if (!fileSearch_ || id != fileQuery_ || !fileSearch_->Take(id, found))
+    uint64_t totalMatches = 0;
+    if (!fileSearch_ || id != fileQuery_ || !fileSearch_->Take(id, found, &totalMatches))
         return;
     // In the index's order: the names as typed first, the places people keep things before the rest.
     files_.clear();
+    fileTotalMatches_ = totalMatches;
     for (filesearch::Result& f : found) {
         auto [name, folder] = SplitPath(f.path);
         files_.push_back({f.folder ? Kind::Folder : Kind::File, std::move(name), FriendlyFolder(folder), {}, std::move(f.path)});
     }
     BuildRows();
+    if (MaxScroll() > 1.f)
+        NoteScrollActivity(1100.0);
     surface_.Invalidate();
 }
 
@@ -313,20 +347,45 @@ std::wstring Spotlight::RowKey(int row) const
     return r.path.empty() ? r.app.id : r.path;
 }
 
-void Spotlight::AddSection(const wchar_t* title, const std::vector<const Result*>& list, size_t max, const Result* top)
+void Spotlight::AddSection(const wchar_t* title, uint8_t section, const std::vector<const Result*>& list, size_t max, const Result* top, bool moreBeyondLoaded)
 {
-    bool headed = false;
+    size_t avail = 0;
+    for (const Result* r : list)
+        if (r != top)
+            ++avail;
+    if (avail == 0)
+        return;
+    const bool expandable = scope_ == Scope::All && section != 0 && avail > max;
+    const bool expanded = expandable && ((expandedSections_ & (1u << section)) != 0);
+    const size_t limit = expanded ? avail : max;
+    Row header{true, Tr(title), {}, -1, expandable ? section : uint8_t(0), {}};
+    if (expandable) {
+        const std::wstring countStr = FormatCount(avail);
+        header.actionText = expanded         ? Tr(L"Show less") :
+                            moreBeyondLoaded ? TrFormat(L"Show more (%s)", countStr.c_str()) :
+                                               TrFormat(L"Show all (%s)", countStr.c_str());
+    }
+    rows_.push_back(std::move(header));
     size_t n = 0;
     for (const Result* r : list) {
         if (r == top)
             continue;
-        if (n++ >= max)
+        if (n++ >= limit)
             break;
-        if (!headed)
-            rows_.push_back({true, Tr(title), -1}), headed = true;
         results_.push_back(*r);
-        rows_.push_back({false, {}, int(results_.size()) - 1});
+        rows_.push_back({false, {}, {}, int(results_.size()) - 1, 0, {}});
     }
+}
+
+void Spotlight::ToggleSection(uint8_t section)
+{
+    if (section == 0)
+        return;
+    expandedSections_ ^= uint8_t(1u << section);
+    BuildRows();
+    if (MaxScroll() > 1.f)
+        NoteScrollActivity(1100.0);
+    surface_.Invalidate();
 }
 
 void Spotlight::BuildRows()
@@ -335,8 +394,11 @@ void Spotlight::BuildRows()
     results_.clear();
     rows_.clear();
     sel_ = -1;
-    if (query_.empty() && apps_.empty())
+    headerActionHover_ = -1;
+    if (query_.empty() && apps_.empty()) {
+        scroll_ = scrollTarget_ = 0;
         return;
+    }
     std::vector<const Result*> apps, settings, folders, files;
     for (const Result& r : apps_)
         if ((r.kind == Kind::Setting ? Scope::Settings : Scope::Apps) == scope_ || scope_ == Scope::All)
@@ -346,29 +408,36 @@ void Spotlight::BuildRows()
             (r.kind == Kind::Folder ? folders : files).push_back(&r);
     AddAnswers();
     const bool all = scope_ == Scope::All;
+    const bool moreFilesBeyondLoaded = fileTotalMatches_ > files_.size();
     const Result* top = all ? TopHit(apps, settings) : nullptr;
     if (top) {
-        rows_.push_back({true, Tr(L"Top Hit"), -1});
+        rows_.push_back({true, Tr(L"Top Hit"), {}, -1, 0, {}});
         results_.push_back(*top);
-        rows_.push_back({false, {}, int(results_.size()) - 1});
+        rows_.push_back({false, {}, {}, int(results_.size()) - 1, 0, {}});
     }
-    AddSection(L"Applications", apps, all ? kMaxApps : kScopedApps, top);
-    AddSection(L"System Settings", settings, all ? kMaxSettings : kScopedSettings, top);
-    AddSection(L"Folders", folders, all ? kMaxFolders : kScopedFolders, top);
-    AddSection(L"Documents", files, all ? kMaxFiles : kScopedFiles, top);
+    AddSection(L"Applications", kSecApps, apps, all ? kMaxApps : kScopedApps, top, false);
+    AddSection(L"System Settings", kSecSettings, settings, all ? kMaxSettings : kScopedSettings, top, false);
+    AddSection(L"Folders", kSecFolders, folders, all ? kMaxFolders : kScopedFolders, top, moreFilesBeyondLoaded);
+    AddSection(L"Documents", kSecFiles, files, all ? kMaxFiles : kScopedFiles, top, moreFilesBeyondLoaded);
     // The rows that carry the file search on: only under files asked for by name.
     const bool filesAsked = (all && answers_.empty()) || scope_ == Scope::Files;
-    if (query_.empty() || !filesAsked) {
-        SelectFirst(wasKey);
-        return;
+    if (!query_.empty() && filesAsked) {
+        std::wstring showAllLabel = Tr(L"Search in File Explorer");
+        if (moreFilesBeyondLoaded) {
+            const std::wstring countStr = FormatCount(fileTotalMatches_);
+            showAllLabel = TrFormat(L"Search in File Explorer (%s total)", countStr.c_str());
+        }
+        results_.push_back({Kind::ShowAll, std::move(showAllLabel), {}, {}, {}});
+        rows_.push_back({false, {}, {}, int(results_.size()) - 1, 0, {}});
+        // Only the user's folders were searched: where every drive's files are turned on.
+        if (fileSearch_ && fileSearch_->GetStatus().source == filesearch::Source::UserFolders) {
+            results_.push_back({Kind::Enhance, Tr(L"Turn on enhanced search in Settings to search every drive"), {}, {}, {}});
+            rows_.push_back({false, {}, {}, int(results_.size()) - 1, 0, {}});
+        }
     }
-    results_.push_back({Kind::ShowAll, Tr(L"Search in File Explorer"), {}, {}, {}});
-    rows_.push_back({false, {}, int(results_.size()) - 1});
-    // Only the user's folders were searched: where every drive's files are turned on.
-    if (fileSearch_ && fileSearch_->GetStatus().source == filesearch::Source::UserFolders) {
-        results_.push_back({Kind::Enhance, Tr(L"Turn on enhanced search in Settings to search every drive"), {}, {}, {}});
-        rows_.push_back({false, {}, int(results_.size()) - 1});
-    }
+    const float maxS = MaxScroll();
+    scrollTarget_ = std::clamp(scrollTarget_, 0.f, maxS);
+    scroll_ = std::clamp(scroll_, 0.f, maxS);
     SelectFirst(wasKey);
 }
 
@@ -377,9 +446,9 @@ void Spotlight::AddAnswers()
 {
     for (const quick::Answer& a : answers_) {
         if (rows_.empty())
-            rows_.push_back({true, Tr(quick::Calculate(query_) ? L"Calculator" : L"Conversion"), -1});
+            rows_.push_back({true, Tr(quick::Calculate(query_) ? L"Calculator" : L"Conversion"), {}, -1, 0, {}});
         results_.push_back({Kind::Answer, a.value, a.formula, {}, {}});
-        rows_.push_back({false, {}, int(results_.size()) - 1});
+        rows_.push_back({false, {}, {}, int(results_.size()) - 1, 0, {}});
     }
 }
 
@@ -481,9 +550,11 @@ void Spotlight::CopyAnswer(const std::wstring& value)
 void Spotlight::SetScope(Scope scope)
 {
     scope_ = scope_ == scope ? Scope::All : scope;
-    scroll_ = 0;
-    sel_ = -1;
+    scroll_ = scrollTarget_ = 0;
+    sel_ = hover_ = headerActionHover_ = -1;
     files_.clear();
+    fileTotalMatches_ = 0;
+    expandedSections_ = 0;
     fileQuery_ = 0;
     Search();
     KillTimer(surface_.Hwnd(), kQueryTimer);
@@ -532,14 +603,96 @@ void Spotlight::PaintScopes(Canvas& c, const Theme& t)
 
 float Spotlight::ListTop() const { return kFieldH + kListPad; }
 
+float Spotlight::FooterHeight() const { return rows_.empty() ? 0.f : kFooterH; }
+
+float Spotlight::ListBottom() const { return std::max(ListTop(), shownH_ - FooterHeight() - kListPad); }
+
+float Spotlight::PlateRight() const { return MaxScroll() > 1.f ? (w_ - 16.f) : (w_ - kRowInset); }
+
+float Spotlight::ContentHeight() const
+{
+    float h = 0;
+    for (const Row& r : rows_)
+        h += r.header ? kHeaderH : kRowH;
+    return h;
+}
+
+float Spotlight::ViewHeight() const
+{
+    if (rows_.empty())
+        return 0.f;
+    return std::min(maxListH_, std::max(0.f, TargetHeight() - kFieldH - 2 * kListPad - FooterHeight()));
+}
+
+float Spotlight::MaxScroll() const { return std::max(0.f, ContentHeight() - ViewHeight()); }
+
 float Spotlight::TargetHeight() const
 {
     if (rows_.empty())
         return kFieldH;
-    float h = 0;
-    for (const Row& r : rows_)
-        h += r.header ? kHeaderH : kRowH;
-    return kFieldH + 2 * kListPad + std::min(h, kMaxList);
+    return kFieldH + 2 * kListPad + std::min(ContentHeight(), maxListH_) + kFooterH;
+}
+
+bool Spotlight::ScrollbarThumbRect(float& trackTop, float& trackBottom, float& thumbTop, float& thumbH) const
+{
+    const float maxS = MaxScroll();
+    if (maxS <= 1.f)
+        return false;
+    trackTop = ListTop() + kScrollTrackPad;
+    trackBottom = ListBottom() - kScrollTrackPad;
+    const float trackH = trackBottom - trackTop;
+    if (trackH < kScrollMinThumb)
+        return false;
+    const float contentH = ContentHeight();
+    const float viewH = std::max(1.f, ListBottom() - ListTop());
+    thumbH = std::clamp(trackH * (viewH / std::max(contentH, viewH)), kScrollMinThumb, trackH);
+    const float frac = std::clamp(scroll_ / maxS, 0.f, 1.f);
+    thumbTop = trackTop + (trackH - thumbH) * frac;
+    return true;
+}
+
+bool Spotlight::OnScrollbar(POINT pt) const
+{
+    if (MaxScroll() <= 1.f)
+        return false;
+    const float s = surface_.Scale(), x = float(pt.x) / s, y = float(pt.y) / s;
+    return x >= w_ - kScrollHitW && x <= w_ && y >= ListTop() && y <= ListBottom();
+}
+
+void Spotlight::NoteScrollActivity(double durationMs)
+{
+    const double now = ClockMs();
+    scrollActiveUntil_ = std::max(scrollActiveUntil_, now + durationMs);
+    const UINT delay = UINT(std::max(100.0, scrollActiveUntil_ - now)) + 20u;
+    SetTimer(surface_.Hwnd(), kScrollFadeTimer, delay, nullptr);
+}
+
+void Spotlight::DragScrollTo(float dipY)
+{
+    float trackTop = 0, trackBottom = 0, thumbTop = 0, thumbH = 0;
+    if (!ScrollbarThumbRect(trackTop, trackBottom, thumbTop, thumbH))
+        return;
+    const float travel = (trackBottom - trackTop) - thumbH;
+    if (travel <= 0.5f)
+        return;
+    const float nextTop = std::clamp(dipY - scrollDragOffset_, trackTop, trackBottom - thumbH);
+    scroll_ = scrollTarget_ = (nextTop - trackTop) / travel * MaxScroll();
+    surface_.Invalidate();
+}
+
+int Spotlight::HeaderActionAt(POINT pt) const
+{
+    const float s = surface_.Scale(), x = float(pt.x) / s, y = float(pt.y) / s;
+    if (y < ListTop() || y > ListBottom())
+        return -1;
+    for (size_t i = 0; i < rows_.size(); ++i) {
+        const Row& row = rows_[i];
+        if (!row.header || row.section == 0 || row.actionRect.right <= row.actionRect.left)
+            continue;
+        if (x >= row.actionRect.left && x < row.actionRect.right && y >= row.actionRect.top && y < row.actionRect.bottom)
+            return int(i);
+    }
+    return -1;
 }
 
 void Spotlight::Publish()
@@ -565,7 +718,7 @@ std::wstring Spotlight::LocationOf(const Result& r)
 
 D2D1_RECT_F Spotlight::RevealButton(float rowTop) const
 {
-    const float mid = rowTop + kRowH / 2, right = w_ - kRowInset - 6;
+    const float mid = rowTop + kRowH / 2, right = PlateRight() - 6.f;
     return D2D1::RectF(right - 28, mid - 14, right, mid + 14);
 }
 
@@ -584,7 +737,7 @@ bool Spotlight::OnReveal(POINT pt, int row) const
 int Spotlight::RowAt(POINT pt) const
 {
     const float s = surface_.Scale(), x = float(pt.x) / s, y = float(pt.y) / s;
-    if (x < 0 || x > w_ || y < ListTop() || y > shownH_ - kListPad)
+    if (x < 0 || x > PlateRight() || y < ListTop() || y > ListBottom())
         return -1;
     float top = ListTop() - scroll_;
     for (size_t i = 0; i < rows_.size(); ++i) {
@@ -605,22 +758,35 @@ void Spotlight::Select(int row)
     float top = 0;
     for (int i = 0; i < row; ++i)
         top += rows_[size_t(i)].header ? kHeaderH : kRowH;
-    const float view = std::min(kMaxList, TargetHeight() - kFieldH - 2 * kListPad);
+    const float view = ViewHeight();
     const float headerAbove = row > 0 && rows_[size_t(row - 1)].header ? kHeaderH : 0;
-    if (top - headerAbove < scroll_)
-        scroll_ = top - headerAbove;
-    else if (top + kRowH > scroll_ + view)
-        scroll_ = top + kRowH - view;
+    const float prev = scrollTarget_;
+    if (top - headerAbove < scrollTarget_)
+        scrollTarget_ = top - headerAbove;
+    else if (top + kRowH > scrollTarget_ + view)
+        scrollTarget_ = top + kRowH - view;
+    scrollTarget_ = std::clamp(scrollTarget_, 0.f, MaxScroll());
+    if (std::abs(scrollTarget_ - prev) > 0.5f && MaxScroll() > 1.f)
+        NoteScrollActivity();
     surface_.Invalidate();
 }
 
 void Spotlight::Move(int delta)
 {
-    for (int i = sel_ + delta; i >= 0 && i < int(rows_.size()); i += delta)
+    if (delta == 0 || rows_.empty())
+        return;
+    const int step = delta > 0 ? 1 : -1;
+    int remaining = std::abs(delta);
+    int target = -1;
+    for (int i = sel_ + step; i >= 0 && i < int(rows_.size()); i += step) {
         if (!rows_[size_t(i)].header) {
-            Select(i);
-            return;
+            target = i;
+            if (--remaining == 0)
+                break;
         }
+    }
+    if (target >= 0)
+        Select(target);
 }
 
 // ---- Painting ----
@@ -637,16 +803,31 @@ void Spotlight::Paint(Canvas& c)
         shownH_ = target;
     else
         c.Continue();
+    const float maxS = MaxScroll();
+    scrollTarget_ = std::clamp(scrollTarget_, 0.f, maxS);
+    if (!scrollDragging_ && std::abs(scroll_ - scrollTarget_) > 0.25f) {
+        scroll_ = motion::Approach(scroll_, scrollTarget_, dt, 45.f);
+        if (std::abs(scroll_ - scrollTarget_) <= 0.25f)
+            scroll_ = scrollTarget_;
+        else
+            c.Continue();
+    } else {
+        scroll_ = std::clamp(scrollDragging_ ? scroll_ : scrollTarget_, 0.f, maxS);
+    }
     Publish();
     if (c.panel)
         c.Fill(D2D1::RectF(0, 0, w_, shownH_), std::max(radius_, 18.f), t.panel);
     visibleIcons_.clear();
     PaintField(c, t);
     if (!rows_.empty() && shownH_ > kFieldH + 1) {
-        c.Clip(D2D1::RectF(0, kFieldH, w_, shownH_));
+        const float footerTop = std::max(kFieldH, shownH_ - FooterHeight());
+        c.Clip(D2D1::RectF(0, kFieldH, w_, footerTop));
         c.Line(16, kFieldH, w_ - 16, kFieldH, t.divider, 1);
         PaintRows(c, t);
+        PaintScrollbar(c, t);
         c.Unclip();
+        if (shownH_ > kFieldH + FooterHeight() + 1)
+            PaintFooter(c, t);
     }
     catalog_.SetVisibleIcons(VisibleIconsOwner::Spotlight, visibleIcons_);
 }
@@ -674,47 +855,129 @@ void Spotlight::PaintField(Canvas& c, const Theme& t)
         c.Fill(D2D1::RectF(caretX_ + 1, mid - 13, caretX_ + 3, mid + 13), 1, t.accent);
 }
 
-void Spotlight::PaintRows(Canvas& c, const Theme& t)
+void Spotlight::PaintHeaderRow(Canvas& c, const Theme& t, size_t index, Row& row, float y, float plateR)
 {
-    const float bottom = shownH_ - kListPad;
-    float y = ListTop() - scroll_;
-    for (size_t i = 0; i < rows_.size(); ++i) {
-        const Row& row = rows_[i];
-        const float h = row.header ? kHeaderH : kRowH;
-        if (y + h < kFieldH || y > bottom) {
-            y += h;
-            continue;
-        }
-        if (row.header) {
-            c.Text(row.text, D2D1::RectF(kRowInset + 12, y + 6, w_ - 20, y + h), 12, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-            y += h;
-            continue;
-        }
-        const Result& r = results_[size_t(row.result)];
-        const D2D1_RECT_F plate = D2D1::RectF(kRowInset, y + 1, w_ - kRowInset, y + h - 1);
-        const bool picked = int(i) == sel_;
-        auto& f = hoverAnim_[int(i)];
-        const float hv = f.Step(int(i) == hover_ && !picked, c.now);
+    float titleRight = plateR - 8.f;
+    if (!row.actionText.empty() && row.section != 0) {
+        const float tw = c.TextWidth(row.actionText, 11.5f);
+        const float pillRight = plateR - 2.f;
+        const float pillLeft = std::max(kRowInset + 110.f, pillRight - tw - 14.f);
+        row.actionRect = D2D1::RectF(pillLeft, y + 4, pillRight, y + kHeaderH - 1);
+        titleRight = pillLeft - 8.f;
+        auto& f = hoverAnim_[-(int(index) + 1)];
+        const float hv = f.Step(int(index) == headerActionHover_, c.now);
         if (f.moving)
             c.Continue();
-        if (picked)
-            c.Fill(plate, 9, t.accent);
-        else if (hv > 0.001f)
-            c.Fill(plate, 9, Alpha(t.hover, hv));
-        const D2D1_COLOR_F ink = picked ? t.accentText : t.text;
-        const D2D1_COLOR_F sub = picked ? Alpha(t.accentText, 0.75f) : t.subtext;
-        const float iconL = kRowInset + 12;
-        // A result somewhere on disk, under the pointer or picked: a button at its end that shows where it is.
-        const bool reveal = (picked || int(i) == hover_) && !LocationOf(r).empty();
-        PaintRowBody(c, t, r, D2D1::RectF(iconL, y, w_ - kRowInset - (reveal ? 44 : 14), y + h), ink, sub, picked);
-        if (reveal) {
-            const D2D1_RECT_F b = RevealButton(y);
-            const bool on = revealHover_ && int(i) == hover_;
-            c.Fill(b, 14, picked ? Alpha(t.accentText, on ? 0.32f : 0.18f) : Alpha(t.text, on ? 0.16f : 0.08f));
-            c.Glyph(L"\uE8DA", b, 13, ink); // OpenFolderHorizontal
+        if (hv > 0.001f)
+            c.Fill(row.actionRect, 6, Alpha(t.hover, hv));
+        c.Text(row.actionText, row.actionRect, 11.5f, hv > 0.35f ? t.text : Alpha(t.subtext, 0.85f), DWRITE_FONT_WEIGHT_NORMAL, 1);
+    }
+    c.Text(row.text, D2D1::RectF(kRowInset + 12, y + 6, titleRight, y + kHeaderH), 12, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+}
+
+void Spotlight::PaintResultRow(Canvas& c, const Theme& t, size_t index, const Row& row, float y, float plateR)
+{
+    const Result& r = results_[size_t(row.result)];
+    const D2D1_RECT_F plate = D2D1::RectF(kRowInset, y + 1, plateR, y + kRowH - 1);
+    const bool picked = int(index) == sel_;
+    auto& f = hoverAnim_[int(index)];
+    const float hv = f.Step(int(index) == hover_ && !picked, c.now);
+    if (f.moving)
+        c.Continue();
+    if (picked)
+        c.Fill(plate, 9, t.accent);
+    else if (hv > 0.001f)
+        c.Fill(plate, 9, Alpha(t.hover, hv));
+    const D2D1_COLOR_F ink = picked ? t.accentText : t.text;
+    const D2D1_COLOR_F sub = picked ? Alpha(t.accentText, 0.75f) : t.subtext;
+    const float iconL = kRowInset + 12;
+    // A result somewhere on disk, under the pointer or picked: a button at its end that shows where it is.
+    const bool reveal = (picked || int(index) == hover_) && !LocationOf(r).empty();
+    PaintRowBody(c, t, r, D2D1::RectF(iconL, y, plateR - (reveal ? 40.f : 12.f), y + kRowH), ink, sub, picked);
+    if (reveal) {
+        const D2D1_RECT_F b = RevealButton(y);
+        const bool on = revealHover_ && int(index) == hover_;
+        c.Fill(b, 14, picked ? Alpha(t.accentText, on ? 0.32f : 0.18f) : Alpha(t.text, on ? 0.16f : 0.08f));
+        c.Glyph(L"\uE8DA", b, 13, ink); // OpenFolderHorizontal
+    }
+}
+
+void Spotlight::PaintRows(Canvas& c, const Theme& t)
+{
+    const float bottom = ListBottom();
+    const float plateR = PlateRight();
+    float y = ListTop() - scroll_;
+    for (size_t i = 0; i < rows_.size(); ++i) {
+        Row& row = rows_[i];
+        const float h = row.header ? kHeaderH : kRowH;
+        row.actionRect = {};
+        if (y + h >= kFieldH && y <= bottom) {
+            if (row.header)
+                PaintHeaderRow(c, t, i, row, y, plateR);
+            else
+                PaintResultRow(c, t, i, row, y, plateR);
         }
         y += h;
     }
+}
+
+void Spotlight::PaintScrollbar(Canvas& c, const Theme& t)
+{
+    float trackTop = 0, trackBottom = 0, thumbTop = 0, thumbH = 0;
+    const bool hasBar = ScrollbarThumbRect(trackTop, trackBottom, thumbTop, thumbH);
+    const bool wantVis = hasBar && (scrollDragging_ || scrollHover_ || c.now < scrollActiveUntil_);
+    const float vis = scrollBarVis_.Step(wantVis, c.now);
+    const float hot = scrollHotAnim_.Step(hasBar && (scrollHover_ || scrollDragging_), c.now);
+    if (scrollBarVis_.moving || scrollHotAnim_.moving)
+        c.Continue();
+    if (!hasBar || vis <= 0.005f)
+        return;
+    const float bw = 3.5f + 2.0f * hot;
+    const float right = w_ - 5.0f + 1.0f * hot;
+    const float left = right - bw;
+    if (hot > 0.01f)
+        c.Fill(D2D1::RectF(left - 1.f, trackTop, right + 1.f, trackBottom), (bw + 2.f) * 0.5f, Alpha(t.text, 0.05f * hot * vis));
+    const float a = scrollDragging_ ? 0.58f : (0.34f + 0.16f * hot);
+    c.Fill(D2D1::RectF(left, thumbTop, right, thumbTop + thumbH), bw * 0.5f, Alpha(t.subtext, a * vis));
+}
+
+void Spotlight::PaintFooter(Canvas& c, const Theme& t)
+{
+    const float top = shownH_ - kFooterH;
+    c.Clip(D2D1::RectF(0, top, w_, shownH_));
+    c.Line(16, top, w_ - 16, top, Alpha(t.divider, 0.85f), 1);
+
+    std::wstring leftText;
+    const bool filesAsked = (scope_ == Scope::All && answers_.empty()) || scope_ == Scope::Files;
+    if (filesAsked && !query_.empty() && fileTotalMatches_ > 0) {
+        const std::wstring countStr = FormatCount(fileTotalMatches_);
+        leftText = TrFormat(L"%s matches", countStr.c_str());
+    } else if (!results_.empty()) {
+        size_t shown = 0;
+        for (const Result& r : results_)
+            if (r.kind != Kind::ShowAll && r.kind != Kind::Enhance)
+                ++shown;
+        if (shown > 0) {
+            const std::wstring countStr = FormatCount(shown);
+            leftText = TrFormat(L"%s results", countStr.c_str());
+        }
+    }
+
+    const wchar_t* rightKey = L"Enter Open · Tab Scope";
+    if (sel_ >= 0 && sel_ < int(rows_.size()) && !rows_[size_t(sel_)].header) {
+        const Result& r = results_[size_t(rows_[size_t(sel_)].result)];
+        if (r.kind == Kind::Answer)
+            rightKey = L"Enter Copy · Tab Scope";
+        else if (!LocationOf(r).empty())
+            rightKey = L"Enter Open · Ctrl+Enter Reveal · Tab Scope";
+    }
+    const std::wstring rightText = Tr(rightKey);
+    const float rightW = c.TextWidth(rightText, 11.5f);
+    const float rightL = std::max(w_ * 0.38f, w_ - 18.f - rightW - 2.f);
+    if (!leftText.empty())
+        c.Text(leftText, D2D1::RectF(18.f, top, rightL - 12.f, shownH_), 11.5f, Alpha(t.subtext, 0.82f));
+    c.Text(rightText, D2D1::RectF(rightL, top, w_ - 18.f, shownH_), 11.5f, Alpha(t.subtext, 0.72f), DWRITE_FONT_WEIGHT_NORMAL, 2);
+    c.Unclip();
 }
 
 // A row's icon and its words in `at` (from the icon's left to the text's right).
@@ -879,6 +1142,92 @@ void Spotlight::IconWorker()
 
 // ---- Input ----
 
+bool Spotlight::OnTimer(WPARAM id)
+{
+    if (id == kCaretTimer) {
+        surface_.Invalidate();
+        return true;
+    }
+    if (id == kQueryTimer) {
+        KillTimer(surface_.Hwnd(), kQueryTimer);
+        AskFiles();
+        return true;
+    }
+    if (id == kCloseTimer) {
+        Finish();
+        return true;
+    }
+    if (id == kScrollFadeTimer) {
+        KillTimer(surface_.Hwnd(), kScrollFadeTimer);
+        surface_.Invalidate();
+        return true;
+    }
+    return false;
+}
+
+void Spotlight::OnMouseMove(POINT pt)
+{
+    if (scrollDragging_) {
+        DragScrollTo(float(pt.y) / surface_.Scale());
+        return;
+    }
+    if (!tracking_) {
+        TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, surface_.Hwnd(), 0};
+        tracking_ = TrackMouseEvent(&tme) != FALSE;
+    }
+    const bool onBar = OnScrollbar(pt);
+    if (onBar != scrollHover_) {
+        scrollHover_ = onBar;
+        if (onBar)
+            NoteScrollActivity();
+        surface_.Invalidate();
+    }
+    const int hdr = onBar ? -1 : HeaderActionAt(pt);
+    if (hdr != headerActionHover_) {
+        headerActionHover_ = hdr;
+        surface_.Invalidate();
+    }
+    const int row = (onBar || hdr >= 0) ? -1 : RowAt(pt);
+    const bool rev = row >= 0 && OnReveal(pt, row);
+    if (row != hover_ || rev != revealHover_) {
+        hover_ = row;
+        revealHover_ = rev;
+        surface_.Invalidate();
+    }
+    if (const int scope = ScopeAt(pt); scope != scopeHover_) {
+        scopeHover_ = scope;
+        surface_.Invalidate();
+    }
+}
+
+void Spotlight::OnMouseDown(POINT pt)
+{
+    if (const int scope = ScopeAt(pt); scope >= 0) {
+        SetScope(Scope(scope + 1));
+        return;
+    }
+    if (OnScrollbar(pt)) {
+        float trackTop = 0, trackBottom = 0, thumbTop = 0, thumbH = 0;
+        if (ScrollbarThumbRect(trackTop, trackBottom, thumbTop, thumbH)) {
+            const float y = float(pt.y) / surface_.Scale();
+            scrollDragging_ = true;
+            scrollHover_ = true;
+            scrollDragOffset_ = (y >= thumbTop && y <= thumbTop + thumbH) ? (y - thumbTop) : (thumbH * 0.5f);
+            SetCapture(surface_.Hwnd());
+            DragScrollTo(y);
+        }
+        return;
+    }
+    if (const int hdr = HeaderActionAt(pt); hdr >= 0) {
+        ToggleSection(rows_[size_t(hdr)].section);
+        return;
+    }
+    if (const int row = RowAt(pt); row >= 0) {
+        sel_ = row;
+        OpenRow(row, (GetKeyState(VK_CONTROL) & 0x8000) != 0 || OnReveal(pt, row)); // the button at its end: where it is
+    }
+}
+
 bool Spotlight::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
 {
     const POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -896,60 +1245,47 @@ bool Spotlight::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
             OnFiles(uint32_t(w));
         result = 0;
         return true;
-    case WM_TIMER:
-        if (w == kCaretTimer)
-            surface_.Invalidate();
-        else if (w == kQueryTimer) {
-            KillTimer(surface_.Hwnd(), kQueryTimer);
-            AskFiles();
-        } else if (w == kCloseTimer)
-            Finish();
-        return w == kCaretTimer || w == kQueryTimer || w == kCloseTimer;
+    case WM_TIMER: return OnTimer(w);
     case WM_ACTIVATE:
         if (LOWORD(w) == WA_INACTIVE)
             Close();
         return false;
-    case WM_MOUSEMOVE: {
-        if (!tracking_) {
-            TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, surface_.Hwnd(), 0};
-            tracking_ = TrackMouseEvent(&tme) != FALSE;
-        }
-        if (const int row = RowAt(pt); row != hover_ || OnReveal(pt, row) != revealHover_) {
-            hover_ = row;
-            revealHover_ = OnReveal(pt, row);
-            surface_.Invalidate();
-        }
-        if (const int scope = ScopeAt(pt); scope != scopeHover_) {
-            scopeHover_ = scope;
-            surface_.Invalidate();
-        }
-        return true;
-    }
+    case WM_MOUSEMOVE: OnMouseMove(pt); return true;
     case WM_MOUSELEAVE:
         tracking_ = false;
+        if (scrollDragging_)
+            return true;
         scopeHover_ = -1;
         revealHover_ = false;
-        if (hover_ != -1) {
+        if (hover_ != -1 || headerActionHover_ != -1 || scrollHover_) {
             hover_ = -1;
+            headerActionHover_ = -1;
+            scrollHover_ = false;
             surface_.Invalidate();
         }
         return true;
     case WM_LBUTTONDOWN:
-        if (const int scope = ScopeAt(pt); scope >= 0)
-            SetScope(Scope(scope + 1));
-        else if (const int row = RowAt(pt); row >= 0) {
-            sel_ = row;
-            OpenRow(row, (GetKeyState(VK_CONTROL) & 0x8000) != 0 || OnReveal(pt, row)); // the button at its end: where it is
+        OnMouseDown(pt);
+        result = 0;
+        return true;
+    case WM_LBUTTONUP:
+    case WM_CAPTURECHANGED:
+        if (scrollDragging_) {
+            scrollDragging_ = false;
+            if (m == WM_LBUTTONUP && GetCapture() == surface_.Hwnd())
+                ReleaseCapture();
+            NoteScrollActivity();
+            surface_.Invalidate();
         }
         result = 0;
         return true;
     case WM_MOUSEWHEEL: {
-        const float view = std::min(kMaxList, TargetHeight() - kFieldH - 2 * kListPad);
-        float total = 0;
-        for (const Row& r : rows_)
-            total += r.header ? kHeaderH : kRowH;
-        scroll_ = std::clamp(scroll_ - float(GET_WHEEL_DELTA_WPARAM(w)) / 120.f * kRowH * 2, 0.f, std::max(0.f, total - view));
-        surface_.Invalidate();
+        const float maxS = MaxScroll();
+        if (maxS > 0.5f) {
+            scrollTarget_ = std::clamp(scrollTarget_ - float(GET_WHEEL_DELTA_WPARAM(w)) / 120.f * kRowH * kScrollWheelRows, 0.f, maxS);
+            NoteScrollActivity();
+            surface_.Invalidate();
+        }
         result = 0;
         return true;
     }
@@ -980,6 +1316,8 @@ bool Spotlight::Key(WPARAM key)
         return true;
     case VK_DOWN: Move(1); return true;
     case VK_UP: Move(-1); return true;
+    case VK_NEXT: Move(8); return true;
+    case VK_PRIOR: Move(-8); return true;
     case VK_RETURN: OpenRow(sel_, ctrl); return true;
     case VK_TAB: // the next scope, round to all again (Shift: back)
         SetScope((GetKeyState(VK_SHIFT) & 0x8000) ? Scope((int(scope_) + 3) % 4) : Scope((int(scope_) + 1) % 4));
@@ -1030,7 +1368,7 @@ void Spotlight::Type(wchar_t ch)
 
 void Spotlight::OutsideMouseDown(POINT screen)
 {
-    if (!Visible() || closing_)
+    if (!Visible() || closing_ || scrollDragging_)
         return;
     const POINT p = surface_.ScreenToContent(screen);
     const float s = surface_.Scale(), x = float(p.x) / s, y = float(p.y) / s;

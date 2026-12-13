@@ -101,6 +101,7 @@ public:
     bool OwnsSources() const { return ownsSources_; }
     // Displays, scaling or the work area changed: placed again.
     void RefreshDisplays();
+    void ReleaseAppBar();
     void OnTaskbarCreated();
     void SetStatus(const SystemStatus& status);
     void SetIme(const std::wstring& glyph);
@@ -163,7 +164,7 @@ private:
     static void CALLBACK ForegroundEvent(HWINEVENTHOOK, DWORD, HWND, LONG idObject, LONG, DWORD, DWORD);
     static void SyncForegroundHooks();
     bool Message(UINT m, WPARAM w, LPARAM l, LRESULT& result);
-    bool HandleAppBarNotice(WPARAM w);
+    bool HandleAppBarNotice(WPARAM w, LPARAM l);
     bool HandleStateMessage(UINT m, WPARAM w, LPARAM l);
     bool MouseMessage(UINT m, POINT pt);
     bool TimerMessage(WPARAM w);
@@ -213,6 +214,7 @@ private:
     bool shown_ = false; // on screen (not stepped aside for a full-screen app)
     bool steppedAside_ = false;
     bool revealed_ = false;
+    HWND shellFullscreenHwnd_ = nullptr;
     EdgeDwellState edgeDwell_;
     ULONGLONG leftAt_ = 0;
     std::map<HWND, std::pair<int, ULONGLONG>> raises_;

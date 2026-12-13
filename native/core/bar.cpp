@@ -271,6 +271,12 @@ Bar::~Bar()
         OleUninitialize();
 }
 
+void Bar::ReleaseAppBar()
+{
+    if (appBar_.Active() && appBar_.Release(input_, kAppBarRemoveTimer, kGuardMs, true))
+        Log(L"bar: screen strip given back");
+}
+
 void Bar::DetachInput()
 {
     inputDetached_ = true;

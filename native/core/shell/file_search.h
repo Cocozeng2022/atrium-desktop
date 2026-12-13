@@ -47,7 +47,7 @@ public:
     void Start();
     void Stop();
     uint32_t Query(std::wstring text, size_t maxResults, bool sortNewestFirst = false);
-    bool Take(uint32_t requestId, std::vector<Result>& out);
+    bool Take(uint32_t requestId, std::vector<Result>& out, uint64_t* totalMatchesOut = nullptr);
     void NoteOpened(const std::wstring& path);
     Status GetStatus() const;
 

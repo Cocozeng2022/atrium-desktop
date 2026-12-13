@@ -62,13 +62,6 @@ bool IsRemoteDesktopWindow(HWND w)
     return IsRemoteDesktopExe(WindowExePath(w));
 }
 
-bool IsShellChromeWindow(HWND w)
-{
-    wchar_t cls[64] = {};
-    GetClassNameW(w, cls, 64);
-    return !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd");
-}
-
 bool IsDesktopShellWindow(HWND w)
 {
     wchar_t cls[64] = {};
@@ -224,6 +217,13 @@ bool IsFullscreenGameWindow(HWND w, HMONITOR monitor)
 }
 
 } // namespace
+
+bool IsShellChromeWindow(HWND w)
+{
+    wchar_t cls[64] = {};
+    GetClassNameW(w, cls, 64);
+    return !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd");
+}
 
 bool IsCloakedWindow(HWND window)
 {

@@ -1,4 +1,4 @@
-// Taskbar unread red-badge recognition and deduplicated counting for ChatGPT and Antigravity.
+// Taskbar unread red-badge recognition and deduplicated counting for ChatGPT, Antigravity, and Claude.
 // Kept separate from `Messenger` so chat-app launch restrictions and synthetic "New message"
 // fallback cards never apply to non-chat desktop apps.
 #pragma once
@@ -12,7 +12,7 @@
 
 namespace atrium {
 
-enum class BadgeApp { None = -1, ChatGPT, Antigravity, Count };
+enum class BadgeApp { None = -1, ChatGPT, Antigravity, Claude, Count };
 
 inline std::wstring BadgeAppLower(std::wstring_view s)
 {
@@ -43,6 +43,8 @@ inline BadgeApp BadgeAppOfProgram(std::wstring_view program)
         return BadgeApp::ChatGPT;
     if (file == L"antigravity.exe")
         return BadgeApp::Antigravity;
+    if (file == L"claude.exe")
+        return BadgeApp::Claude;
     return BadgeApp::None;
 }
 
@@ -67,6 +69,10 @@ inline BadgeApp BadgeAppOfAumid(std::wstring_view aumid)
         stem == L"google.antigravityide" || id.starts_with(L"google.antigravity") || id.ends_with(L".antigravity")) {
         return BadgeApp::Antigravity;
     }
+    if (stem == L"claude" || stem == L"anthropic.claude" || stem == L"com.anthropic.claude" || stem == L"com.squirrel.claude.claude" ||
+        id.starts_with(L"anthropic.claude") || id.starts_with(L"com.squirrel.claude.") || id.ends_with(L".claude")) {
+        return BadgeApp::Claude;
+    }
     return BadgeApp::None;
 }
 
@@ -81,6 +87,8 @@ inline BadgeApp BadgeAppOfNotice(std::wstring_view source, std::wstring_view app
         return BadgeApp::ChatGPT;
     if (shown == L"antigravity" || shown == L"antigravity ide")
         return BadgeApp::Antigravity;
+    if (shown == L"claude")
+        return BadgeApp::Claude;
     return BadgeApp::None;
 }
 

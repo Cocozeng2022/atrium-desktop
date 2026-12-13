@@ -96,7 +96,7 @@ std::optional<TrayIcon> TrayIconOf(const TrayModel* tray, const Notice& n, bool 
 bool SameAppItem(const TaskItem& t, const PinnedApp& pin, const std::wstring& key, Messenger m, const TaskModel* tasks)
 {
     if (!key.empty() && (t.key == key || (!pin.aumid.empty() && FoldCase(pin.aumid) == key) || (!pin.path.empty() && FoldCase(pin.path) == key) ||
-                         (tasks && NoticeMatchesExecutable(key, tasks->FileLocation(t.key)))))
+                         (tasks && t.key.find(L"_crx_") == std::wstring::npos && NoticeMatchesExecutable(key, tasks->FileLocation(t.key)))))
         return true;
     const std::wstring aumid = FoldCase(!pin.aumid.empty() ? pin.aumid : t.key);
     return m != Messenger::None && (MessengerOfProgram(pin.path) == m || MessengerOfProgram(t.key) == m || MessengerOfNotice(L"windows", t.name, aumid) == m ||
@@ -166,11 +166,19 @@ bool NoticeMatchesExecutable(std::wstring_view foldedAppId, const std::wstring& 
     const auto path = FoldCase(exe);
     if (path == foldedAppId)
         return true;
+    const std::wstring_view file = PathFindFileNameW(path.c_str());
+    // Edge / Chrome web-notification AUMIDs carry profile or MSIX suffixes; match the
+    // running browser executable so clicking a toast focuses the existing window (#452).
+    if (foldedAppId.find(L"_crx_") == std::wstring_view::npos) {
+        if (file == L"msedge.exe" && (foldedAppId == L"msedge" || foldedAppId.starts_with(L"msedge.") || foldedAppId.starts_with(L"microsoft.microsoftedge")))
+            return true;
+        if (file == L"chrome.exe" && (foldedAppId == L"chrome" || foldedAppId.starts_with(L"chrome.")))
+            return true;
+    }
     if (foldedAppId.find_first_of(L"\\/!") != std::wstring_view::npos)
         return false;
     // Portable apps may use the executable stem (#367). TRAE CN's toast ID differs
     // from the running program and its project window may have no AppID (#305).
-    const std::wstring_view file = PathFindFileNameW(path.c_str());
     if (foldedAppId == kTraeCnId && file == L"trae cn.exe")
         return true;
     return (file.ends_with(L".exe") ? file.substr(0, file.size() - 4) : file) == foldedAppId;

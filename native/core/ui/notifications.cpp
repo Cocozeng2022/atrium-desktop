@@ -117,7 +117,10 @@ void Notifications::SetRadius(float dip)
     center_.surface->SetRadius(dip);
 }
 
-int Notifications::Unread() const { return int(std::ranges::count_if(notices_, &Notice::unread)); }
+int Notifications::Unread() const
+{
+    return int(std::ranges::count_if(notices_, [](const Notice& n) { return n.unread && n.countUnread; }));
+}
 
 bool Notifications::MarkMessengerRead(Messenger m, DWORD pid)
 {
@@ -203,6 +206,7 @@ bool Notifications::MergeOrIgnoreDuplicate(Notice& n)
             merged.count += 1;
         notification::AddExternalId(merged, n.externalId);
         merged.body = n.body, merged.time = n.time, merged.unread = true;
+        merged.countUnread = merged.countUnread || n.countUnread;
         if (!merged.pid)
             merged.pid = n.pid;
         if (merged.trayHostKey.empty())

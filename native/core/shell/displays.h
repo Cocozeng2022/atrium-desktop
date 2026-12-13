@@ -46,20 +46,24 @@ inline LONG FollowEdgeMargin(bool armed, bool remote = false, float scale = 1.f)
 // Pure predicate: whether a window covers `monitorRect` as a fullscreen app rather than a normal captioned maximized window.
 inline bool IsFullscreenWindowBounds(const RECT& windowRect, const RECT& extendedFrame, const RECT& monitorRect, const RECT& workRect, DWORD style, bool zoomed)
 {
-    auto covers = [&](const RECT& r) {
-        return r.left <= monitorRect.left && r.top <= monitorRect.top && r.right >= monitorRect.right && r.bottom >= monitorRect.bottom;
+    auto covers = [&](const RECT& r, LONG slack = 0) {
+        return r.left <= monitorRect.left + slack && r.top <= monitorRect.top + slack && r.right >= monitorRect.right - slack &&
+               r.bottom >= monitorRect.bottom - slack;
     };
     if (!covers(windowRect))
         return false;
     const bool hasAppChrome = (style & WS_CAPTION) == WS_CAPTION || (style & (WS_THICKFRAME | WS_MAXIMIZEBOX)) == (WS_THICKFRAME | WS_MAXIMIZEBOX);
     if (!zoomed || !hasAppChrome)
         return true;
-    return !EqualRect(&workRect, &monitorRect) && covers(extendedFrame);
+    // Allow a 1 px Win10 DWM extended-frame inset on fullscreen Chromium/Electron apps (#452)
+    // while still requiring the frame to extend outside workRect.
+    return !EqualRect(&workRect, &monitorRect) && covers(extendedFrame, 1) && !EqualRect(&extendedFrame, &workRect);
 }
 
 // The app in front on `monitor` fills the whole screen (a game, a video, F11), not just its work
 // area, or a game holds the screen exclusively: as with Windows' taskbar, the pointer at the
 // screen's edges brings nothing up over it (a full-screen game losing the top drops to the desktop).
+bool IsShellChromeWindow(HWND w);
 bool FullScreenInFront(HMONITOR monitor);
 // True when an auto-hidden bar or menu bar must stay hidden at the monitor's edge (an exclusive
 // or fullscreen game, or a topmost capture/screenshot overlay covering the monitor).

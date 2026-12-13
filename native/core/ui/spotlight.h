@@ -59,12 +59,15 @@ public:
     };
     struct Row {
         bool header = false;
-        std::wstring text; // a header's
-        int result = -1;   // into results_
+        std::wstring text;
+        std::wstring actionText; // right-aligned expand/collapse label on a header
+        int result = -1;         // into results_
+        uint8_t section = 0;     // non-zero when header toggles section expansion
+        D2D1_RECT_F actionRect{};
     };
 
 private:
-    static constexpr UINT_PTR kCaretTimer = 0x5350, kQueryTimer = 0x5351, kCloseTimer = 0x5352;
+    static constexpr UINT_PTR kCaretTimer = 0x5350, kQueryTimer = 0x5351, kCloseTimer = 0x5352, kScrollFadeTimer = 0x5353;
     static constexpr UINT kOutsideClickMsg = WM_APP + 0x53; // a button pressed anywhere (KeyboardHook's mouse watcher)
     static constexpr UINT kIconMsg = WM_APP + 0x54;         // wake when iconResults_ is non-empty
     static constexpr UINT kFilesMsg = WM_APP + 0x55;        // wParam: a file search's id (FileSearch)
@@ -86,9 +89,16 @@ private:
     void Paint(Canvas& c);
     void PaintField(Canvas& c, const Theme& t);
     void PaintRows(Canvas& c, const Theme& t);
+    void PaintHeaderRow(Canvas& c, const Theme& t, size_t index, Row& row, float y, float plateR);
+    void PaintResultRow(Canvas& c, const Theme& t, size_t index, const Row& row, float y, float plateR);
+    void PaintScrollbar(Canvas& c, const Theme& t);
+    void PaintFooter(Canvas& c, const Theme& t);
     void PaintIcon(Canvas& c, const Theme& t, const Result& r, D2D1_RECT_F at);
     void PaintRowBody(Canvas& c, const Theme& t, const Result& r, D2D1_RECT_F at, D2D1_COLOR_F ink, D2D1_COLOR_F sub, bool picked);
     bool Message(UINT m, WPARAM w, LPARAM l, LRESULT& result);
+    bool OnTimer(WPARAM id);
+    void OnMouseMove(POINT pt);
+    void OnMouseDown(POINT pt);
     bool ImeMessage(UINT m, WPARAM w, LPARAM l, LRESULT& result);
     bool Key(WPARAM key);
     void Type(wchar_t ch);
@@ -105,12 +115,21 @@ private:
     void SelectFirst(const std::wstring& wasKey);
     void AddAnswers();
     const Result* TopHit(const std::vector<const Result*>& apps, const std::vector<const Result*>& settings) const;
-    void AddSection(const wchar_t* title, const std::vector<const Result*>& list, size_t max, const Result* top);
+    void AddSection(const wchar_t* title, uint8_t section, const std::vector<const Result*>& list, size_t max, const Result* top, bool moreBeyondLoaded);
+    void ToggleSection(uint8_t section);
+    int HeaderActionAt(POINT pt) const;
     std::wstring RowKey(int row) const; // what a row opens (an app's id, a path), empty for a header
     void Select(int row);   // a result's row (headers skipped), kept in view
     void Move(int delta);
     void OpenRow(int row, bool reveal);
     int RowAt(POINT pt) const;
+    float ContentHeight() const;
+    float ViewHeight() const;
+    float MaxScroll() const;
+    bool ScrollbarThumbRect(float& trackTop, float& trackBottom, float& thumbTop, float& thumbH) const;
+    bool OnScrollbar(POINT pt) const;
+    void NoteScrollActivity(double durationMs = 950.0);
+    void DragScrollTo(float dipY);
     // Where a result is on disk (a file, a folder, an app's program or shortcut); empty when nowhere (a
     // packaged app, a setting). Such a row has a button at its end that shows it in File Explorer.
     static std::wstring LocationOf(const Result& r);
@@ -121,6 +140,9 @@ private:
     void PlaceIme();
     float TargetHeight() const;
     float ListTop() const;
+    float ListBottom() const;
+    float FooterHeight() const;
+    float PlateRight() const;
     void Publish(); // the glass's shape and the window's region, at the height shown
     void IconWorker();
     void WantIcon(const std::wstring& path);
@@ -130,7 +152,7 @@ private:
     Surface surface_;
     AppCatalog& catalog_;
     HWND previous_ = nullptr;
-    float radius_ = 24, w_ = 0, maxH_ = 0;
+    float radius_ = 24, w_ = 0, maxH_ = 0, maxListH_ = 600;
     float shownH_ = 0;      // the glass's height, following TargetHeight
     double lastPaint_ = 0;
     std::unique_ptr<filesearch::FileSearch> fileSearch_; // started at the first opening
@@ -141,14 +163,20 @@ private:
     float caretX_ = 0;
     std::vector<Result> results_;
     std::vector<Result> apps_, files_; // the catalog's matches, the files' (for query_)
+    uint64_t fileTotalMatches_ = 0;    // total hits reported by indexer for query_
+    uint8_t expandedSections_ = 0;     // bitmask of sections expanded inline in All scope
     std::vector<quick::Answer> answers_; // the sum or the conversions query_ asks for
     Scope scope_ = Scope::All;
     int scopeHover_ = -1;
     std::map<int, motion::Follow> scopeAnim_;
     std::vector<Row> rows_;
-    int sel_ = -1, hover_ = -1;
+    int sel_ = -1, hover_ = -1, headerActionHover_ = -1;
     bool revealHover_ = false; // the pointer is on hover_'s reveal button
-    float scroll_ = 0;
+    float scroll_ = 0, scrollTarget_ = 0;
+    double scrollActiveUntil_ = 0;
+    bool scrollHover_ = false, scrollDragging_ = false;
+    float scrollDragOffset_ = 0;
+    motion::Follow scrollBarVis_, scrollHotAnim_;
     bool tracking_ = false;
     int mouseWatcherToken_ = 0;
     int iconPx_ = 0;

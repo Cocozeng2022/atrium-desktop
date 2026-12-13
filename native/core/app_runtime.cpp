@@ -695,6 +695,7 @@ void ShutdownApp(HANDLE mutex, std::thread& startupThread)
         g_app.desktopAgent.reset();
     }
     ClearAgentPid();
+    ReleaseAllAppBars();
     if (g_app.chrome)
         g_app.chrome->RestoreForExit();
     g_app.stage->RestoreAll();

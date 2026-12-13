@@ -515,6 +515,7 @@ void HandleTrayIconsMessage(HWND h, WPARAM w)
             Notice notice;
             notice.source = L"atrium";
             notice.app = L"Atrium";
+            notice.countUnread = false;
             notice.title = Tr(w == 2 ? L"Use the Windows notification area" : L"Windows notification area is unavailable");
             notice.body = Tr(w == 2 ? L"Select the icon in the Windows hidden icons panel." :
                                       L"Temporarily turn off Hide system taskbar, open the hidden icons panel, and try again.");
@@ -665,10 +666,8 @@ bool HandleHostTimer(HWND h, WPARAM w)
         }
         return true;
     }
-    if (w == kStatusTimer) {
-        HandleStatusTimer();
-        return true;
-    }
+    if (w == kStatusTimer)
+        return HandleStatusTimer(), true;
     if (w == kMessengerTimer) {
         KillTimer(h, kMessengerTimer);
         bool waiting = false;
@@ -750,6 +749,10 @@ void HandleSettingChangeMessage(WPARAM w)
 
 void HandleCloseMessage(HWND h)
 {
+    // Stop display-change re-registration and release Atrium's AppBars before restoring the
+    // Windows taskbar so Explorer never sees both reservations stacked (#449).
+    g_app.displaysReady = false;
+    ReleaseAllAppBars();
     if (g_app.chrome)
         g_app.chrome->RestoreForExit();
     DestroyWindow(h);
@@ -759,6 +762,8 @@ void HandleEndSessionMessage(WPARAM w)
 {
     if (w) {
         Log(L"core: session ending");
+        g_app.displaysReady = false;
+        ReleaseAllAppBars();
         if (g_app.chrome)
             g_app.chrome->RestoreForExit();
     }
@@ -778,6 +783,19 @@ void HandleDestroyMessage()
 }
 
 } // namespace
+
+void ReleaseAllAppBars()
+{
+    if (g_app.menuBar)
+        g_app.menuBar->ReleaseAppBar();
+    for (auto& bar : g_app.secondaryMenuBars)
+        if (bar)
+            bar->ReleaseAppBar();
+    ForBars([](Bar& bar) { bar.ReleaseAppBar(); });
+    for (auto& bar : g_app.drainingBars)
+        if (bar)
+            bar->ReleaseAppBar();
+}
 
 // The chat apps' own switches (Settings ▸ Notifications ▸ Sources); other apps' Windows
 // notifications follow notifyListener.
