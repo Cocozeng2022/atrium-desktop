@@ -264,6 +264,7 @@ struct FileSearch::Impl {
     std::vector<std::wstring> pendingOpened;
     uint32_t completedId = 0;
     std::vector<Result> completedResults;
+    uint64_t completedTotalMatches = 0;
     bool completedTaken = true;
 
     // Local in-memory frecency table used when running in UserFolders fallback mode.
@@ -378,9 +379,10 @@ struct FileSearch::Impl {
         return false;
     }
 
-    bool QueryService(const PendingQuery& req, std::vector<Result>& out)
+    bool QueryService(const PendingQuery& req, std::vector<Result>& out, uint64_t& totalMatchesOut)
     {
         out.clear();
+        totalMatchesOut = 0;
         std::lock_guard lock(pipeMutex);
         if (!pipeIoEvent.Valid())
             pipeIoEvent.Reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
@@ -415,6 +417,7 @@ struct FileSearch::Impl {
                     r.modified = UnpackFileTime(item.lastWrite);
                     out.push_back(std::move(r));
                 }
+                totalMatchesOut = std::max<uint64_t>(reply.totalMatches, out.size());
                 return true;
             }
             ResetPipeLocked();
@@ -443,9 +446,10 @@ struct FileSearch::Impl {
         }
     }
 
-    void QueryFallback(const PendingQuery& req, std::vector<Result>& out) const
+    void QueryFallback(const PendingQuery& req, std::vector<Result>& out, uint64_t& totalMatchesOut) const
     {
         out.clear();
+        totalMatchesOut = 0;
         const atrium::index::ParsedQuery parsed = atrium::index::ParseQuery(req.text);
         if (parsed.empty)
             return;
@@ -475,6 +479,7 @@ struct FileSearch::Impl {
             return;
 
         const atrium::index::SearchResult sr = atrium::index::ExecuteQuery(stores, parsed, ctx);
+        totalMatchesOut = std::max<uint64_t>(sr.totalMatches, sr.items.size());
         out.reserve(sr.items.size());
         for (const atrium::index::SearchHit& hit : sr.items) {
             Result r;
@@ -688,6 +693,7 @@ struct FileSearch::Impl {
                 continue;
 
             std::vector<Result> results;
+            uint64_t totalMatches = 0;
             if (!req.text.empty()) {
                 Source currentSource = Source::None;
                 {
@@ -695,11 +701,11 @@ struct FileSearch::Impl {
                     currentSource = status.source;
                 }
                 if (currentSource == Source::Service) {
-                    if (!QueryService(req, results)) {
-                        QueryFallback(req, results);
+                    if (!QueryService(req, results, totalMatches)) {
+                        QueryFallback(req, results, totalMatches);
                     }
                 } else {
-                    QueryFallback(req, results);
+                    QueryFallback(req, results, totalMatches);
                 }
             }
 
@@ -709,6 +715,7 @@ struct FileSearch::Impl {
                 if (!queryStop && req.id == latestRequestId.load(std::memory_order_acquire)) {
                     completedId = req.id;
                     completedResults = std::move(results);
+                    completedTotalMatches = totalMatches;
                     completedTaken = false;
                     deliver = true;
                 }
@@ -784,18 +791,21 @@ uint32_t FileSearch::Query(std::wstring text, size_t maxResults, bool sortNewest
         impl_->pendingQuery = PendingQuery{id, std::move(text), maxResults, sortNewestFirst};
         impl_->completedTaken = true;
         impl_->completedResults.clear();
+        impl_->completedTotalMatches = 0;
     }
     impl_->queryCv.notify_one();
     impl_->WakeMonitor();
     return id;
 }
 
-bool FileSearch::Take(uint32_t requestId, std::vector<Result>& out)
+bool FileSearch::Take(uint32_t requestId, std::vector<Result>& out, uint64_t* totalMatchesOut)
 {
     std::lock_guard lock(impl_->queryMutex);
     if (impl_->completedTaken || impl_->completedId != requestId || impl_->latestRequestId.load(std::memory_order_acquire) != requestId)
         return false;
     out = std::move(impl_->completedResults);
+    if (totalMatchesOut != nullptr)
+        *totalMatchesOut = impl_->completedTotalMatches;
     impl_->completedTaken = true;
     return true;
 }
