@@ -7,7 +7,7 @@
 
     <StackPanel Style="{StaticResource InspectorPageStyle}">
         <StackPanel>
-            <TextBlock Text="Windows" Style="{StaticResource SectionStyle}" />
+            <TextBlock Text="Stage Manager" Style="{StaticResource SectionStyle}" />
             <local:ToggleTile x:Name="StageSwitch" Title="Stage Manager" SwitchName="Stage Manager" Toggled="OnStageToggled" Flat="True"
                               Note="The app in front stays in the middle; other apps' windows stand at an angle at the side, each with its shadow and app icon." />
             <StackPanel Style="{StaticResource FlatRowStyle}">

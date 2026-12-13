@@ -674,8 +674,8 @@
                         <!-- Dock: what the bar shows, the icons, place and motion -->
                         <StackPanel x:Name="SideDock" Style="{StaticResource InspectorPageStyle}" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Modules" Style="{StaticResource SectionStyle}" />
-                                <local:ToggleTile x:Name="BarSwitch" Title="Atrium taskbar" SwitchName="Atrium taskbar" Toggled="OnBarToggled" Flat="True"
+                                <TextBlock Text="Taskbar" Style="{StaticResource SectionStyle}" />
+                                <local:ToggleTile x:Name="BarSwitch" Title="Taskbar" SwitchName="Taskbar" Toggled="OnBarToggled" Flat="True"
                                                   Note="Turned off, Windows' own taskbar and notification banners come back; widgets and Stage Manager are not affected." />
                             </StackPanel>
                             <StackPanel x:Name="DockContent">
@@ -848,7 +848,7 @@
                         <!-- Notifications: the bell, how long, what they show, where from -->
                         <StackPanel x:Name="SideNotify" Style="{StaticResource InspectorPageStyle}" Visibility="Collapsed">
                             <StackPanel>
-                                <TextBlock Text="Taskbar" Style="{StaticResource SectionStyle}" />
+                                <TextBlock Text="Notifications" Style="{StaticResource SectionStyle}" />
                                 <local:ToggleTile x:Name="NotificationsSwitch" Title="Notifications button" SwitchName="Show notifications button"
                                                   Toggled="OnBarContentToggled" Flat="True" />
                                 <local:ToggleTile x:Name="DesktopSwitch" Title="Show Desktop button" SwitchName="Show Desktop button"

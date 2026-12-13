@@ -79,7 +79,7 @@ public sealed partial class MainWindow
         _stMain.Children.Add(BuildStacksGroup(isFile: false));
         _stMain.Children.Add(BuildStacksGroup(isFile: true));
         _npMain.Children.Add(BuildPlayers());
-        _lpSwitch = Toggle("Turn on Launchpad", "Turn on Launchpad",
+        _lpSwitch = Toggle("Launchpad", "Launchpad",
             "Opens every app, page by page, in one large window of glass, as on macOS.", (s, on) => s.Launchpad = on);
         _launchpadSwitch = Toggle("Show on the taskbar", "Show Launchpad on the taskbar", "", (s, on) => s.ShowLaunchpad = on);
         _lpHideLabelsSwitch = Toggle("Hide app names", "Hide app names in Launchpad", "", (s, on) => s.LaunchpadHideLabels = on);
@@ -102,15 +102,15 @@ public sealed partial class MainWindow
         AddNavItem(NowPlayingPage, "", "Now Playing", "12");
         AddNavItem(StacksPage, "", "File Stacks", "10"); // the bar's order: the stack sits left of the tray
         _lpSide.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => { if (_lpSide.Visibility == Visibility.Visible) LoadExtras(); });
-        // The bar's order, left to right: the start menu, Launchpad, the stack, then the tray's side.
-        AddNavItem(LaunchpadPage, "\uF0E2", "Launchpad", "10");
+        // Launchpad and Spotlight live under Modules, after Stage Manager.
+        AddNavItem(LaunchpadPage, "\uF0E2", "Launchpad", "5");
         _spSide.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => { if (_spSide.Visibility == Visibility.Visible) LoadExtras(); });
-        AddNavItem(SpotlightPage, "\uE721", "Spotlight", "17"); // under Launchpad, as on the bar
+        AddNavItem(SpotlightPage, "\uE721", "Spotlight", "17");
     }
 
     private StackPanel BuildSpotlightSide()
     {
-        _spSwitch = Toggle("Turn on Spotlight", "Turn on Spotlight",
+        _spSwitch = Toggle("Spotlight", "Spotlight",
             "A field of glass near the top of the screen: type to find apps, Windows' settings and tools, and files.", (s, on) => s.Spotlight = on);
         _spShortcut = Segments("spotlightshortcut", [("Alt+Space", "alt+space"), ("Ctrl+Space", "ctrl+space"), ("Off", "off")],
             tag => CurrentSettings.SpotlightShortcut = tag);

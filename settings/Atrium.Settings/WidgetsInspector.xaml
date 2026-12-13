@@ -64,8 +64,8 @@
 
     <StackPanel Style="{StaticResource InspectorPageStyle}">
         <StackPanel>
-            <TextBlock Text="Desktop" Style="{StaticResource SectionStyle}" />
-            <local:ToggleTile x:Name="WidgetsSwitch" Title="Desktop Widgets" SwitchName="Desktop Widgets" Toggled="OnWidgetsToggled"
+            <TextBlock Text="Widgets" Style="{StaticResource SectionStyle}" />
+            <local:ToggleTile x:Name="WidgetsSwitch" Title="Widgets" SwitchName="Widgets" Toggled="OnWidgetsToggled"
                               Flat="True" Note="Drag to move, drag the lower corner to resize, right-click to remove." />
             <StackPanel Style="{StaticResource FlatRowStyle}">
                 <TextBlock Text="Align to the edge" Style="{StaticResource RowTitleStyle}" />
