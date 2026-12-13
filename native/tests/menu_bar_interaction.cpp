@@ -236,4 +236,36 @@ TEST(MenuBarInteractionTest, SecondaryMenuBarSkipsSourcesAndAcceptsPushedReading
     EXPECT_TRUE(secondary.BtOn());
 }
 
+TEST(MenuBarInkTest, VotesOnlyAcrossTheOccupiedRangeIncludingPartialCells)
+{
+    InkField field;
+    EXPECT_FLOAT_EQ(field.DarkFraction(0, 10, 0.7f), 0.7f);
+    field.w = 4;
+    field.h = 2;
+    field.cellX = 10;
+    field.dark = {1, 1, 0, 0, 1, 0, 0, 0};
+    EXPECT_FLOAT_EQ(field.DarkFraction(-5, 10, 0), 1);
+    EXPECT_FLOAT_EQ(field.DarkFraction(5, 20, 0), 2.f / 3);
+    EXPECT_FLOAT_EQ(field.DarkFraction(20, 48, 1), 0);
+    EXPECT_FLOAT_EQ(field.DarkFraction(40, 48, 1), 1);
+}
+
+TEST(MenuBarInkTest, ReversingStatusFadeKeepsCurrentValueWithoutChangingPanelTiming)
+{
+    InkFade status{.durationMs = kStatusInkFadeMs};
+    InkFade panel;
+    for (auto* fade : {&status, &panel}) {
+        fade->Target(0, 0);
+        fade->Target(1, 10);
+    }
+    const float mid = status.Value(60);
+    EXPECT_GT(mid, 0);
+    EXPECT_LT(mid, 1);
+    status.Target(0, 60);
+    EXPECT_FLOAT_EQ(status.Value(60), mid);
+    EXPECT_FALSE(status.Moving(60 + kStatusInkFadeMs));
+    EXPECT_FLOAT_EQ(status.Value(60 + kStatusInkFadeMs), 0);
+    EXPECT_TRUE(panel.Moving(60 + kStatusInkFadeMs));
+}
+
 } // namespace atrium

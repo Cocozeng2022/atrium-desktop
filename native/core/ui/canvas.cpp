@@ -135,17 +135,21 @@ void Canvas::Circle(float cx, float cy, float radius, D2D1_COLOR_F c)
 
 void Canvas::Gradient(D2D1_RECT_F r, float radius, D2D1_COLOR_F a, D2D1_COLOR_F b, bool vertical)
 {
-    a.a *= alpha_;
-    b.a *= alpha_;
+    const D2D1_GRADIENT_STOP stops[] = {{0, a}, {1, b}};
+    Gradient(r, radius, stops, vertical);
+}
+
+void Canvas::Gradient(D2D1_RECT_F r, float radius, std::span<const D2D1_GRADIENT_STOP> stops, bool vertical)
+{
     const D2D1_RECT_F p = Px(r);
-    D2D1_GRADIENT_STOP stops[] = {{0, a}, {1, b}};
     winrt::com_ptr<ID2D1GradientStopCollection> collection;
     winrt::com_ptr<ID2D1LinearGradientBrush> brush;
-    if (FAILED(d2d_->CreateGradientStopCollection(stops, 2, collection.put())) ||
+    if (FAILED(d2d_->CreateGradientStopCollection(stops.data(), UINT32(stops.size()), collection.put())) ||
         FAILED(d2d_->CreateLinearGradientBrush(
             D2D1::LinearGradientBrushProperties(D2D1::Point2F(p.left, p.top), vertical ? D2D1::Point2F(p.left, p.bottom) : D2D1::Point2F(p.right, p.top)),
             collection.get(), brush.put())))
         return;
+    brush->SetOpacity(alpha_);
     if (radius > 0)
         FillContinuousRect(d2d_, p, radius * scale, brush.get());
     else

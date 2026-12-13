@@ -170,6 +170,7 @@ private:
     bool TimerMessage(WPARAM w);
     void ScheduleClockTimer();
     void Paint(Canvas& c);
+    void PaintGroup(Canvas& c, const InkField& field, size_t begin, size_t end, InkFade& fade);
     void PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink);
     void Layout();
     HMONITOR ResolveMonitor(MONITORINFO& mi) const;
@@ -227,6 +228,8 @@ private:
     HMONITOR monitor_ = nullptr;
     float scale_ = 1;
     std::vector<Item> items_;
+    size_t titleCount_ = 0;
+    InkFade titleInk_{.durationMs = kStatusInkFadeMs}, statusInk_{.durationMs = kStatusInkFadeMs};
     int pressed_ = -1; // the entry held down
     int hover_ = -1;   // the entry under the pointer (a grey plate answers it)
     bool tracking_ = false;

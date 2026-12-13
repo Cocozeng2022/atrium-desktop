@@ -4,7 +4,9 @@
 #include "icon_image.h"
 #include "render/bar_painter.h"
 #include "render/continuous_corners.h"
+#include "render/glass_renderer.h"
 #include "render/ui_font.h"
+#include "settings.h"
 #include "status.h"
 
 #include <gtest/gtest.h>
@@ -291,6 +293,71 @@ protected:
     WarpD2dSurface surface_;
     std::unique_ptr<BarPainter> painter_;
 };
+
+TEST_F(BarPainterRenderTest, StatusInkWeightsControlsAndKeepsThePreviousChoiceNearTheThreshold)
+{
+    BarScene scene;
+    scene.windowW = 400;
+    scene.windowH = 90;
+    scene.bar = D2D1::RectF(0, 0, 400, 90);
+    scene.extras = {MakeSlotItem(L"#start", 20, 60, 1), MakeSlotItem(L"#ime", 120, 60, 1)};
+    scene.clock = D2D1::RectF(310, 20, 390, 66);
+    Settings settings;
+    settings.transparency = 1;
+    Readback grid;
+    grid.origin = {0, 0};
+    grid.gridW = 4;
+    grid.gridH = 1;
+    grid.cellX = grid.cellY = 100;
+    grid.luma = {0.95f, 0.95f, 0, 0.05f};
+    EXPECT_TRUE(painter_->StatusInk(scene, grid, settings, false));
+    grid.luma = {0.05f, 0.05f, 1, 0.95f};
+    EXPECT_FALSE(painter_->StatusInk(scene, grid, settings, true));
+    // Make the two dark entries narrower. The same bright clock now keeps the vote in the dead band.
+    scene.extras[0].plate.right -= 20;
+    scene.extras[1].plate.right -= 20;
+    EXPECT_TRUE(painter_->StatusInk(scene, grid, settings, true));
+    scene.clock = {};
+    grid.luma = {0.46f, 0.46f, 0, 0};
+    EXPECT_TRUE(painter_->StatusInk(scene, grid, settings, true));
+    EXPECT_FALSE(painter_->StatusInk(scene, grid, settings, false));
+    EXPECT_TRUE(painter_->StatusInk(scene, {}, settings, true));
+}
+
+TEST_F(BarPainterRenderTest, BackdropAloneWakesIdleLayerAndManualInkRemovesCorrection)
+{
+    BarScene scene;
+    scene.windowW = 400;
+    scene.windowH = 90;
+    scene.bar = D2D1::RectF(0, 0, 400, 90);
+    scene.extras = {MakeSlotItem(L"#ime", 20, 40, 1)};
+    scene.clock = D2D1::RectF(310, 20, 390, 66);
+    Settings settings;
+    settings.transparency = 1;
+    Readback grid;
+    grid.origin = {0, 0};
+    grid.gridW = 4;
+    grid.gridH = 1;
+    grid.cellX = grid.cellY = 100;
+    grid.luma.assign(4, 0.95f);
+    EXPECT_TRUE(painter_->StatusInk(scene, grid, settings, false));
+    double now = 1000;
+    auto step = [&] { return painter_->Animate(scene, now += 17, 1).body; };
+    auto settle = [&] {
+        for (int i = 0; i < 100; ++i)
+            step();
+        EXPECT_FALSE(step());
+    };
+    settle();
+    grid.luma[0] = 0.05f;
+    EXPECT_TRUE(painter_->StatusInk(scene, grid, settings, true));
+    EXPECT_TRUE(step());
+    settle();
+    settings.textColor = L"light";
+    painter_->StatusInk(scene, grid, settings, true);
+    EXPECT_TRUE(step());
+    settle();
+}
 
 TEST_F(BarPainterRenderTest, AllFourBarEdgesRenderNonEmptyValidPremultiplied)
 {

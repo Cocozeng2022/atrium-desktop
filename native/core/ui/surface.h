@@ -91,6 +91,7 @@ public:
     void Circle(float cx, float cy, float radius, D2D1_COLOR_F c);
     // A rounded rectangle filled from `a` to `b`, top to bottom (or left to right).
     void Gradient(D2D1_RECT_F r, float radius, D2D1_COLOR_F a, D2D1_COLOR_F b, bool vertical = true);
+    void Gradient(D2D1_RECT_F r, float radius, std::span<const D2D1_GRADIENT_STOP> stops, bool vertical);
     // A crescent: the disc (cx, cy, radius) less the disc of `cut` moved by (dx, dy).
     void Crescent(float cx, float cy, float radius, float dx, float dy, float cut, D2D1_COLOR_F c);
     // A filled polygon; `round` > 0 rounds its corners, growing it by that much on every side.

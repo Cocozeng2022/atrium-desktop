@@ -101,13 +101,15 @@ InkGrid InkFor(HWND hwnd);                        // UI thread
 // 1 dark) eases out (cubic) over kInkFadeMs. A change while fading
 // starts from where the fade is; the first target is taken at once.
 constexpr double kInkFadeMs = 450;
+constexpr double kStatusInkFadeMs = 120; // Shorter crossing through low-contrast grey for status controls.
 struct InkFade {
     float from = 0, to = 0;
     double start = 0;
     bool set = false;
+    double durationMs = kInkFadeMs;
     void Target(float target, double nowMs);
     float Value(double nowMs) const;
-    bool Moving(double nowMs) const { return set && from != to && nowMs - start < kInkFadeMs; }
+    bool Moving(double nowMs) const { return set && from != to && nowMs - start < durationMs; }
 };
 
 // An InkGrid as shown: each cell's amount of dark ink (0..1) while it fades.
@@ -115,6 +117,10 @@ struct InkField {
     int w = 0, h = 0;
     float cellX = 1, cellY = 1;
     std::vector<float> dark;
+    // Average preference for dark ink down each column of a horizontal strip.
+    float Column(int x) const;
+    // Fraction of the occupied width voting for dark ink, counting partial cells at either edge.
+    float DarkFraction(float left, float right, float fallback) const;
     // The amount for a rectangle (window px): the median of the cells under it
     // (at rest, what most of them need, as InkGrid::DarkAt); `fallback` without cells.
     float DarkAt(float x0, float y0, float x1, float y1, float fallback) const;

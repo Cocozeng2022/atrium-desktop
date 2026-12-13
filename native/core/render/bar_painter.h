@@ -124,6 +124,8 @@ public:
 
     // Advances animations to `nowMs` (ClockMs); reports which channels are still moving.
     BarAnimation Animate(const BarScene& scene, double nowMs, uint64_t sceneGen = 0);
+    // Select one foreground for the clock and all system entries. Apps keep their own ink.
+    bool StatusInk(const BarScene& scene, const Readback& backdrop, const Settings& settings, bool previous);
     // Each running dot follows only the backdrop at its displayed position.
     bool UpdateDotInk(const BarScene& scene, const Readback& backdrop, const Settings& settings, double nowMs);
     const BarFrame& Frame() const { return frame_; }
@@ -169,6 +171,7 @@ private:
         float dot = 0;       // 0..1, the running dot
         float alert = 0;     // 0..1, the app asks for attention (its plate lit, as the system taskbar's button)
         double alertSince = -1; // when it started asking (the first seconds pulse)
+        float backing = 0, backingTarget = 0; // signed opacity: brighten (+) or darken (-) this system plate
         bool darkDot = false;
         InkFade dotInk;
         bool leaving = false; // the app went away: `ghost` shrinks and fades out where it was

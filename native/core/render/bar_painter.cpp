@@ -10,6 +10,7 @@
 #include "../motion.h"
 #include "../settings.h"
 #include "glass_renderer.h"
+#include "panel_glass_host.h"
 
 #include <algorithm>
 #include <cmath>
@@ -195,6 +196,14 @@ void DrawChargingBolt(ID2D1DeviceContext2* d2d, ID2D1Factory* factory, ID2D1Soli
     d2d->SetTransform(previous);
 }
 
+void DrawStatusBacking(ID2D1DeviceContext2* d2d, ID2D1SolidColorBrush* brush, D2D1_RECT_F plate, float radius, float opacity)
+{
+    if (std::fabs(opacity) < 0.001f)
+        return;
+    brush->SetColor(D2D1::ColorF(opacity > 0 ? 0xFFFFFF : 0x000000, std::fabs(opacity)));
+    FillContinuousRect(d2d, plate, radius, brush);
+}
+
 void DrawItemPlates(ID2D1DeviceContext2* d2d, const BarScene& scene, ID2D1SolidColorBrush* brush, D2D1_COLOR_F wash, const D2D1_RECT_F& plateArea,
                     D2D1_POINT_2F plateAnchor, D2D1_POINT_2F plateShift, float grow, bool magnifying, float hover, float lift, float alert, float appear,
                     double alertSince, double lastMs)
@@ -378,6 +387,7 @@ bool BarPainter::StepSingleItemMotion(const BarScene& scene, const std::wstring&
 {
     Motion& m = motion_[key];
     m.inScene = true;
+    const float backing = snap ? m.backingTarget : Approach(m.backing, m.backingTarget, dt, 22);
     const float h = Approach(m.hover, scene.hoverKey == key || scene.dragKey == key ? 1.f : 0.f, dt, 18);
     const float p = Approach(m.press, scene.pressedKey == key && scene.dragKey != key ? 1.f : 0.f, dt, 30);
     const float a = Approach(m.appear, 1.f, dt, 10);
@@ -393,6 +403,8 @@ bool BarPainter::StepSingleItemMotion(const BarScene& scene, const std::wstring&
         m.alertSince = -1;
     // The lit plate pulses softly for its first seconds, then stays lit until the app is opened.
     bool moving = lit && nowMs - m.alertSince < kAlertPulseMs;
+    moving |= backing != m.backing;
+    m.backing = backing;
     moving |= h != m.hover || p != m.press || a != m.appear || l != m.lift || d != m.dot || al != m.alert;
     m.alert = al;
     m.hover = h;
@@ -596,6 +608,44 @@ bool BarPainter::AnimateSlide(const BarScene& scene, double nowMs)
     return moving;
 }
 
+// Sample just the occupied plates. A bright clock or a dark wallpaper gap must not
+// decide the ink of the other controls on its own. Readback is already on the CPU.
+bool BarPainter::StatusInk(const BarScene& scene, const Readback& backdrop, const Settings& settings, bool previous)
+{
+    const EdgeFrame frame = BarFrameFor(scene);
+    const bool automatic = settings.textColor == L"auto" && !backdrop.luma.empty();
+    float total = 0, width = 0;
+    auto sample = [&](const std::wstring& key, const D2D1_RECT_F& plate) {
+        if (!automatic || plate.right <= plate.left)
+            return;
+        const auto r = frame.ToArea(plate);
+        const float x = float(backdrop.origin.x), y = float(backdrop.origin.y);
+        const float lum = GlassLuma(settings, backdrop.RegionLuma(r.left + x, r.top + y, r.right + x, r.bottom + y), MaterialSurface::Taskbar);
+        const float weight = plate.right - plate.left;
+        total += weight * lum;
+        width += weight;
+        motion_[key].backingTarget = lum;
+    };
+    sample(L"#clock", scene.clock);
+    for (const auto& entry : scene.extras)
+        sample(entry.key, entry.plate);
+    const bool dark = total > width * kDarkInkAbove ? true : total < width * kLightInkBelow ? false : previous;
+    auto balance = [&](const std::wstring& key, const D2D1_RECT_F& plate) {
+        auto& m = motion_[key];
+        auto& target = m.backingTarget;
+        const float amount = !automatic || plate.right <= plate.left ? 0.f :
+                             dark                                    ? std::max(0.f, kLightInkBelow - target) :
+                                                                       std::min(0.f, kDarkInkAbove - target);
+        // Quantize slight backdrop noise so the cached content layer can settle.
+        target = std::round(std::clamp(amount, -0.4f, 0.4f) * 20.f) / 20.f;
+        lastAnimActive_ |= m.backing != target; // Wake the idle layer even if only the backdrop changed.
+    };
+    balance(L"#clock", scene.clock);
+    for (const auto& entry : scene.extras)
+        balance(entry.key, entry.plate);
+    return dark;
+}
+
 bool BarPainter::UpdateDotInk(const BarScene& scene, const Readback& backdrop, const Settings& settings, double nowMs)
 {
     const Material material = settings.MaterialFor(MaterialSurface::Taskbar);
@@ -714,11 +764,8 @@ void BarPainter::DrawContent(ID2D1DeviceContext2* d2d, const BarScene& scene, In
     d2d->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE); // premultiplied target: no ClearType
 
     usedBitmaps_.clear();
-    for (const auto& it : scene.extras) { // the right group follows the clock's ink, the others the apps'
-        bool right = it.key == L"#notify" || it.key == L"#tray" || it.key == L"#status" || it.key == L"#ime" || it.key == L"#desktop" || it.key == L"#music" ||
-                     it.key == L"#stacks";
-        DrawItem(d2d, scene, it, brush.get(), right ? inkFor(darkText) : ink, right ? BarWashColor(darkText) : wash);
-    }
+    for (const auto& it : scene.extras)
+        DrawItem(d2d, scene, it, brush.get(), inkFor(darkText), BarWashColor(darkText));
     for (const auto& [key, m] : motion_)
         if (m.leaving)
             DrawItem(d2d, scene, m.ghost, brush.get(), ink, wash);
@@ -749,6 +796,7 @@ void BarPainter::DrawContent(ID2D1DeviceContext2* d2d, const BarScene& scene, In
         const D2D1_RECT_F clock = frame.ToArea(scene.clock);
         const D2D1_POINT_2F clockShift = BarVectorToArea(frame, shift, 0);
         d2d->SetTransform(D2D1::Matrix3x2F::Translation(clockShift.x, clockShift.y));
+        DrawStatusBacking(d2d, brush.get(), clock, scene.plateRadius, m.backing);
         if (m.hover > 0.001f) {
             D2D1_COLOR_F c = BarWashColor(darkText);
             c.a *= motion::EaseOut(m.hover);
@@ -798,6 +846,10 @@ void BarPainter::DrawItem(ID2D1DeviceContext2* d2d, const BarScene& scene, const
     const D2D1_POINT_2F plateAnchor = frame.ToArea(D2D1::Point2F(bx, plate.bottom));
     const D2D1_POINT_2F plateShift = BarVectorToArea(frame, cx - bx, 0);
 
+    if (m.backing != 0) {
+        d2d->SetTransform(D2D1::Matrix3x2F::Scale(grow, grow, plateAnchor) * D2D1::Matrix3x2F::Translation(plateShift.x, plateShift.y));
+        DrawStatusBacking(d2d, brush, plateArea, scene.plateRadius, m.backing * m.appear);
+    }
     DrawItemPlates(d2d, scene, brush, wash, plateArea, plateAnchor, plateShift, grow, magnifying, hover, lift, m.alert, m.appear, m.alertSince, lastMs_);
 
     const float k = grow * (magnifying ? 1.f : 1 + 0.06f * hover) * (1 + 0.08f * lift) * (1 - 0.08f * m.press) * (0.85f + 0.15f * m.appear) *

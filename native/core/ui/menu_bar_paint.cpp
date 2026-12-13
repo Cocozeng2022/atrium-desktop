@@ -205,6 +205,7 @@ void MenuBar::Layout()
     title(L"atrium", L"Atrium", true);
     title(L"settings", Tr(L"Settings"), false);
     title(L"files", Tr(L"Files"), false);
+    titleCount_ = items_.size();
     // The entries from the right end leftwards: the reverse of kMenuBarItems' order, then the kept apps.
     float r = w - kEdge;
     auto entry = [&](const wchar_t* id, float width) {
@@ -281,22 +282,8 @@ void MenuBar::PruneSlotBitmaps()
 
 void MenuBar::Paint(Canvas& c)
 {
-    // Transparent: the glass's measure decides the ink, region by region (its theme's ink and wash, which
-    // Canvas switches where what is behind needs the other). Light and dark: the look decides it.
     const MenuBarStyle look = Look();
-    const bool adaptive = look == MenuBarStyle::Transparent && !c.panel;
-    const bool light = look == MenuBarStyle::Light;
-    if (!adaptive) {
-        c.ink.dark.clear();
-        c.theme = Theme::For(light);
-        c.inkDark = light ? 1.f : 0.f;
-    }
     c.halo = look == MenuBarStyle::Transparent;
-    const D2D1_COLOR_F ink = adaptive ? c.theme.text : light ? Rgba(0x000000, 0.86f) : Rgba(0xFFFFFF, 0.94f);
-    // The plate under the pointer (pressed: deeper): a light wash of the ink's opposite (white over light ink).
-    D2D1_COLOR_F plate = adaptive ? c.theme.hover : light ? Rgba(0x000000, 0.14f) : Rgba(0xFFFFFF, 0.40f);
-    if (adaptive)
-        plate.a = std::min(1.f, plate.a * 2.f);
     if (musicShown_ && musicFeed_ && Shows(L"nowplaying")) { // the bars move while the music plays
         const double dt = musicMs_ > 0 ? c.now - musicMs_ : 0;
         musicMs_ = c.now;
@@ -308,8 +295,84 @@ void MenuBar::Paint(Canvas& c)
     }
     const float w = float(rect_.right - rect_.left) / scale_;
     if (look != MenuBarStyle::Transparent) // a hairline under the bar, as macOS draws it
-        c.Fill(D2D1::RectF(0, kHeight - 0.5f, w, kHeight), 0, light ? Rgba(0x000000, 0.08f) : Rgba(0x000000, 0.35f));
-    for (size_t i = 0; i < items_.size(); ++i) {
+        c.Fill(D2D1::RectF(0, kHeight - 0.5f, w, kHeight), 0, look == MenuBarStyle::Light ? Rgba(0x000000, 0.08f) : Rgba(0x000000, 0.35f));
+    // Use the grid for voting and background correction only. Primitives and one-colour tray
+    // bitmaps must both see the same group colour, including during a transition.
+    InkField field;
+    std::swap(field, c.ink);
+    if (look != MenuBarStyle::Transparent || c.panel) {
+        c.inkDark = look == MenuBarStyle::Light ? 1.f : 0.f;
+        field.dark.clear();
+        titleInk_.set = statusInk_.set = false;
+    }
+    const float fallback = c.inkDark;
+    PaintGroup(c, field, 0, titleCount_, titleInk_);
+    c.inkDark = fallback;
+    PaintGroup(c, field, titleCount_, items_.size(), statusInk_);
+}
+
+namespace {
+
+// Feather the opposite colour into conflicting parts of the backdrop. No brush on an even field.
+void BalanceStrip(Canvas& c, const InkField& field, float left, float right, float height)
+{
+    if (field.dark.empty() || field.w <= 0 || field.h <= 0 || right <= left || field.cellX <= 0)
+        return;
+    const float step = field.cellX / c.scale;
+    const float tone = c.inkDark;
+    const auto color = [tone](float alpha) { return D2D1::ColorF(tone, tone, tone, alpha); };
+    std::vector<D2D1_GRADIENT_STOP> stops;
+    const float pad = step * 1.5f;
+    const float width = right - left + 2 * pad;
+    stops.push_back({0, color(0)});
+    float maxAlpha = 0, minAlpha = 1;
+    for (int x = std::max(0, int(left / step)); x < field.w && float(x) * step < right; ++x) {
+        const float pos = std::clamp((float(x) + 0.5f) * step, left, right);
+        const float mismatch = std::abs(tone - field.Column(x));
+        const float alpha = 0.4f * mismatch * std::abs(2 * tone - 1);
+        maxAlpha = std::max(maxAlpha, alpha);
+        minAlpha = std::min(minAlpha, alpha);
+        stops.push_back({(pos - left + pad) / width, color(alpha)});
+    }
+    stops.push_back({1, color(0)});
+    if (maxAlpha - minAlpha <= 0.01f)
+        return;
+    // Smooth one-cell changes so the sampling grid does not show up as vertical bands.
+    float previous = 0;
+    for (size_t i = 1; i + 1 < stops.size(); ++i) {
+        const float current = stops[i].color.a;
+        stops[i].color.a = (previous + 2 * current + stops[i + 1].color.a) * 0.25f;
+        previous = current;
+    }
+    c.Gradient(D2D1::RectF(left - pad, 0, right + pad, height), 0, stops, false);
+}
+
+} // namespace
+
+void MenuBar::PaintGroup(Canvas& c, const InkField& field, size_t begin, size_t end, InkFade& fade)
+{
+    if (begin == end)
+        return;
+    const bool adaptive = Look() == MenuBarStyle::Transparent && !c.panel;
+    if (adaptive) {
+        const float left = std::min(items_[begin].left, items_[end - 1].left);
+        const float right = std::max(items_[begin].right, items_[end - 1].right);
+        const float share = field.DarkFraction(left * c.scale, right * c.scale, c.inkDark);
+        // Keep the previous choice until a clear majority wants the other one.
+        const bool dark = !fade.set ? share >= 0.5f : fade.to > 0 ? share >= 0.4f : share > 0.6f;
+        fade.Target(dark ? 1.f : 0.f, c.now);
+        c.inkDark = fade.Value(c.now);
+        if (fade.Moving(c.now))
+            c.Continue();
+        BalanceStrip(c, field, left, right, kHeight);
+    }
+    c.theme = Theme::Mix(c.inkDark);
+    const bool light = c.inkDark > 0.5f;
+    const D2D1_COLOR_F ink = adaptive ? c.theme.text : light ? Rgba(0x000000, 0.86f) : Rgba(0xFFFFFF, 0.94f);
+    D2D1_COLOR_F plate = adaptive ? c.theme.hover : light ? Rgba(0x000000, 0.14f) : Rgba(0xFFFFFF, 0.40f);
+    if (adaptive)
+        plate.a = std::min(1.f, plate.a * 2.f);
+    for (size_t i = begin; i < end; ++i) {
         const Item& it = items_[i];
         const float hot = int(i) == pressed_ ? 1.f : int(i) == hover_ ? 0.6f : 0.f;
         if (hot > 0) { // grey under the pointer, deeper while pressed

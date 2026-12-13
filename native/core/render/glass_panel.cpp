@@ -41,9 +41,33 @@ void InkFade::Target(float target, double nowMs)
 
 float InkFade::Value(double nowMs) const
 {
-    double t = std::clamp((nowMs - start) / kInkFadeMs, 0.0, 1.0);
+    double t = std::clamp((nowMs - start) / durationMs, 0.0, 1.0);
     double e = 1 - (1 - t) * (1 - t) * (1 - t); // ease out: away from the old ink at once (it may be the backdrop's colour now)
     return from + (to - from) * float(e);
+}
+
+float InkField::Column(int x) const
+{
+    float sum = 0;
+    for (int y = 0; y < h; ++y)
+        sum += dark[size_t(y) * size_t(w) + size_t(x)];
+    return sum / float(h);
+}
+
+float InkField::DarkFraction(float left, float right, float fallback) const
+{
+    if (dark.empty() || w <= 0 || h <= 0 || cellX <= 0)
+        return fallback;
+    left = std::max(0.f, left);
+    right = std::min(float(w) * cellX, right);
+    if (right <= left)
+        return fallback;
+    float sum = 0;
+    for (int x = int(left / cellX); x < w && float(x) * cellX < right; ++x) {
+        const float width = std::min(right, float(x + 1) * cellX) - std::max(left, float(x) * cellX);
+        sum += width * Column(x);
+    }
+    return sum / (right - left);
 }
 
 float InkField::DarkAt(float x0, float y0, float x1, float y1, float fallback) const
