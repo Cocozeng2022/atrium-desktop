@@ -82,7 +82,7 @@ struct MenuBarTestAccess {
         ASSERT_EQ(bar.slotBitmapCache_.size(), 2u);
         for (const auto& cache : bar.slotBitmapCache_) {
             EXPECT_FLOAT_EQ(cache.height, 13.5f);
-            EXPECT_FALSE(cache.color.Empty());
+            EXPECT_FALSE(cache.mask.Empty());
         }
         EXPECT_FLOAT_EQ(bar.slotBitmapCache_[0].width, 20.25f);
         EXPECT_FLOAT_EQ(bar.slotBitmapCache_[1].width, 10.125f);
