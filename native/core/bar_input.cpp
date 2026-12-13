@@ -45,23 +45,55 @@ std::wstring Bar::HitTest(POINT pt) const
     return {};
 }
 
+namespace {
+
+bool IsPopupBarEntry(const std::wstring& hit)
+{
+    return hit == kStartKey || hit == kNotifyKey || hit == kLaunchpadKey || hit == kSpotlightKey || hit == kTrayKey || hit == kStatusKey || hit == kClockKey ||
+           hit == kStacksKey || hit == kMusicKey || hit == kMoreKey;
+}
+
+bool IsDismissableForegroundMenu(HWND fg, HWND barInput, HWND barVisual)
+{
+    if (!fg || fg == barInput || fg == barVisual || !IsWindow(fg))
+        return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    if (pid == GetCurrentProcessId())
+        return true; // any Atrium popup or GlassMenu
+    wchar_t cls[64] = {};
+    GetClassNameW(fg, cls, int(std::size(cls)));
+    if (wcscmp(cls, L"#32768") == 0 || wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
+        wcscmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0 || wcscmp(cls, L"NotifyIconOverflowWindow") == 0 ||
+        wcscmp(cls, L"Xaml_WindowedPopupClass") == 0)
+        return true;
+    const LONG_PTR style = GetWindowLongPtrW(fg, GWL_STYLE);
+    const LONG_PTR ex = GetWindowLongPtrW(fg, GWL_EXSTYLE);
+    return (style & WS_POPUP) != 0 && (style & WS_CAPTION) == 0 && (ex & WS_EX_APPWINDOW) == 0 && (ex & (WS_EX_TOOLWINDOW | WS_EX_TOPMOST)) != 0;
+}
+
+} // namespace
+
 LRESULT Bar::HandleMouseActivate(HWND h, LPARAM l)
 {
     onInteract();
-    // Never take focus from the user's app, except for the logo, bell, and Launchpad: the start
-    // menu and the notification list need the keyboard, and only the foreground process may hand
-    // the foreground to its own window.
+    // Never take focus from the user's app when clicking app icons, IME, Show Desktop, or empty
+    // bar space with no menu open. Activate for popup-opening entries (so existing menus dismiss
+    // and the new panel opens in one click with legal foreground rights) and for empty bar space
+    // while a popup/tray menu is in front (#458).
     POINT cur;
     GetCursorPos(&cur);
     ScreenToClient(h, &cur);
     cur = LayoutPoint(cur);
     const std::wstring hit = HitTest(cur);
-    if ((hit == kStartKey || hit == kNotifyKey || hit == kLaunchpadKey || hit == kSpotlightKey) && HIWORD(l) == WM_LBUTTONDOWN) {
+    if (HIWORD(l) == WM_LBUTTONDOWN && IsPopupBarEntry(hit)) {
         previousForeground_ = GetForegroundWindow();
         if (previousForeground_ == input_ || previousForeground_ == visual_)
             previousForeground_ = nullptr;
         return MA_ACTIVATE;
     }
+    if (hit.empty() && HIWORD(l) == WM_LBUTTONDOWN && IsDismissableForegroundMenu(GetForegroundWindow(), input_, visual_))
+        return MA_ACTIVATE;
     return MA_NOACTIVATE;
 }
 
@@ -364,6 +396,8 @@ LRESULT Bar::OnInput(HWND h, UINT m, WPARAM w, LPARAM l)
             HideTooltip();
             if (onPreviewClose)
                 onPreviewClose(); // a press on the bar: the preview gives way
+            if (m == WM_LBUTTONDOWN && pressed_.empty() && onBlankPress)
+                onBlankPress();
         }
         pressedLeft_ = m == WM_LBUTTONDOWN;
         pressPt_ = pt;

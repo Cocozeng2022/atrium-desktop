@@ -697,6 +697,12 @@ void ConfigureBar(Bar& bar)
         if (g_app.activeBar == &bar)
             g_app.preview->Close();
     };
+    bar.onBlankPress = [&bar] {
+        if (g_app.activeBar == &bar && (BarPopupOpen() || g_app.notes->CenterVisible() || g_app.menu->Visible())) {
+            CloseBarPopups();
+            g_app.notes->PanelsChanged();
+        }
+    };
     bar.previewOpen = [&bar] { return g_app.activeBar == &bar && g_app.preview->Visible(); };
     bar.onMonitorChanged = [&bar] {
         if (g_app.activeBar == &bar) {

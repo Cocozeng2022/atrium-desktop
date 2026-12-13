@@ -221,6 +221,7 @@ public:
     std::function<void(const std::wstring& key, const std::vector<HWND>& windows, POINT anchor)> onPreview;
     std::function<void()> onPreviewLeave;
     std::function<void()> onPreviewClose;
+    std::function<void()> onBlankPress; // left click on empty bar space: dismiss open popups/menus
     std::function<bool()> previewOpen; // a preview is up: moving to another app swaps it at once
     std::function<void()> onMonitorChanged = [] {}; // close or re-anchor the bar's popups
     std::function<void()> onInteract = [] {}; // this display owns the next popup
