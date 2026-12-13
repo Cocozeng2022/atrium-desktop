@@ -90,9 +90,10 @@ int KeyboardHook::AddMouseDownWatcher(HWND target, UINT msg)
     int token = 0;
     {
         const std::lock_guard lock(mouseWatchersMutex_);
+        const bool hadAny = !mouseWatchers_.empty() || !mouseHandlers_.empty();
         token = nextMouseToken_++;
         mouseWatchers_.push_back({token, target, msg});
-        firstWatcher = mouseWatchers_.size() == 1;
+        firstWatcher = !hadAny;
     }
     ActivateHookThreadLocked(firstWatcher);
     return token;
@@ -106,9 +107,43 @@ void KeyboardHook::RemoveMouseDownWatcher(int token)
     bool watchersBecameEmpty = false;
     {
         const std::lock_guard lock(mouseWatchersMutex_);
-        const std::size_t before = mouseWatchers_.size();
+        const bool hadAny = !mouseWatchers_.empty() || !mouseHandlers_.empty();
         std::erase_if(mouseWatchers_, [&](const MouseWatcher& watcher) { return watcher.token == token; });
-        watchersBecameEmpty = before > 0 && mouseWatchers_.empty();
+        watchersBecameEmpty = hadAny && mouseWatchers_.empty() && mouseHandlers_.empty();
+    }
+    if (watchersBecameEmpty)
+        DeactivateOrSyncHookThreadLocked();
+}
+
+int KeyboardHook::AddMouseHandler(MouseHandler handler, void* context)
+{
+    if (!handler)
+        return 0;
+    const std::lock_guard lifecycle(lifecycleMutex_);
+    bool firstWatcher = false;
+    int token = 0;
+    {
+        const std::lock_guard lock(mouseWatchersMutex_);
+        const bool hadAny = !mouseWatchers_.empty() || !mouseHandlers_.empty();
+        token = nextMouseToken_++;
+        mouseHandlers_.push_back({token, handler, context});
+        firstWatcher = !hadAny;
+    }
+    ActivateHookThreadLocked(firstWatcher);
+    return token;
+}
+
+void KeyboardHook::RemoveMouseHandler(int token)
+{
+    if (token <= 0)
+        return;
+    const std::lock_guard lifecycle(lifecycleMutex_);
+    bool watchersBecameEmpty = false;
+    {
+        const std::lock_guard lock(mouseWatchersMutex_);
+        const bool hadAny = !mouseWatchers_.empty() || !mouseHandlers_.empty();
+        std::erase_if(mouseHandlers_, [&](const MouseHandlerEntry& entry) { return entry.token == token; });
+        watchersBecameEmpty = hadAny && mouseWatchers_.empty() && mouseHandlers_.empty();
     }
     if (watchersBecameEmpty)
         DeactivateOrSyncHookThreadLocked();
@@ -161,7 +196,7 @@ bool KeyboardHook::HasHandlers()
 bool KeyboardHook::HasMouseWatchers()
 {
     const std::lock_guard lock(mouseWatchersMutex_);
-    return !mouseWatchers_.empty();
+    return !mouseWatchers_.empty() || !mouseHandlers_.empty();
 }
 
 void KeyboardHook::Run()
@@ -238,11 +273,20 @@ LRESULT CALLBACK KeyboardHook::MouseHookProc(int code, WPARAM wparam, LPARAM lpa
     KeyboardHook* self = g_hook.load();
     if (code != HC_ACTION || !self)
         return CallNextHookEx(nullptr, code, wparam, lparam);
-    if (wparam != WM_LBUTTONDOWN && wparam != WM_RBUTTONDOWN && wparam != WM_MBUTTONDOWN)
+    if (wparam != WM_LBUTTONDOWN && wparam != WM_LBUTTONUP && wparam != WM_RBUTTONDOWN && wparam != WM_MBUTTONDOWN)
         return CallNextHookEx(nullptr, code, wparam, lparam);
     const auto* mouse = reinterpret_cast<const MSLLHOOKSTRUCT*>(lparam);
     if (!mouse || mouse->dwExtraInfo == kAtriumSyntheticKey)
         return CallNextHookEx(nullptr, code, wparam, lparam);
+    const bool injected = (mouse->flags & LLMHF_INJECTED) != 0;
+    if (wparam == WM_LBUTTONDOWN || wparam == WM_LBUTTONUP) {
+        const std::lock_guard lock(self->mouseWatchersMutex_);
+        for (const MouseHandlerEntry& entry : self->mouseHandlers_)
+            if (entry.handler(entry.context, wparam, mouse->pt, injected))
+                return 1;
+        if (wparam == WM_LBUTTONUP)
+            return CallNextHookEx(nullptr, code, wparam, lparam);
+    }
     const LPARAM packedPt = MAKELPARAM(mouse->pt.x, mouse->pt.y);
     {
         const std::lock_guard lock(self->mouseWatchersMutex_);

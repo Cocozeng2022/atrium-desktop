@@ -123,6 +123,7 @@ public:
     // An image as Image draws it into `r`, then through `perspective`: a 4x4 transform in px of the
     // content (what Px gives), before the group's transform.
     void ImagePerspective(const std::wstring& key, const IconImage& image, D2D1_RECT_F r, const D2D1_MATRIX_4X4_F& perspective, float opacity = 1);
+    void WarmImage(const std::wstring& key, const IconImage& image);
     bool Cached(const std::wstring& key) const;
     // A press ripple: a soft disc growing from (x, y) inside the rounded
     // rectangle r, at progress t (0..1).

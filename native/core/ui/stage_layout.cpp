@@ -58,12 +58,44 @@ void StageManager::Launch()
         --layer.bottom;
     KillTimer(flight_.Hwnd(), kFlightTimer);
     SetWindowRgn(flight_.Hwnd(), nullptr, FALSE);
-    if (!flight_.Visible())
+    if (!flight_.Visible()) {
         flight_.Show(layer, false, POINT{mi.rcMonitor.left, mi.rcMonitor.top}, false);
-    else
-        flight_.Move(layer);
-    flight_.Invalidate();
+    } else {
+        const RECT cur = flight_.Rect();
+        if (!EqualRect(&cur, &layer))
+            flight_.Move(layer);
+        flight_.Invalidate();
+    }
     SyncWatchTimer(GetTickCount64());
+}
+
+void StageManager::WarmFlight(HWND window)
+{
+    if (!window || !flights_.empty())
+        return;
+    const auto it = pictures_.find(window);
+    if (it == pictures_.end() || !it->second.picture || !it->second.picture->ok)
+        return;
+    const MONITORINFO mi = MonitorInfo();
+    RECT layer = mi.rcMonitor;
+    if (notFullscreen_)
+        --layer.bottom;
+    const RECT cur = flight_.Rect();
+    if (flight_.Visible() && warmWindow_ == window && warmGen_ == it->second.gen && EqualRect(&cur, &layer))
+        return;
+    warmWindow_ = window;
+    warmGen_ = it->second.gen;
+    KillTimer(flight_.Hwnd(), kFlightTimer);
+    HRGN none = CreateRectRgn(0, 0, 0, 0);
+    if (!SetWindowRgn(flight_.Hwnd(), none, FALSE))
+        DeleteObject(none);
+    if (!flight_.Visible()) {
+        flight_.Show(layer, false, POINT{mi.rcMonitor.left, mi.rcMonitor.top}, false);
+    } else {
+        if (!EqualRect(&cur, &layer))
+            flight_.Move(layer);
+        flight_.Invalidate();
+    }
 }
 
 MONITORINFO StageManager::MonitorInfo() const
@@ -207,10 +239,12 @@ void StageManager::Rebuild(bool keepAnchor)
         surface_.Move(rect_);
         surface_.Invalidate();
     }
-    if (changed)
+    if (changed) {
+        coveredAt_ = 0;
         Watch();
-    else
+    } else {
         SyncWatchTimer(GetTickCount64());
+    }
 }
 
 // The strip's window has room for Capacity() boxes, in the middle of what the bar leaves of the

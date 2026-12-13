@@ -117,11 +117,21 @@ void StageManager::DrawPicture(Canvas& c, const WindowPicture& p, const std::wst
     }
     const D2D1_RECT_F& r = pose.rect;
     const float f = (r.right - r.left) / float(p.width), sp = float(kShadowPad) * f, pp = float(kPicturePad) * f;
-    if (shadow > 0.004f && !p.shadow.Empty())
-        c.ImagePerspective(key + L"|s", p.shadow, D2D1::RectF(r.left - sp, r.top - sp, r.right + sp, r.bottom + sp),
-                           m * D2D1::Matrix4x4F::Translation(0, kShadowDrop * s, 0), kShadowAlpha * opacity * shadow);
-    if (image)
-        c.ImagePerspective(key, p.image, D2D1::RectF(r.left - pp, r.top - pp, r.right + pp, r.bottom + pp), m, opacity);
+    const bool flat = std::abs(pose.angle) < 0.001f && std::abs(pose.z) < 0.001f;
+    if (shadow > 0.004f && !p.shadow.Empty()) {
+        if (flat)
+            c.Image(key + L"|s", p.shadow, D2D1::RectF(r.left - sp, r.top - sp + kShadowDrop, r.right + sp, r.bottom + sp + kShadowDrop),
+                    kShadowAlpha * opacity * shadow);
+        else
+            c.ImagePerspective(key + L"|s", p.shadow, D2D1::RectF(r.left - sp, r.top - sp, r.right + sp, r.bottom + sp),
+                               m * D2D1::Matrix4x4F::Translation(0, kShadowDrop * s, 0), kShadowAlpha * opacity * shadow);
+    }
+    if (image) {
+        if (flat)
+            c.Image(key, p.image, D2D1::RectF(r.left - pp, r.top - pp, r.right + pp, r.bottom + pp), opacity);
+        else
+            c.ImagePerspective(key, p.image, D2D1::RectF(r.left - pp, r.top - pp, r.right + pp, r.bottom + pp), m, opacity);
+    }
 }
 
 // An end card's picture and shadow faded away (stage_fade.h): made once a picture, in its own px,
@@ -315,6 +325,17 @@ void StageManager::PaintFlights(Canvas& c)
     if (!flights_.empty() || drew) {
         c.Continue();
     } else {
+        if (warmWindow_) {
+            if (const auto it = pictures_.find(warmWindow_);
+                it != pictures_.end() && it->second.gen == warmGen_ && it->second.picture && it->second.picture->ok) {
+                const std::wstring key = L"stage|w|" + std::to_wstring(reinterpret_cast<uintptr_t>(warmWindow_)) + L"|" + std::to_wstring(it->second.gen);
+                c.WarmImage(key, it->second.picture->image);
+                if (!it->second.picture->shadow.Empty())
+                    c.WarmImage(key + L"|s", it->second.picture->shadow);
+                if (it->second.large && it->second.large->ok)
+                    c.WarmImage(key + L"|L", it->second.large->image);
+            }
+        }
         // Clicks go through until the next flight; the layer goes if none comes for a while.
         HRGN none = CreateRectRgn(0, 0, 0, 0);
         if (!SetWindowRgn(flight_.Hwnd(), none, FALSE))

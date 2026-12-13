@@ -35,9 +35,15 @@ public:
     // Watchers receive non-blocking PostMessageW(target, msg, wparam, MAKELPARAM(pt.x, pt.y))
     // on WH_MOUSE_LL button-down events (WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN).
     // Receivers must unpack lparam with GET_X_LPARAM / GET_Y_LPARAM (signed) for negative secondary-display coordinates.
-    // WH_MOUSE_LL is installed only while at least one watcher is active.
+    // WH_MOUSE_LL is installed only while at least one watcher or handler is active.
     int AddMouseDownWatcher(HWND target, UINT msg);
     void RemoveMouseDownWatcher(int token);
+
+    // Called on the hook thread for WH_MOUSE_LL left button events (WM_LBUTTONDOWN, WM_LBUTTONUP).
+    // Return true to swallow the event; must be fast and never block or send cross-process messages.
+    using MouseHandler = bool (*)(void* context, WPARAM wparam, POINT pt, bool injected);
+    int AddMouseHandler(MouseHandler handler, void* context);
+    void RemoveMouseHandler(int token);
 
     KeyboardHook(const KeyboardHook&) = delete;
     KeyboardHook& operator=(const KeyboardHook&) = delete;
@@ -55,6 +61,11 @@ private:
         HWND target;
         UINT msg;
     };
+    struct MouseHandlerEntry {
+        int token;
+        MouseHandler handler;
+        void* context;
+    };
     static LRESULT CALLBACK HookProc(int code, WPARAM wparam, LPARAM lparam);
     static LRESULT CALLBACK MouseHookProc(int code, WPARAM wparam, LPARAM lparam);
     void Run();
@@ -71,6 +82,7 @@ private:
     std::mutex lifecycleMutex_; // serializes Add/Remove thread start and join; never taken in hook procs
     std::vector<Entry> handlers_;
     std::vector<MouseWatcher> mouseWatchers_;
+    std::vector<MouseHandlerEntry> mouseHandlers_;
     int nextToken_ = 1;
     int nextMouseToken_ = 1;
     std::thread thread_;

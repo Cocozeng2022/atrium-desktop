@@ -16,6 +16,7 @@ namespace atrium {
 namespace {
 
 constexpr UINT WM_STAGE_PICTURE = WM_APP + 0x5C; // a window's picture was taken
+constexpr UINT WM_STAGE_INTERCEPT_MINIMIZE = WM_APP + 0x5D; // WH_MOUSE_LL intercepted a click on the minimize button
 constexpr float kCloseHitR = 14;                 // DIP
 
 bool KeyMatchesWindow(const std::wstring& key, const std::wstring& suffix) { return key.size() > suffix.size() && key.ends_with(suffix); }
@@ -28,7 +29,8 @@ StageManager::StageManager(HINSTANCE instance, TaskModel& tasks, std::wstring di
       flight_(instance, L"Atrium Stage Flight", false, 0, false, true),
       snapshots_(surface_.Hwnd(), WM_STAGE_PICTURE),
       displayId_(std::move(displayId)),
-      actionWorker_([this] { ActionWorker(); })
+      actionWorker_([this] { ActionWorker(); }),
+      minIntercept_(surface_.Hwnd(), WM_STAGE_INTERCEPT_MINIMIZE)
 {
     surface_.SetGlassless(true);
     flight_.SetGlassless(true);
@@ -38,6 +40,8 @@ StageManager::StageManager(HINSTANCE instance, TaskModel& tasks, std::wstring di
             return false;
         KillTimer(flight_.Hwnd(), kFlightTimer);
         if (flights_.empty()) {
+            warmWindow_ = nullptr;
+            warmGen_ = 0;
             flight_.Hide(false); // idle for a while: its buffers go
             PruneSurfaceCaches();
         }
@@ -52,6 +56,7 @@ StageManager::StageManager(HINSTANCE instance, TaskModel& tasks, std::wstring di
 
 StageManager::~StageManager()
 {
+    minIntercept_.SetActive(false);
     // The windows outlive the state they draw, and tearing that down (the COM release) can pump a paint.
     surface_.paint = nullptr;
     surface_.message = nullptr;
@@ -139,6 +144,7 @@ void StageManager::SetSuspended(bool suspended)
         CancelDrag();
         RestoreAll();
         surface_.Hide(false);
+        minIntercept_.SetActive(false);
         suspendedState_ = std::move(saved);
         return;
     }
@@ -150,6 +156,7 @@ void StageManager::SetSuspended(bool suspended)
     LoadState(state);
     Update(tasks_.Snapshot(true));
     SyncWatchTimer(GetTickCount64());
+    minIntercept_.SetActive(Active() && minimizeToStrip_);
 }
 
 void StageManager::SetEnabled(bool on)
@@ -175,7 +182,9 @@ void StageManager::SetEnabled(bool on)
             parked_.size());
         Update(tasks_.Snapshot(true));
         SyncWatchTimer(GetTickCount64());
+        minIntercept_.SetActive(Active() && minimizeToStrip_);
     } else {
+        minIntercept_.SetActive(false);
         KillTimer(surface_.Hwnd(), kWatchTimer);
         watchMs_ = 0;
         size_t n = parked_.size();
@@ -239,6 +248,7 @@ void StageManager::SetMinimizeToStrip(bool on)
     minimizeToStrip_ = on;
     ReleaseUp();
     SyncWatchTimer(GetTickCount64());
+    minIntercept_.SetActive(Active() && minimizeToStrip_);
     Log(L"stage: minimized windows %s", on ? L"go to the strip" : L"stay minimized");
 }
 
@@ -589,6 +599,7 @@ bool StageManager::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
     POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
     switch (m) {
     case WM_STAGE_PICTURE: PictureTaken(); return true;
+    case WM_STAGE_INTERCEPT_MINIMIZE: InterceptMinimize(reinterpret_cast<HWND>(w)); return true;
     case WM_TIMER: return OnTimerMessage(w);
     case WM_MOUSEWHEEL:
     case WM_MOUSEHWHEEL: {

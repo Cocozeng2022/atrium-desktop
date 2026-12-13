@@ -446,6 +446,51 @@ bool StageManager::AdoptMinimized()
     return true;
 }
 
+void StageManager::InterceptMinimize(HWND window)
+{
+    if (!window || !IsWindow(window) || IsIconic(window))
+        return;
+    if (!Active() || !minimizeToStrip_ || parked_.contains(window) || !OnMonitor(window, monitor_) || !HasPicture(window)) {
+        ShowWindowAsync(window, SW_MINIMIZE);
+        return;
+    }
+    const TaskItem* ownerTask = nullptr;
+    for (const TaskItem& t : items_) {
+        if (HasKey(stage_, t.key) && std::ranges::find(t.windows, window) != t.windows.end()) {
+            ownerTask = &t;
+            break;
+        }
+    }
+    if (!ownerTask) {
+        ShowWindowAsync(window, SW_MINIMIZE);
+        return;
+    }
+    const std::wstring key = ownerTask->key;
+    RECT frame{};
+    if (FAILED(DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame))))
+        GetWindowRect(window, &frame);
+    const ULONGLONG now = GetTickCount64();
+    parked_[window] = Parked{key, ++seq_, now, false, frame};
+    up_.erase(window);
+    bool anyUp = false;
+    for (HWND h : ownerTask->windows) {
+        if (h != window && !parked_.contains(h) && IsWindowVisible(h) && !IsIconic(h) && OnMonitor(h, monitor_)) {
+            anyUp = true;
+            break;
+        }
+    }
+    if (!anyUp) {
+        std::erase(stage_, key);
+        RemoveKeysFromRecent(Set{key});
+        recent_.insert(recent_.begin(), Set{key});
+    }
+    SetTransitions(window, false);
+    PutDown(window, true);
+    Rebuild();
+    NotifyStateChanged();
+    Log(L"stage: %s minimized to the strip (intercepted)", key.c_str());
+}
+
 // The window in front, if on the stage: its picture kept fresh (every few seconds, and as the pointer
 // nears its title bar, where it is minimized), since a minimized window has none to take.
 void StageManager::KeepPicture()
@@ -460,8 +505,10 @@ void StageManager::KeepPicture()
         front_ = root;
         frontSince_ = now;
     }
-    if (seen == up_.end() || IsIconic(root))
+    if (seen == up_.end() || IsIconic(root)) {
+        minIntercept_.ClearTarget();
         return;
+    }
     RECT r{};
     if (FAILED(DwmGetWindowAttribute(root, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r))) && !GetWindowRect(root, &r))
         return;
@@ -474,6 +521,11 @@ void StageManager::KeepPicture()
     const bool titleBar = PtInRect(&r, p) && p.y < r.top + LONG(56 * s) && p.x > r.right - LONG(180 * s);
     const auto it = pictures_.find(root);
     const bool hasPicture = it != pictures_.end() && it->second.picture && it->second.picture->ok;
+    if (hasPicture && flights_.empty()) {
+        if (titleBar)
+            WarmFlight(root);
+        minIntercept_.HoverTitleBar(root, r, titleBar ? p : POINT{r.right - LONG(140 * s), r.top + LONG(20 * s)});
+    }
     const int misses = it == pictures_.end() ? 0 : it->second.misses;
     const ULONGLONG age = it == pictures_.end() || it->second.taken == 0 ? ULLONG_MAX : now - it->second.taken;
     if (!ShouldTakeStagePicture(hasPicture, titleBar, misses, now - frontSince_, age))

@@ -459,6 +459,8 @@ void Canvas::ImagePerspective(const std::wstring& key, const IconImage& image, D
     }
 }
 
+void Canvas::WarmImage(const std::wstring& key, const IconImage& image) { (void)Bitmap(key, image); }
+
 void Canvas::ImageQuad(const std::wstring& key, const IconImage& image, D2D1_RECT_F source, const std::array<D2D1_POINT_2F, 4>& quad, float opacity)
 {
     ID2D1Bitmap* b = Bitmap(key, image);

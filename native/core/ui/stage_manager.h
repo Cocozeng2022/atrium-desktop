@@ -25,6 +25,7 @@
 #include "shell/task_model.h"
 #include "ui/stage_displays.h"
 #include "ui/stage_merge.h"
+#include "ui/stage_min_intercept.h"
 #include "ui/stage_scroll.h"
 #include "ui/stage_open.h"
 #include "ui/stage_watch.h"
@@ -219,7 +220,8 @@ private:
     void PictureTaken();       // WM_STAGE_PICTURE
     void ApplyShrinkResult(const WindowSnapshots::Result& r);
     void ScheduleOldLargeShrinks();
-    void Launch();             // the flight layer, up for a flight
+    void Launch();
+    void WarmFlight(HWND window);             // the flight layer, up for a flight
     void Foresee();            // pictures of the stage's windows, ahead of a pick
     void PutDown(HWND window, bool fly); // minimizes a window put away, once; its picture flies to the strip
     Set SetOf(const std::wstring& key) const; // the set in the strip `key` belongs to, or just it
@@ -278,6 +280,7 @@ private:
     void ProcessOpenIntent();
     void SyncUpTransitions(const std::unordered_map<HWND, RECT>& up);
     void FlyAdopted(const std::vector<HWND>& flyIn);
+    void InterceptMinimize(HWND window);
     bool Animate(double nowMs);                  // steps the cards; true while any moves
     float Reveal(int index, double nowMs) const; // how far a card is out of the screen's edge, 0..1
     void UpdateRegion(bool moving);              // clicks around the cards reach what is under them
@@ -394,11 +397,14 @@ private:
     StageDesktopStowState desktopStow_{};
     bool covered_ = false;
     ULONGLONG coveredAt_ = 0;
+    HWND warmWindow_ = nullptr;
+    uint64_t warmGen_ = 0;
     std::mutex actionLock_;
     std::condition_variable actionCv_;
     std::deque<Action> actions_;
     bool actionStop_ = false;
     std::thread actionWorker_;
+    StageMinIntercept minIntercept_;
 };
 
 } // namespace atrium
