@@ -420,6 +420,26 @@ void MenuBar::Place(bool reRegister)
     UpdateShown();
 }
 
+namespace {
+
+bool IsShellFullscreenCandidate(HWND root, HMONITOR monitor)
+{
+    if (!root || !monitor || !IsWindow(root) || !IsWindowVisible(root) || IsIconic(root) || IsCloakedWindow(root))
+        return false;
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(root, &pid) || pid == GetCurrentProcessId() || IsShellChromeWindow(root))
+        return false;
+    const LONG_PTR ex = GetWindowLongPtrW(root, GWL_EXSTYLE);
+    if (IsClickThroughLayered(ex))
+        return false;
+    if (!(ex & WS_EX_APPWINDOW) && (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)))
+        return false;
+    RECT r{};
+    return MonitorFromWindow(root, MONITOR_DEFAULTTONULL) == monitor && GetWindowRect(root, &r) && CoversMonitor(root, r);
+}
+
+} // namespace
+
 void MenuBar::UpdateFullscreenStepping()
 {
     if (!on_ || !monitor_) {
@@ -433,8 +453,7 @@ void MenuBar::UpdateFullscreenStepping()
     if (shellFullscreenHwnd_) {
         HWND fg = GetForegroundWindow();
         HWND root = fg ? GetAncestor(fg, GA_ROOT) : nullptr;
-        if (!IsWindow(shellFullscreenHwnd_) || !IsWindowVisible(shellFullscreenHwnd_) || IsIconic(shellFullscreenHwnd_) || root != shellFullscreenHwnd_ ||
-            MonitorFromWindow(shellFullscreenHwnd_, MONITOR_DEFAULTTONULL) != monitor_)
+        if (root != shellFullscreenHwnd_ || !IsShellFullscreenCandidate(shellFullscreenHwnd_, monitor_))
             shellFullscreenHwnd_ = nullptr;
     }
     const bool fs = FullScreenInFront(monitor_) || shellFullscreenHwnd_ != nullptr;
@@ -495,7 +514,12 @@ void MenuBar::UpdateShown()
         hover_ = pressed_ = -1;
         tracking_ = false;
         surface_.Hide(false);
-        Log(L"menubar: steps aside (a full-screen app)");
+        HWND fg = GetForegroundWindow();
+        HWND root = fg ? GetAncestor(fg, GA_ROOT) : nullptr;
+        wchar_t cls[64] = {};
+        if (root)
+            GetClassNameW(root, cls, 64);
+        Log(L"menubar: steps aside (a full-screen app; shell=%p fg=%p cls=%s)", shellFullscreenHwnd_, root, cls);
         return;
     }
     ShowOrRaiseSurface(hwnd, surface_.Visible(), osVisible);
@@ -684,11 +708,7 @@ bool MenuBar::HandleAppBarNotice(WPARAM w, LPARAM l)
         if (l != 0 && monitor_) {
             HWND fg = GetForegroundWindow();
             HWND root = fg ? GetAncestor(fg, GA_ROOT) : nullptr;
-            DWORD pid = 0;
-            if (root)
-                GetWindowThreadProcessId(root, &pid);
-            if (root && pid != GetCurrentProcessId() && !IsShellChromeWindow(root) && MonitorFromWindow(root, MONITOR_DEFAULTTONULL) == monitor_)
-                shellFullscreenHwnd_ = root;
+            shellFullscreenHwnd_ = IsShellFullscreenCandidate(root, monitor_) ? root : nullptr;
         } else {
             shellFullscreenHwnd_ = nullptr;
         }
