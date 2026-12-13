@@ -358,12 +358,14 @@ void ControlCenter::PaintSlider(Canvas& c, const Theme& t, D2D1_RECT_F card, con
     c.Fill(track, r, Alpha(t.text, 0.14f + 0.04f * hv));
     const float k = float(std::clamp(value, 0, 100)) / 100.f;
     const D2D1_RECT_F fill = D2D1::RectF(track.left, track.top, track.left + th + (track.right - track.left - th) * k, track.bottom);
-    c.Fill(fill, r, dim ? Alpha(t.text, 0.45f) : Alpha(t.text, 0.9f));
+    // Keep the fill milky on both sides of the glass. Soften it over dark backgrounds.
+    const float light = c.DarkAt(fill);
+    c.Fill(fill, r, D2D1::ColorF(0xFAFBFD, dim ? 0.60f : 0.72f + 0.26f * light));
+    // On pale glass the filled end would otherwise disappear into the card at 100%.
+    c.Stroke(fill, r, D2D1::ColorF(0x454A55, 0.17f * light), 0.75f);
     const bool halo = c.halo;
     c.halo = false;
-    // The symbol sits on the fill: the local glass's side of the ink.
-    const bool darkFill = c.DarkAt(fill) >= 0.5f;
-    const D2D1_COLOR_F onFill = darkFill ? D2D1::ColorF(1, 1, 1, 0.97f) : D2D1::ColorF(0.07f, 0.07f, 0.09f, 0.97f);
+    const D2D1_COLOR_F onFill = D2D1::ColorF(0x404650, 0.94f);
     const D2D1_RECT_F g = D2D1::RectF(track.left + 2, track.top, track.left + th + 2, track.bottom);
     c.Glyph(glyph, g, 11, onFill);
     c.halo = halo;

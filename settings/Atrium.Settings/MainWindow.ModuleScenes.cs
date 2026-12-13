@@ -411,6 +411,8 @@ public sealed partial class MainWindow
                 Track = Plate(ink.Track, 12),
                 Fill = Plate(ink.Level, 12),
             };
+            row.Fill.BorderBrush = ink.LevelEdge;
+            row.Fill.BorderThickness = new Thickness(0.75);
             row.Title.Text = title;
             foreach (var e in new UIElement[] { row.Title, row.Value, row.Track, row.Fill, row.Glyph }) Marks.Children.Add(e);
             return row;

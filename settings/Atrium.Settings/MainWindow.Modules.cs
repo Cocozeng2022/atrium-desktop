@@ -126,7 +126,7 @@ public sealed partial class MainWindow
     private sealed class PanelInk
     {
         public readonly SolidColorBrush Text = new(), Sub = new(), Faint = new(), Hover = new(), Divider = new(), Card = new(), Border = new(),
-                                        Wash45 = new(), Search = new(), Track = new(), Quiet = new(), Level = new(), OnFill = new(),
+                                        Wash45 = new(), Search = new(), Track = new(), Quiet = new(), Level = new(), LevelEdge = new(), OnFill = new(),
                                         Disabled = new(), DisabledTrack = new(), DisabledGlyph = new(), Chevron = new(), Ring = new();
         public bool? Dark;
 
@@ -149,8 +149,9 @@ public sealed partial class MainWindow
             Track.Color = A(Text.Color, 0.14);
             Quiet.Color = A(Text.Color, 0.16);
             Ring.Color = A(Text.Color, 0.18);
-            Level.Color = A(Text.Color, 0.9);
-            OnFill.Color = dark ? Color.FromArgb(247, 255, 255, 255) : Color.FromArgb(247, 18, 18, 23);
+            Level.Color = Color.FromArgb(dark ? (byte)250 : (byte)184, 250, 251, 253);
+            LevelEdge.Color = Color.FromArgb(dark ? (byte)43 : (byte)0, 69, 74, 85);
+            OnFill.Color = Color.FromArgb(240, 64, 70, 80);
             Disabled.Color = A(Text.Color, 0.4);
             DisabledTrack.Color = A(Text.Color, 0.08);
             DisabledGlyph.Color = A(Text.Color, 0.35);
