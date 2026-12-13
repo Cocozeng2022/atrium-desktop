@@ -17,9 +17,11 @@
 namespace atrium {
 
 // The menu bar's entries (menuBarItems): Atrium at its left, then those on its right, from the left, in
-// the bar's order where the bar has them (the tray, the input method, the status, now playing, the clock).
-inline constexpr const wchar_t* kMenuBarItems[] = {L"atrium",  L"settings", L"files",     L"tray",    L"ime",        L"weather", L"bluetooth",
-                                                   L"battery", L"network",  L"spotlight", L"control", L"nowplaying", L"clock"};
+// the bar's order where the bar has them (optional monitors, the tray, the input method, the status, now playing, the clock).
+inline constexpr const wchar_t* kMenuBarItems[] = {L"atrium",    L"settings", L"files",   L"sysmon",    L"netspeed", L"tray",       L"ime",  L"weather",
+                                                   L"bluetooth", L"battery",  L"network", L"spotlight", L"control",  L"nowplaying", L"clock"};
+inline constexpr const wchar_t* kMenuBarDefaultItems[] = {L"atrium",  L"settings", L"files",     L"tray",    L"ime",        L"weather", L"bluetooth",
+                                                          L"battery", L"network",  L"spotlight", L"control", L"nowplaying", L"clock"};
 // Always on it: the system's own state (no switch for them).
 inline constexpr const wchar_t* kMenuBarFixedItems[] = {L"weather", L"bluetooth", L"battery", L"network"};
 
@@ -135,7 +137,7 @@ struct Settings {
     bool menuBar = false;
     bool menuBarMonochrome = true; // single-colour app icons on the top bar only
     std::wstring menuBarStyle = L"light";
-    std::vector<std::wstring> menuBarItems{std::begin(kMenuBarItems), std::end(kMenuBarItems)}; // shown on its right (kMenuBarItems)
+    std::vector<std::wstring> menuBarItems{std::begin(kMenuBarDefaultItems), std::end(kMenuBarDefaultItems)}; // shown on its right (kMenuBarItems)
     std::vector<PinnedApp> menuBarApps; // apps kept on the menu bar, left of its entries (max 16)
     std::vector<std::wstring> controlRows{L"wide:stage"}; // the control centre's optional modules in rows (control_rows.h)
     int controlButtonSize = 60; // a round button's diameter there, DIP (56..70; its row is 70 tall)

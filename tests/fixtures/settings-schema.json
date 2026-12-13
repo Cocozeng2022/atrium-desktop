@@ -41,7 +41,7 @@
     "statusStyle": {"type": "enum", "default": "ring", "values": ["ring", "icons"], "fallback": "ring"},
     "menuBar": {"type": "bool", "default": false},
     "menuBarMonochrome": {"type": "bool", "default": true},
-    "menuBarItems": {"type": "stringArray", "default": ["atrium", "settings", "files", "tray", "ime", "weather", "bluetooth", "battery", "network", "spotlight", "control", "nowplaying", "clock"], "maxCount": 13},
+    "menuBarItems": {"type": "stringArray", "default": ["atrium", "settings", "files", "tray", "ime", "weather", "bluetooth", "battery", "network", "spotlight", "control", "nowplaying", "clock"], "maxCount": 15},
     "menuBarApps": {"type": "pins", "default": [], "maxCount": 16},
     "menuBarStyle": {"type": "enum", "default": "light", "values": ["light", "dark", "transparent", "system"], "fallback": "light"},
     "controlRows": {"type": "stringArray", "default": ["wide:stage"], "maxCount": 8},

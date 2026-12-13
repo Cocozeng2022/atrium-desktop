@@ -170,8 +170,11 @@ public sealed partial class MainWindow
         };
         foreach (var style in new[] { SideMenuBar.MenuBarLight, SideMenuBar.MenuBarDark, SideMenuBar.MenuBarTransparent, SideMenuBar.MenuBarSystem })
             style.Checked += OnMenuBarStyleChecked;
-        foreach (var tile in SideMenuBar.MenuBarItemTiles.Children.OfType<ToggleTile>())
+        foreach (var tile in SideMenuBar.MenuBarItemTiles.Children.OfType<ToggleTile>()
+            .Concat(SideMenuBar.MenuBarMonitorTiles.Children.OfType<ToggleTile>()))
+        {
             tile.Toggled += OnMenuBarItemToggled;
+        }
     }
 
     private void LoadMenuBarPage()
@@ -196,8 +199,12 @@ public sealed partial class MainWindow
             "system" => SideMenuBar.MenuBarSystem,
             _ => SideMenuBar.MenuBarLight,
         }).IsChecked = true;
-        foreach (var tile in SideMenuBar.MenuBarItemTiles.Children.OfType<ToggleTile>().Concat(MenuBarFeatureToggles()))
+        foreach (var tile in SideMenuBar.MenuBarItemTiles.Children.OfType<ToggleTile>()
+            .Concat(SideMenuBar.MenuBarMonitorTiles.Children.OfType<ToggleTile>())
+            .Concat(MenuBarFeatureToggles()))
+        {
             if (tile.Tag is string id) tile.IsOn = CurrentSettings.MenuBarItems.Contains(id);
+        }
         RefreshMenuBarPreview();
     }
 
@@ -386,6 +393,54 @@ public sealed partial class MainWindow
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
         switch (id)
         {
+            case "netspeed":
+                var netStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = -2 };
+                var upBrush = new SolidColorBrush(Color.FromArgb((byte)(ink.A * 0.72), ink.R, ink.G, ink.B));
+                var downBrush = new SolidColorBrush(ink);
+                netStack.Children.Add(new TextBlock
+                {
+                    Text = "↑ 12.4 KB/s",
+                    FontSize = 9.5,
+                    FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                    Foreground = upBrush,
+                    HorizontalTextAlignment = TextAlignment.Right,
+                });
+                netStack.Children.Add(new TextBlock
+                {
+                    Text = "↓ 1.8 MB/s",
+                    FontSize = 9.5,
+                    FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                    Foreground = downBrush,
+                    HorizontalTextAlignment = TextAlignment.Right,
+                });
+                return netStack;
+            case "sysmon":
+                var sysRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+                var capBrush = new SolidColorBrush(Color.FromArgb((byte)(ink.A * 0.62), ink.R, ink.G, ink.B));
+                var valBrush = new SolidColorBrush(ink);
+                foreach (var (cap, val) in new[] { ("CPU", "12%"), ("GPU", "8%"), ("RAM", "45%") })
+                {
+                    var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3.5, VerticalAlignment = VerticalAlignment.Center };
+                    item.Children.Add(new TextBlock
+                    {
+                        Text = cap,
+                        FontSize = 11,
+                        FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                        Foreground = capBrush,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0.5, 0, 0),
+                    });
+                    item.Children.Add(new TextBlock
+                    {
+                        Text = val,
+                        FontSize = 12,
+                        FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                        Foreground = valBrush,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    });
+                    sysRow.Children.Add(item);
+                }
+                return sysRow;
             case "ime":
                 var ime = label("中");
                 ime.Width = 12;

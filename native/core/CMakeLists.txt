@@ -166,6 +166,7 @@ add_library(atrium_core_lib STATIC
     shell/bluetooth_audio.cpp
     shell/bluetooth_batteries.cpp
     shell/network_monitor.cpp
+    shell/system_monitor.cpp
     shell/logon_task.cpp
     ui/window_peek.cpp
     ui/window_preview.cpp
@@ -201,7 +202,7 @@ target_link_libraries(atrium_core_lib PUBLIC
     atrium_index
     windowsapp d3d11 dxgi dxguid dcomp d2d1 dwrite shcore user32 gdi32 shell32 ole32
     dwmapi version propsys shlwapi xmllite oleaut32 uuid imm32 powrprof wlanapi windowscodecs winhttp setupapi taskschd
-    iphlpapi advapi32 comctl32 icu wbemuuid secur32 winsqlite3 bcrypt dxva2 wtsapi32)
+    iphlpapi pdh advapi32 comctl32 icu wbemuuid secur32 winsqlite3 bcrypt dxva2 wtsapi32)
 
 add_executable(atrium_core WIN32 main.cpp app_launch.cpp app_runtime.cpp app_bars.cpp app_menubar.cpp app_handlers.cpp core.rc core.manifest)
 # build/win-x64/<Config>/Atrium.exe

@@ -260,6 +260,14 @@ void ConfigureMenuBar(MenuBar& bar)
             for (const auto& secondary : g_app.secondaryMenuBars)
                 secondary->SetRadio(btPresent, btOn);
         };
+        bar.onNetSpeedChanged = [](const MenuBarNetSpeed& speed) {
+            for (const auto& secondary : g_app.secondaryMenuBars)
+                secondary->SetNetSpeed(speed);
+        };
+        bar.onSysMonChanged = [](const MenuBarSysMon& usage) {
+            for (const auto& secondary : g_app.secondaryMenuBars)
+                secondary->SetSysMon(usage);
+        };
     }
     bar.onSpotlight = [&bar] {
         g_app.activeMenuBar = &bar;
@@ -359,6 +367,8 @@ void SyncMenuBars(const Settings& settings, bool refresh)
             bar->SetIme(imeGlyph);
             bar->SetWeather(g_app.menuBar->CurrentWeather());
             bar->SetRadio(g_app.menuBar->BtPresent(), g_app.menuBar->BtOn());
+            bar->SetNetSpeed(g_app.menuBar->CurrentNetSpeed());
+            bar->SetSysMon(g_app.menuBar->CurrentSysMon());
             if (g_app.menuMusicFeed)
                 bar->SetMusic(g_app.menuMusicFeed, g_app.menuMusicShown, g_app.menuMusicTip);
             g_app.secondaryMenuBars.push_back(std::move(bar));

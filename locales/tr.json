@@ -1322,6 +1322,10 @@
     "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.": "Sabit yüzmeden sonra simge yarı batık ve soluk kalır; tıklayıp uygulamayı açtığınızda batar.",
     "Hide the Moonrise buoy over games": "Oyunlarda şamandırayı gizle",
     "Uses the same fullscreen-game detection as the main taskbar.": "Ana görev çubuğuyla aynı tam ekran oyun algılamasını kullanır.",
-    "Show buoy effect": "Şamandıra efektini göster"
+    "Show buoy effect": "Şamandıra efektini göster",
+    "Network speed": "Ağ hızı",
+    "Show live upload and download rates on the menu bar.": "Menü çubuğunda canlı yükleme ve indirme hızlarını gösterir.",
+    "CPU, GPU and memory": "CPU, GPU ve bellek",
+    "Show live CPU, GPU and memory usage on the menu bar.": "Menü çubuğunda canlı CPU, GPU ve bellek kullanımını gösterir."
  }
 }

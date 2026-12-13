@@ -16,6 +16,7 @@
 #include "pinned_app.h"
 #include "render/music_bars.h"
 #include "shell/displays.h"
+#include "shell/network_monitor.h"
 #include "shell/weather.h"
 #include "status.h"
 #include "ui/menu_bar_appbar.h"
@@ -35,6 +36,20 @@
 namespace atrium {
 
 struct TrayIcon;
+
+struct MenuBarNetSpeed {
+    double upBps = 0;
+    double downBps = 0;
+    bool linked = false;
+    bool operator==(const MenuBarNetSpeed&) const = default;
+};
+
+struct MenuBarSysMon {
+    int cpu = 0;
+    int gpu = 0; // -1 when GPU counters are unavailable
+    int ram = 0;
+    bool operator==(const MenuBarSysMon&) const = default;
+};
 
 // System: light or dark as Windows' own taskbar is (SystemUsesLightTheme), following it as it changes.
 enum class MenuBarStyle { Light, Dark, Transparent, System };
@@ -111,8 +126,12 @@ public:
     void SetWeatherLocation(const WeatherLocationOverride& location);
     void SetWeather(const Weather& weather);
     void SetRadio(bool btPresent, bool btOn);
+    void SetNetSpeed(const MenuBarNetSpeed& speed);
+    void SetSysMon(const MenuBarSysMon& usage);
     bool BtPresent() const { return btPresent_; }
     bool BtOn() const { return btOn_; }
+    const MenuBarNetSpeed& CurrentNetSpeed() const { return netSpeed_; }
+    const MenuBarSysMon& CurrentSysMon() const { return sysMon_; }
     // Now playing (ExtrasHost): whether a player's session shows the entry, its level, and the track.
     void SetMusic(std::shared_ptr<MusicFeed> feed, bool shown, std::wstring tip);
     void WakeMusic(); // the music started again: its bars move
@@ -128,6 +147,8 @@ public:
     const Weather& CurrentWeather() const { return weather_; }
     std::function<void(const Weather& weather)> onWeatherChanged;
     std::function<void(bool btPresent, bool btOn)> onRadioChanged;
+    std::function<void(const MenuBarNetSpeed& speed)> onNetSpeedChanged;
+    std::function<void(const MenuBarSysMon& usage)> onSysMonChanged;
     std::function<void(const PinnedApp& app)> onApp; // a kept app: to its window, or started
     // A kept app's program (lower case; empty for a packaged app) and package family (lower case).
     std::function<std::pair<std::wstring, std::wstring>(const PinnedApp& app)> appIdentity;
@@ -167,6 +188,7 @@ private:
     static constexpr UINT kMsgWeather = WM_APP + 1;
     static constexpr UINT kMsgIcons = WM_APP + 2;
     static constexpr UINT kMsgRadio = WM_APP + 3;
+    static constexpr UINT kMsgSysMon = WM_APP + 4;
     static constexpr float kHeight = 24, kTextPx = 13, kTitlePad = 9, kEdge = 10, kPlateInset = 2.5f, kPlateR = 5;
     // Status entries share an ink height and edge-to-edge gap, not a centre-to-centre pitch.
     static constexpr float kMarkH = 12, kStatusGap = 16, kPairGap = 5;
@@ -207,6 +229,7 @@ private:
     void UpdateSources(); // the weather and the radios are read while their entries show
     void WeatherChanged(); // a new reading from the weather source
     void StopRadios();
+    void StopSysMon();
     void LoadAppIcons(); // the kept apps' icons, read on the thread pool
     void PruneSlotBitmaps();
     int ItemAt(POINT px) const;
@@ -265,6 +288,12 @@ private:
     std::thread radioThread_;
     HANDLE radioQuit_ = nullptr;
     bool btPresent_ = false, btOn_ = false;
+    // Optional telemetry: polled only while enabled on the owning menu bar.
+    NetworkMonitor net_;
+    MenuBarNetSpeed netSpeed_;
+    std::thread sysmonThread_;
+    HANDLE sysmonQuit_ = nullptr;
+    MenuBarSysMon sysMon_;
     std::vector<PinnedApp> apps_;
     std::vector<std::pair<std::wstring, std::wstring>> appIds_; // appIdentity of each
     std::vector<IconImage> appIcons_; // by apps_, once read (empty meanwhile)

@@ -33,6 +33,35 @@ std::wstring Degrees(float t) { return std::to_wstring(int(std::lround(t))) + L"
 
 std::wstring Percent(const SystemStatus& s) { return s.batteryPercent < 0 ? std::wstring() : std::to_wstring(s.batteryPercent) + L"%"; }
 
+std::wstring FormatNetRate(double bps)
+{
+    wchar_t b[24] = {};
+    const double v = std::max(0.0, bps);
+    if (v < 1024.0) {
+        swprintf_s(b, L"%d B/s", int(std::lround(v)));
+    } else if (v < 1024.0 * 1024.0) {
+        const double kb = v / 1024.0;
+        swprintf_s(b, kb >= 100.0 ? L"%.0f KB/s" : L"%.1f KB/s", kb);
+    } else if (v < 1024.0 * 1024.0 * 1024.0) {
+        const double mb = v / (1024.0 * 1024.0);
+        swprintf_s(b, mb >= 100.0 ? L"%.0f MB/s" : L"%.1f MB/s", mb);
+    } else {
+        const double gb = v / (1024.0 * 1024.0 * 1024.0);
+        swprintf_s(b, gb >= 100.0 ? L"%.0f GB/s" : L"%.1f GB/s", gb);
+    }
+    return b;
+}
+
+void PaintMiniArrow(Canvas& c, float cx, float cy, float r, bool down, D2D1_COLOR_F ink)
+{
+    const float w = 1.1f;
+    const float tip = down ? cy + r : cy - r, tail = down ? cy - r : cy + r;
+    const float head = down ? tip - r * 0.65f : tip + r * 0.65f;
+    c.Capsule(cx, tail, cx, tip, ink, w);
+    c.Capsule(cx, tip, cx - r * 0.65f, head, ink, w);
+    c.Capsule(cx, tip, cx + r * 0.65f, head, ink, w);
+}
+
 std::wstring SlotKey(size_t slot) { return L"menubar-mask|" + std::to_wstring(slot); }
 
 // FillOpacityMask samples linearly. Average larger sources first, or one-pixel strokes
@@ -194,8 +223,10 @@ int MenuBar::ItemAt(POINT px) const
     if (y < 0 || y > kHeight)
         return -1;
     for (size_t i = 0; i < items_.size(); ++i)
-        if (x >= items_[i].left && x < items_[i].right)
-            return items_[i].key == L"#battery" ? -1 : int(i); // the charge is only shown
+        if (x >= items_[i].left && x < items_[i].right) {
+            const auto& k = items_[i].key;
+            return (k == L"#battery" || k == L"#netspeed" || k == L"#sysmon") ? -1 : int(i); // display-only status entries
+        }
     return -1;
 }
 
@@ -354,6 +385,23 @@ void MenuBar::Layout()
         place(L"#ime", kMarkH, {kMarkH, ImeSize()});
     if (Shows(L"tray"))
         place(L"#tray", kMarkH);
+    if (Shows(L"netspeed")) {
+        constexpr float kNetFont = 9.5f, kNetArrowW = 8.f;
+        const float textW = std::ceil(MeasureLabel(L"99.9 MB/s", kNetFont).width);
+        place(L"#netspeed", kNetArrowW + textW, {textW, kNetFont});
+    }
+    if (Shows(L"sysmon")) {
+        constexpr float kSysCapSize = 11.f, kSysPairGap = 3.5f, kSysItemGap = 6.f;
+        const Label val = MeasureLabel(L"100%", kStatusTextSize);
+        const float valW = std::ceil(val.width);
+        const float cpuW = std::ceil(MeasureLabel(L"CPU", kSysCapSize).width);
+        const float gpuW = std::ceil(MeasureLabel(L"GPU", kSysCapSize).width);
+        const float ramW = std::ceil(MeasureLabel(L"RAM", kSysCapSize).width);
+        float totalW = cpuW + kSysPairGap + valW + kSysItemGap + ramW + kSysPairGap + valW;
+        if (sysMon_.gpu >= 0)
+            totalW += gpuW + kSysPairGap + valW + kSysItemGap;
+        place(L"#sysmon", totalW, {valW, kStatusTextSize, val.dx, val.dy});
+    }
     for (size_t i = appSlots_.size(); i-- > 0;)
         place(L"#app:" + std::to_wstring(i), PrepareSlot(i));
 
@@ -663,6 +711,36 @@ void MenuBar::PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink)
         label(Percent(status_), left);
     } else if (it.key == L"#tray") { // the bar's tray entry, pointing down to its panel
         c.Glyph(L"\uE70D", glyph, kMarkH, ink);
+    } else if (it.key == L"#netspeed") {
+        const float right = it.right - kStatusGap / 2;
+        const D2D1_COLOR_F rowInk = netSpeed_.linked ? ink : faint;
+        D2D1_COLOR_F upInk = rowInk;
+        upInk.a *= 0.72f;
+        PaintMiniArrow(c, left + 2.5f, 6.75f, 2.4f, false, upInk);
+        PaintMiniArrow(c, left + 2.5f, 17.25f, 2.4f, true, rowInk);
+        c.Text(FormatNetRate(netSpeed_.linked ? netSpeed_.upBps : 0.0), D2D1::RectF(left + 7.f, 1.0f, right, 12.2f), it.label.size, upInk,
+               DWRITE_FONT_WEIGHT_MEDIUM, 2);
+        c.Text(FormatNetRate(netSpeed_.linked ? netSpeed_.downBps : 0.0), D2D1::RectF(left + 7.f, 11.8f, right, 23.0f), it.label.size, rowInk,
+               DWRITE_FONT_WEIGHT_MEDIUM, 2);
+    } else if (it.key == L"#sysmon") {
+        constexpr float kSysCapSize = 11.f, kSysPairGap = 3.5f, kSysItemGap = 6.f;
+        const float valW = it.label.width;
+        D2D1_COLOR_F capInk = ink;
+        capInk.a *= 0.62f;
+        float x = left;
+        auto metric = [&](const wchar_t* name, int pct) {
+            const Label cap = MeasureLabel(name, kSysCapSize);
+            const float capW = std::ceil(cap.width);
+            const float capDy = it.label.dy + 0.35f;
+            c.Text(name, D2D1::RectF(x + cap.dx, capDy, x + capW + kStatusGap / 2, kHeight + capDy), kSysCapSize, capInk, DWRITE_FONT_WEIGHT_MEDIUM);
+            x += capW + kSysPairGap;
+            label(std::to_wstring(std::clamp(pct, 0, 100)) + L"%", x);
+            x += valW + kSysItemGap;
+        };
+        metric(L"CPU", sysMon_.cpu);
+        if (sysMon_.gpu >= 0)
+            metric(L"GPU", sysMon_.gpu);
+        metric(L"RAM", sysMon_.ram);
     } else if (it.key == L"#nowplaying") { // the bar's five bars (BarExtrasPainter::DrawMusic), in the menu bar's ink
         const float side = kMarkH, bar = side * 0.11f, gap = side * 0.0925f;
         float x = cx - (float(MusicBars::kCount) * bar + float(MusicBars::kCount - 1) * gap) / 2;
@@ -825,6 +903,28 @@ void MenuBar::SetRadio(bool btPresent, bool btOn)
     btOn_ = btOn;
     if (on_) {
         Layout();
+        surface_.Invalidate();
+    }
+}
+
+void MenuBar::SetNetSpeed(const MenuBarNetSpeed& speed)
+{
+    if (netSpeed_ == speed)
+        return;
+    netSpeed_ = speed;
+    if (on_ && Shows(L"netspeed"))
+        surface_.Invalidate();
+}
+
+void MenuBar::SetSysMon(const MenuBarSysMon& usage)
+{
+    if (sysMon_ == usage)
+        return;
+    const bool gpuVisChanged = (usage.gpu >= 0) != (sysMon_.gpu >= 0);
+    sysMon_ = usage;
+    if (on_ && Shows(L"sysmon")) {
+        if (gpuVisChanged)
+            Layout();
         surface_.Invalidate();
     }
 }

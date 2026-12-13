@@ -109,11 +109,16 @@ internal sealed partial class BarSettings
     public bool MenuBar { get; set; }                        // the menu bar at the top of the main display
     public bool MenuBarMonochrome { get; set; } = true;
     public string MenuBarStyle { get; set; } = "light";      // light | dark | transparent | system (Windows' light or dark)
-    // The menu bar's entries, in this order; kMenuBarItems in native/core/settings.h. The fixed ones are always on it.
+    // The menu bar's entries, in this order; kMenuBarItems in native/core/settings.h. The fixed ones are always on it; optional monitors default off.
     public static readonly string[] MenuBarItemIds =
+    [
+        "atrium", "settings", "files", "sysmon", "netspeed", "tray", "ime", "weather", "bluetooth", "battery", "network", "spotlight", "control", "nowplaying",
+        "clock",
+    ];
+    public static readonly string[] MenuBarDefaultItemIds =
         ["atrium", "settings", "files", "tray", "ime", "weather", "bluetooth", "battery", "network", "spotlight", "control", "nowplaying", "clock"];
     public static readonly string[] MenuBarFixedItemIds = ["weather", "bluetooth", "battery", "network"];
-    public List<string> MenuBarItems { get; set; } = [.. MenuBarItemIds];
+    public List<string> MenuBarItems { get; set; } = [.. MenuBarDefaultItemIds];
     public const int MaxMenuBarApps = 16;
     public List<PinnedApp> MenuBarApps { get; set; } = []; // apps kept on the menu bar, left of its entries
     // The control centre's optional modules; kControlModules in native/core/control_rows.h. The switches, then the actions.

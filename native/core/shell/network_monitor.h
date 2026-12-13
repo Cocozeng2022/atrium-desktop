@@ -32,6 +32,7 @@ public:
         if (!on)
             lastMs_ = 0;
     }
+    bool Active() const { return active_; }
 
     void Sample();
 

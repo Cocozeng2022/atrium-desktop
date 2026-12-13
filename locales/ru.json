@@ -1322,6 +1322,10 @@
     "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.": "После устойчивого плавания значок остаётся наполовину погружённым и полупрозрачным, пока вы не нажмёте на него.",
     "Hide the Moonrise buoy over games": "Скрывать буй в играх",
     "Uses the same fullscreen-game detection as the main taskbar.": "Используется то же определение полноэкранных игр, что и для основной панели задач.",
-    "Show buoy effect": "Показать эффект буя"
+    "Show buoy effect": "Показать эффект буя",
+    "Network speed": "Скорость сети",
+    "Show live upload and download rates on the menu bar.": "Показывать в строке меню текущую скорость отправки и загрузки.",
+    "CPU, GPU and memory": "ЦП, ГП и память",
+    "Show live CPU, GPU and memory usage on the menu bar.": "Показывать в строке меню текущую загрузку ЦП, ГП и памяти."
  }
 }

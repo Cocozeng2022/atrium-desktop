@@ -1324,6 +1324,10 @@
     "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.": "稳定漂浮结束后，图标半没入水中并变淡，直到你点击它打开应用才回落。",
     "Hide the Moonrise buoy over games": "游戏时隐藏月升浮标",
     "Uses the same fullscreen-game detection as the main taskbar.": "使用与主任务栏相同的全屏游戏判定。",
-    "Show buoy effect": "显示浮标效果"
+    "Show buoy effect": "显示浮标效果",
+    "Network speed": "实时网速",
+    "Show live upload and download rates on the menu bar.": "在菜单栏显示实时上传和下载网速。",
+    "CPU, GPU and memory": "CPU、GPU 与内存占用",
+    "Show live CPU, GPU and memory usage on the menu bar.": "在菜单栏显示实时 CPU、GPU 与内存占用。"
  }
 }

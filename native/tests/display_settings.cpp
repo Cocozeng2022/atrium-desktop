@@ -274,12 +274,16 @@ TEST(DisplaySettingsTest, MenuBarMonochromeRoundTrip)
 TEST(DisplaySettingsTest, MenuBarItemsKeepTheirOrderAndTheSystemsEntries)
 {
     Settings parsed;
-    ASSERT_TRUE(Settings::FromJson(LR"({"menuBarItems":["clock","nowplaying","atrium","tray","bogus","tray"]})", Settings{}, parsed));
-    EXPECT_EQ(parsed.menuBarItems, (std::vector<std::wstring>{L"atrium", L"tray", L"weather", L"bluetooth", L"battery", L"network", L"nowplaying", L"clock"}))
+    ASSERT_TRUE(Settings::FromJson(LR"({"menuBarItems":["clock","netspeed","nowplaying","atrium","sysmon","tray","bogus","tray"]})", Settings{}, parsed));
+    EXPECT_EQ(parsed.menuBarItems, (std::vector<std::wstring>{L"atrium", L"sysmon", L"netspeed", L"tray", L"weather", L"bluetooth", L"battery", L"network",
+                                                              L"nowplaying", L"clock"}))
         << "known entries once, in the bar's order; weather, Bluetooth, battery and network always there";
     ASSERT_TRUE(Settings::FromJson(LR"({"menuBarItems":[]})", Settings{}, parsed));
     EXPECT_EQ(parsed.menuBarItems, (std::vector<std::wstring>{L"weather", L"bluetooth", L"battery", L"network"}));
-    EXPECT_EQ(Settings{}.menuBarItems.size(), std::size(kMenuBarItems)) << "a new menu bar shows every entry";
+    const Settings defaults;
+    EXPECT_EQ(defaults.menuBarItems.size(), std::size(kMenuBarDefaultItems)) << "a new menu bar shows default entries (optional monitors off)";
+    EXPECT_EQ(std::ranges::find(defaults.menuBarItems, L"netspeed"), defaults.menuBarItems.end());
+    EXPECT_EQ(std::ranges::find(defaults.menuBarItems, L"sysmon"), defaults.menuBarItems.end());
 }
 
 TEST(DisplaySettingsTest, WeChatReadDbSetting)
