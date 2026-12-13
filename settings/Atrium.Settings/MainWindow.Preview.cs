@@ -59,13 +59,12 @@ public sealed partial class MainWindow
     private bool _notifyDark, _notifyBackDark, _notifyPreviewReady, _notifyPreviewRendered;
     private bool _notifyEntrancePending;
     private DispatcherQueueTimer? _buoyPreviewTimer;
+    private bool _buoyPreviewActive;
 
     private void ShowNotifyPreview(bool animate)
     {
         if (!_windowLoaded) return;
-        NotifyBuoyPreview.Visibility = Visibility.Collapsed;
-        _buoyPreviewTimer?.Stop();
-        _buoyPreviewTimer = null;
+        StopBuoyPreview(restoreImmediate: true);
         if (ContinuousCorners.Original(NotifyStage) is not ImageBrush) NotifyStage.Background = PhotoBrush();
         var s = CurrentSettings;
         double radius = Math.Min(Math.Clamp(s.CornerRadius, 8, Math.Max(8, s.Height / 2)), CardH / 2);
@@ -267,9 +266,78 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnReplayNotify(object sender, RoutedEventArgs e) => ReplayNotify();
+    private void OnReplayNotify(object sender, RoutedEventArgs e)
+    {
+        StopBuoyPreview(restoreImmediate: false);
+        ReplayNotify();
+    }
 
     private void OnReplayBuoy(object sender, RoutedEventArgs e) => ReplayBuoy();
+
+    private void AnimateBarRetract(bool hidden, bool immediate)
+    {
+        var barVis = ElementCompositionPreview.GetElementVisual(NotifyBar);
+        ElementCompositionPreview.SetIsTranslationEnabled(NotifyBar, true);
+        barVis.StopAnimation("Translation");
+        barVis.StopAnimation("Opacity");
+        var targetPos = hidden ? new Vector3(0, 92, 0) : Vector3.Zero;
+        float targetOpacity = hidden ? 0f : 1f;
+        if (immediate)
+        {
+            barVis.Properties.InsertVector3("Translation", targetPos);
+            barVis.Opacity = targetOpacity;
+            return;
+        }
+        var comp = barVis.Compositor;
+        var ease = comp.CreateCubicBezierEasingFunction(new Vector2(0.22f, 0f), new Vector2(0.18f, 1f));
+        var move = comp.CreateVector3KeyFrameAnimation();
+        move.Duration = TimeSpan.FromMilliseconds(hidden ? 260 : 340);
+        move.InsertKeyFrame(1.0f, targetPos, ease);
+        barVis.StartAnimation("Translation", move);
+        var fade = comp.CreateScalarKeyFrameAnimation();
+        fade.Duration = TimeSpan.FromMilliseconds(hidden ? 220 : 280);
+        fade.InsertKeyFrame(1.0f, targetOpacity, ease);
+        barVis.StartAnimation("Opacity", fade);
+    }
+
+    private void StopBuoyPreview(bool restoreImmediate)
+    {
+        _buoyPreviewTimer?.Stop();
+        _buoyPreviewTimer = null;
+        NotifyBuoyPreview.Visibility = Visibility.Collapsed;
+        if (!_buoyPreviewActive) return;
+        _buoyPreviewActive = false;
+        AnimateBarRetract(hidden: false, immediate: restoreImmediate);
+        var cards = ElementCompositionPreview.GetElementVisual(NotifyCards);
+        cards.StopAnimation("Opacity");
+        if (restoreImmediate)
+        {
+            cards.Opacity = _notifyPreviewRendered ? 1f : 0f;
+        }
+        else
+        {
+            var fade = cards.Compositor.CreateScalarKeyFrameAnimation();
+            fade.Duration = TimeSpan.FromMilliseconds(260);
+            fade.InsertKeyFrame(1.0f, 1f);
+            cards.StartAnimation("Opacity", fade);
+        }
+    }
+
+    private void ScheduleBuoyStep(int ms, Action action)
+    {
+        _buoyPreviewTimer?.Stop();
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(ms);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (_buoyPreviewTimer == timer) _buoyPreviewTimer = null;
+            action();
+        };
+        _buoyPreviewTimer = timer;
+        timer.Start();
+    }
 
     private void ReplayBuoy()
     {
@@ -277,65 +345,151 @@ public sealed partial class MainWindow
         double w = NotifyStage.ActualWidth, h = NotifyStage.ActualHeight;
         if (w < 160 || h < 160) return;
         _buoyPreviewTimer?.Stop();
+        _buoyPreviewTimer = null;
+        _buoyPreviewActive = true;
+
+        // 1. Retract the taskbar and fade out notification cards so the buoy never overlaps them.
+        AnimateBarRetract(hidden: true, immediate: false);
+        var cards = ElementCompositionPreview.GetElementVisual(NotifyCards);
+        cards.StopAnimation("Opacity");
+        var hideCards = cards.Compositor.CreateScalarKeyFrameAnimation();
+        hideCards.Duration = TimeSpan.FromMilliseconds(200);
+        hideCards.InsertKeyFrame(1.0f, 0f);
+        cards.StartAnimation("Opacity", hideCards);
+
+        // 2. Position the sea flush along the bottom edge of the preview stage, clipped cleanly.
+        const double IconSize = 40;
+        double seaW = Math.Clamp(w * 0.78, 220, w - 24);
+        double seaLeft = (w - seaW) / 2;
         NotifyBuoyPreview.Visibility = Visibility.Visible;
         NotifyBuoyPreview.Width = w;
         NotifyBuoyPreview.Height = h;
-        const double Ball = 46;
-        double seaW = Math.Clamp(w * 0.62, 140, w - 40);
-        double seaY = Math.Max(70, h - 120);
-        Canvas.SetLeft(NotifyBuoySea, (w - seaW) / 2);
-        Canvas.SetTop(NotifyBuoySea, seaY);
+        NotifyBuoyClip.Rect = new Rect(0, 0, w, h);
+        NotifyBuoySeaBack.Width = seaW;
         NotifyBuoySea.Width = seaW;
-        Canvas.SetLeft(NotifyBuoyBall, (w - Ball) / 2);
-        Canvas.SetTop(NotifyBuoyBall, seaY + 38);
+        Canvas.SetLeft(NotifyBuoySeaBack, seaLeft);
+        Canvas.SetTop(NotifyBuoySeaBack, h - NotifyBuoySeaBack.Height);
+        Canvas.SetLeft(NotifyBuoySea, seaLeft);
+        Canvas.SetTop(NotifyBuoySea, h - NotifyBuoySea.Height);
+        // Resting buoy center sits slightly above the waterline, with its bottom tucked in the water.
+        Canvas.SetLeft(NotifyBuoyIcon, (w - IconSize) / 2);
+        Canvas.SetTop(NotifyBuoyIcon, h - IconSize - 6);
         NotifyBuoyIcon.Source = _previewPins.Length > 0 ? _previewPins[0].Icon : _previewRunning.Icon;
 
-        var ball = ElementCompositionPreview.GetElementVisual(NotifyBuoyBall);
-        ElementCompositionPreview.SetIsTranslationEnabled(NotifyBuoyBall, true);
-        ball.StopAnimation("Translation");
-        ball.StopAnimation("Scale");
-        ball.CenterPoint = new Vector3((float)Ball / 2, (float)Ball / 2, 0);
-        var travel = ball.Compositor.CreateVector3KeyFrameAnimation();
-        travel.Duration = TimeSpan.FromMilliseconds(1700);
-        travel.InsertKeyFrame(0.0f, new Vector3(0, 72, 0));
-        travel.InsertKeyFrame(0.34f, new Vector3(0, -8, 0));
-        travel.InsertKeyFrame(0.52f, new Vector3(0, 5, 0));
-        travel.InsertKeyFrame(1.0f, Vector3.Zero);
-        ball.StartAnimation("Translation", travel);
-        var scale = ball.Compositor.CreateVector3KeyFrameAnimation();
-        scale.Duration = travel.Duration;
-        scale.InsertKeyFrame(0.0f, new Vector3(0.72f, 0.72f, 0.72f));
-        scale.InsertKeyFrame(0.34f, new Vector3(1.06f, 1.06f, 1.06f));
-        scale.InsertKeyFrame(0.52f, new Vector3(0.98f, 0.98f, 0.98f));
-        scale.InsertKeyFrame(1.0f, Vector3.One);
-        ball.StartAnimation("Scale", scale);
-
-        var sea = ElementCompositionPreview.GetElementVisual(NotifyBuoySea);
-        sea.StopAnimation("Scale");
-        sea.StopAnimation("Opacity");
-        sea.CenterPoint = new Vector3((float)seaW / 2, 5, 0);
-        sea.Opacity = 0;
-        var seaScale = sea.Compositor.CreateVector3KeyFrameAnimation();
-        seaScale.Duration = TimeSpan.FromMilliseconds(900);
-        seaScale.InsertKeyFrame(0.0f, new Vector3(0.55f, 1, 1));
-        seaScale.InsertKeyFrame(1.0f, Vector3.One);
-        sea.StartAnimation("Scale", seaScale);
-        var seaFade = sea.Compositor.CreateScalarKeyFrameAnimation();
-        seaFade.Duration = TimeSpan.FromMilliseconds(500);
-        seaFade.InsertKeyFrame(0.0f, 0);
-        seaFade.InsertKeyFrame(1.0f, 1);
-        sea.StartAnimation("Opacity", seaFade);
-
-        _buoyPreviewTimer = DispatcherQueue.CreateTimer();
-        _buoyPreviewTimer.Interval = TimeSpan.FromMilliseconds(3300);
-        _buoyPreviewTimer.IsRepeating = false;
-        _buoyPreviewTimer.Tick += (_, _) =>
+        var seaBack = ElementCompositionPreview.GetElementVisual(NotifyBuoySeaBack);
+        var seaFront = ElementCompositionPreview.GetElementVisual(NotifyBuoySea);
+        var buoy = ElementCompositionPreview.GetElementVisual(NotifyBuoyIcon);
+        ElementCompositionPreview.SetIsTranslationEnabled(NotifyBuoyIcon, true);
+        foreach (var v in new[] { seaBack, seaFront })
         {
-            _buoyPreviewTimer?.Stop();
-            _buoyPreviewTimer = null;
-            NotifyBuoyPreview.Visibility = Visibility.Collapsed;
-        };
-        _buoyPreviewTimer.Start();
+            v.StopAnimation("Scale");
+            v.StopAnimation("Opacity");
+            v.CenterPoint = new Vector3((float)seaW / 2, (float)NotifyBuoySea.Height, 0);
+            v.Opacity = 0f;
+            var sAnim = v.Compositor.CreateVector3KeyFrameAnimation();
+            sAnim.DelayTime = TimeSpan.FromMilliseconds(180);
+            sAnim.Duration = TimeSpan.FromMilliseconds(620);
+            sAnim.InsertKeyFrame(0.0f, new Vector3(0.75f, 0.4f, 1f));
+            sAnim.InsertKeyFrame(1.0f, Vector3.One);
+            v.StartAnimation("Scale", sAnim);
+            var oAnim = v.Compositor.CreateScalarKeyFrameAnimation();
+            oAnim.DelayTime = TimeSpan.FromMilliseconds(180);
+            oAnim.Duration = TimeSpan.FromMilliseconds(420);
+            oAnim.InsertKeyFrame(0.0f, 0f);
+            oAnim.InsertKeyFrame(1.0f, 1f);
+            v.StartAnimation("Opacity", oAnim);
+        }
+
+        // 3. App icon rises from beneath the screen edge, breaks the waterline, tilts & settles.
+        buoy.StopAnimation("Translation");
+        buoy.StopAnimation("RotationAngleInDegrees");
+        buoy.StopAnimation("Opacity");
+        buoy.CenterPoint = new Vector3((float)IconSize / 2, (float)IconSize / 2, 0);
+        buoy.Properties.InsertVector3("Translation", new Vector3(0, 62, 0));
+        buoy.Opacity = 0f;
+
+        var comp = buoy.Compositor;
+        var smooth = comp.CreateCubicBezierEasingFunction(new Vector2(0.22f, 0.0f), new Vector2(0.25f, 1.0f));
+        var travel = comp.CreateVector3KeyFrameAnimation();
+        travel.DelayTime = TimeSpan.FromMilliseconds(260);
+        travel.Duration = TimeSpan.FromMilliseconds(1850);
+        travel.InsertKeyFrame(0.00f, new Vector3(0, 62, 0));
+        travel.InsertKeyFrame(0.32f, new Vector3(0, -10, 0), smooth);
+        travel.InsertKeyFrame(0.48f, new Vector3(0, 4.5f, 0), smooth);
+        travel.InsertKeyFrame(0.64f, new Vector3(0, -2.5f, 0), smooth);
+        travel.InsertKeyFrame(0.82f, new Vector3(0, 1.5f, 0), smooth);
+        travel.InsertKeyFrame(1.00f, Vector3.Zero, smooth);
+        buoy.StartAnimation("Translation", travel);
+
+        var tilt = comp.CreateScalarKeyFrameAnimation();
+        tilt.DelayTime = TimeSpan.FromMilliseconds(260);
+        tilt.Duration = travel.Duration;
+        tilt.InsertKeyFrame(0.00f, -10f);
+        tilt.InsertKeyFrame(0.32f, 7.5f, smooth);
+        tilt.InsertKeyFrame(0.48f, -4.5f, smooth);
+        tilt.InsertKeyFrame(0.64f, 2.5f, smooth);
+        tilt.InsertKeyFrame(0.82f, -1.2f, smooth);
+        tilt.InsertKeyFrame(1.00f, 0f, smooth);
+        buoy.StartAnimation("RotationAngleInDegrees", tilt);
+
+        var showIcon = comp.CreateScalarKeyFrameAnimation();
+        showIcon.DelayTime = TimeSpan.FromMilliseconds(260);
+        showIcon.Duration = TimeSpan.FromMilliseconds(360);
+        showIcon.InsertKeyFrame(0.0f, 0.15f);
+        showIcon.InsertKeyFrame(1.0f, 1.0f);
+        buoy.StartAnimation("Opacity", showIcon);
+
+        bool noAutoFall = CurrentSettings.MoonNoAutoFall;
+        void StartSinkAndRestore()
+        {
+            if (!_buoyPreviewActive) return;
+            var sink = comp.CreateVector3KeyFrameAnimation();
+            sink.Duration = TimeSpan.FromMilliseconds(480);
+            sink.InsertKeyFrame(1.0f, new Vector3(0, 62, 0), smooth);
+            buoy.StartAnimation("Translation", sink);
+            var fadeIcon = comp.CreateScalarKeyFrameAnimation();
+            fadeIcon.Duration = TimeSpan.FromMilliseconds(420);
+            fadeIcon.InsertKeyFrame(1.0f, 0f);
+            buoy.StartAnimation("Opacity", fadeIcon);
+            foreach (var v in new[] { seaBack, seaFront })
+            {
+                var sf = v.Compositor.CreateScalarKeyFrameAnimation();
+                sf.DelayTime = TimeSpan.FromMilliseconds(120);
+                sf.Duration = TimeSpan.FromMilliseconds(380);
+                sf.InsertKeyFrame(1.0f, 0f);
+                v.StartAnimation("Opacity", sf);
+            }
+            ScheduleBuoyStep(520, () => StopBuoyPreview(restoreImmediate: false));
+        }
+
+        if (noAutoFall)
+        {
+            // Demonstrate the half-submerged low-float resting state before restoring the preview.
+            ScheduleBuoyStep(2250, () =>
+            {
+                if (!_buoyPreviewActive) return;
+                var settle = comp.CreateVector3KeyFrameAnimation();
+                settle.Duration = TimeSpan.FromMilliseconds(420);
+                settle.InsertKeyFrame(1.0f, new Vector3(0, 14, 0), smooth);
+                buoy.StartAnimation("Translation", settle);
+                var dimIcon = comp.CreateScalarKeyFrameAnimation();
+                dimIcon.Duration = TimeSpan.FromMilliseconds(420);
+                dimIcon.InsertKeyFrame(1.0f, 0.55f);
+                buoy.StartAnimation("Opacity", dimIcon);
+                foreach (var v in new[] { seaBack, seaFront })
+                {
+                    var dimSea = v.Compositor.CreateScalarKeyFrameAnimation();
+                    dimSea.Duration = TimeSpan.FromMilliseconds(420);
+                    dimSea.InsertKeyFrame(1.0f, 0.60f);
+                    v.StartAnimation("Opacity", dimSea);
+                }
+                ScheduleBuoyStep(1100, StartSinkAndRestore);
+            });
+        }
+        else
+        {
+            ScheduleBuoyStep(2500, StartSinkAndRestore);
+        }
     }
 
     private void ReplayNotify()

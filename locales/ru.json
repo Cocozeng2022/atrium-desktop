@@ -1307,17 +1307,15 @@
     "Balanced": "Balanced",
     "Best": "Best",
     "No effects": "No effects",
-    "Sea edge": "Sea edge",
-    "Follow Dock": "Follow Dock",
-    "Screen bottom": "Screen bottom",
-    "Click through the buoy": "Click through the buoy",
-    "An app's icon rises from a thin sea at the Dock's screen edge like a buoy. Only while the Dock is hidden.": "An app's icon rises from a thin sea at the Dock's screen edge like a buoy. Only while the Dock is hidden.",
-    "Keep the buoy afloat": "Keep the buoy afloat",
-    "Keep the Moonrise buoy afloat": "Keep the Moonrise buoy afloat",
-    "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.": "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.",
-    "Hide the Moonrise buoy over games": "Hide the Moonrise buoy over games",
-    "Uses the same fullscreen-game list and game pause rule as the input method bubble.": "Uses the same fullscreen-game list and game pause rule as the input method bubble.",
-    "Uses the same fullscreen-game detection as the main taskbar.": "Uses the same fullscreen-game detection as the main taskbar.",
-    "Show buoy effect": "Show buoy effect"
+    "Sea edge": "Край моря",
+    "Screen bottom": "Нижний край экрана",
+    "Click through the buoy": "Пропускать клики через буй",
+    "An app's icon rises from a thin sea at the taskbar's screen edge like a buoy. Only while the taskbar is hidden.": "Значок приложения всплывает из тонкого моря у края экрана, где скрыта панель задач. Показывается только когда панель задач скрыта.",
+    "Keep the buoy afloat": "Не опускать автоматически",
+    "Keep the Moonrise buoy afloat": "Держать буй на плаву",
+    "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.": "После устойчивого плавания значок остаётся наполовину погружённым и полупрозрачным, пока вы не нажмёте на него.",
+    "Hide the Moonrise buoy over games": "Скрывать буй в играх",
+    "Uses the same fullscreen-game detection as the main taskbar.": "Используется то же определение полноэкранных игр, что и для основной панели задач.",
+    "Show buoy effect": "Показать эффект буя"
  }
 }

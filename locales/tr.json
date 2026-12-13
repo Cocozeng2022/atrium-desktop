@@ -1307,17 +1307,15 @@
     "Balanced": "Balanced",
     "Best": "Best",
     "No effects": "No effects",
-    "Sea edge": "Sea edge",
-    "Follow Dock": "Follow Dock",
-    "Screen bottom": "Screen bottom",
-    "Click through the buoy": "Click through the buoy",
-    "An app's icon rises from a thin sea at the Dock's screen edge like a buoy. Only while the Dock is hidden.": "An app's icon rises from a thin sea at the Dock's screen edge like a buoy. Only while the Dock is hidden.",
-    "Keep the buoy afloat": "Keep the buoy afloat",
-    "Keep the Moonrise buoy afloat": "Keep the Moonrise buoy afloat",
-    "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.": "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.",
-    "Hide the Moonrise buoy over games": "Hide the Moonrise buoy over games",
-    "Uses the same fullscreen-game list and game pause rule as the input method bubble.": "Uses the same fullscreen-game list and game pause rule as the input method bubble.",
-    "Uses the same fullscreen-game detection as the main taskbar.": "Uses the same fullscreen-game detection as the main taskbar.",
-    "Show buoy effect": "Show buoy effect"
+    "Sea edge": "Deniz kenarı",
+    "Screen bottom": "Ekranın altı",
+    "Click through the buoy": "Şamandıra tıklama geçişi",
+    "An app's icon rises from a thin sea at the taskbar's screen edge like a buoy. Only while the taskbar is hidden.": "Uygulama simgesi, görev çubuğunun bulunduğu ekran kenarındaki ince denizden şamandıra gibi yükselir. Yalnızca görev çubuğu gizliyken görünür.",
+    "Keep the buoy afloat": "Şamandırayı su üstünde tut",
+    "Keep the Moonrise buoy afloat": "Şamandırayı otomatik batırma",
+    "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.": "Sabit yüzmeden sonra simge yarı batık ve soluk kalır; tıklayıp uygulamayı açtığınızda batar.",
+    "Hide the Moonrise buoy over games": "Oyunlarda şamandırayı gizle",
+    "Uses the same fullscreen-game detection as the main taskbar.": "Ana görev çubuğuyla aynı tam ekran oyun algılamasını kullanır.",
+    "Show buoy effect": "Şamandıra efektini göster"
  }
 }

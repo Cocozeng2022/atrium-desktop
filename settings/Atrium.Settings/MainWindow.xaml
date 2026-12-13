@@ -298,19 +298,40 @@
                                 </Canvas>
                                 <Canvas x:Name="NotifyBuoyPreview" HorizontalAlignment="Left" VerticalAlignment="Top"
                                         IsHitTestVisible="False" Visibility="Collapsed">
-                                    <Border x:Name="NotifyBuoySea" Height="10" CornerRadius="5">
+                                    <Canvas.Clip><RectangleGeometry x:Name="NotifyBuoyClip" /></Canvas.Clip>
+                                    <Border x:Name="NotifyBuoySeaBack" Height="22" CornerRadius="11,11,0,0">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                                <GradientStop Color="#00FFFFFF" Offset="0" />
-                                                <GradientStop Color="#99FFFFFF" Offset="0.18" />
-                                                <GradientStop Color="#99FFFFFF" Offset="0.82" />
-                                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                                                <GradientStop Color="#00E8F4FF" Offset="0" />
+                                                <GradientStop Color="#2CE8F4FF" Offset="0.18" />
+                                                <GradientStop Color="#38F2FAFF" Offset="0.50" />
+                                                <GradientStop Color="#2CE8F4FF" Offset="0.82" />
+                                                <GradientStop Color="#00E8F4FF" Offset="1" />
                                             </LinearGradientBrush>
                                         </Border.Background>
                                     </Border>
-                                    <Border x:Name="NotifyBuoyBall" Width="46" Height="46" CornerRadius="23"
-                                            Background="#D91B1B1F" BorderBrush="#66FFFFFF" BorderThickness="1">
-                                        <Image x:Name="NotifyBuoyIcon" Stretch="Uniform" Margin="8" />
+                                    <Image x:Name="NotifyBuoyIcon" Width="40" Height="40" Stretch="Uniform" />
+                                    <Border x:Name="NotifyBuoySea" Height="16" CornerRadius="8,8,0,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                <GradientStop Color="#00FFFFFF" Offset="0" />
+                                                <GradientStop Color="#52D9F4FF" Offset="0.18" />
+                                                <GradientStop Color="#66F5FBFF" Offset="0.50" />
+                                                <GradientStop Color="#52E8ECFF" Offset="0.82" />
+                                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <Border Height="2" VerticalAlignment="Top" CornerRadius="1">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                    <GradientStop Color="#00FFFFFF" Offset="0" />
+                                                    <GradientStop Color="#99CFEFFF" Offset="0.22" />
+                                                    <GradientStop Color="#CCFFFFFF" Offset="0.50" />
+                                                    <GradientStop Color="#99E4D9FF" Offset="0.78" />
+                                                    <GradientStop Color="#00FFFFFF" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
                                     </Border>
                                 </Canvas>
                                 <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
@@ -801,7 +822,7 @@
                                 <TextBlock Text="Buoy notification" Style="{StaticResource SectionStyle}" />
                                 <local:ToggleTile x:Name="MoonriseSwitch" Title="Buoy while the bar is hidden" SwitchName="Buoy notification"
                                                   Toggled="OnMoonriseToggled" Flat="True"
-                                                  Note="An app's icon rises from a thin sea at the Dock's screen edge like a buoy. Only while the Dock is hidden." />
+                                                  Note="An app's icon rises from a thin sea at the taskbar's screen edge like a buoy. Only while the taskbar is hidden." />
                                 <local:ToggleTile x:Name="MoonriseGameHideSwitch" Title="Hide the buoy over games"
                                                   SwitchName="Hide the Moonrise buoy over games"
                                                   Toggled="OnMoonriseGameHideToggled" Flat="True"
@@ -824,7 +845,7 @@
                                 <StackPanel Style="{StaticResource FlatRowStyle}">
                                     <TextBlock Text="Sea edge" Style="{StaticResource RowTitleStyle}" />
                                     <local:SegmentTrack>
-                                        <RadioButton x:Name="MoonEdgeDock" GroupName="moonedge" Content="Follow Dock" Tag="dock"
+                                        <RadioButton x:Name="MoonEdgeDock" GroupName="moonedge" Content="Follow the taskbar" Tag="dock"
                                                      Style="{StaticResource SegmentStyle}" Checked="OnMoonEdgeChecked" />
                                         <RadioButton x:Name="MoonEdgeBottom" GroupName="moonedge" Content="Screen bottom" Tag="bottom"
                                                      Style="{StaticResource SegmentStyle}" Checked="OnMoonEdgeChecked" />
