@@ -9,6 +9,8 @@ namespace Atrium.Settings;
 public sealed partial class SliderTile : UserControl
 {
     private string _unit = "";
+    internal string SearchTitle => TitleText.Text;
+    internal Slider SearchTarget => Track;
     private string? _maxLabel;
     private double _min, _max;
 

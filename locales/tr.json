@@ -849,6 +849,8 @@
   "Today {0} h": "Bugün {0} sa",
   "Lunar {0}": "Ay takvimi {0}",
   "Windows-style context menu": "Windows tarzı sağ tık menüsü",
+  "Search settings": "Ayarları ara",
+  "No matching settings": "Eşleşen ayar yok",
   "Remote control compatibility": "Uzaktan denetim uyumluluğu",
   "Down and up rates, with the last minute": "İndirme ve yükleme hızları, son dakika grafiğiyle",
   "Rates, the last minute and this session's traffic": "Hızlar, son dakika ve bu oturumun trafiği",

@@ -96,6 +96,8 @@ public sealed partial class MainWindow : Window, IDisposable
     public MainWindow(int startPage = -1)
     {
         InitializeComponent();
+        SettingsSearch.PlaceholderText = Loc.T("Search settings");
+        AutomationProperties.SetName(SettingsSearch, Loc.T("Search settings"));
         InitSidebarFade();
         InitMenuBarPage();
         AutomationProperties.SetAutomationId(SaveButton, "SaveButton");

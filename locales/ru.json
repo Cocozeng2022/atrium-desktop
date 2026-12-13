@@ -849,6 +849,8 @@
   "Today {0} h": "Сегодня {0} ч",
   "Lunar {0}": "лун. {0}",
   "Windows-style context menu": "Контекстное меню Windows",
+  "Search settings": "Поиск настроек",
+  "No matching settings": "Настройки не найдены",
   "Remote control compatibility": "Совместимость с удалённым управлением",
   "Down and up rates, with the last minute": "Скорость приёма и передачи и график за минуту",
   "Rates, the last minute and this session's traffic": "Скорость, график за минуту и трафик сеанса",

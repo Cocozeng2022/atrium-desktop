@@ -69,7 +69,18 @@ public sealed partial class MainWindow
     private void SelectPage(int page)
     {
         foreach (object? item in Nav.Items)
-            if (item is ListViewItem { Tag: string tag } li && tag == page.ToString()) { Nav.SelectedItem = li; return; }
+        {
+            if (item is not ListViewItem { Tag: string tag } li || tag != page.ToString()) continue;
+            Nav.SelectedItem = li;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!ReferenceEquals(Nav.SelectedItem, li)) return;
+                Nav.ScrollIntoView(li);
+                Nav.UpdateLayout();
+                li.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.45, AnimationDesired = false });
+            });
+            return;
+        }
     }
 
     // A page is its workspace part (under the title, with the live preview on the first three) and its

@@ -849,6 +849,8 @@
   "Today {0} h": "今天 {0}小时",
   "Lunar {0}": "农历{0}",
   "Windows-style context menu": "Windows 风格上下文菜单",
+  "Search settings": "搜索设置",
+  "No matching settings": "未找到匹配的设置",
   "Remote control compatibility": "远程控制兼容",
   "Down and up rates, with the last minute": "上下行速率与一分钟走势",
   "Rates, the last minute and this session's traffic": "速率、走势与本次流量",
