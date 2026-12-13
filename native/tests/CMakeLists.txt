@@ -23,6 +23,7 @@ add_executable(atrium_unit_tests
     app_catalog_rules.cpp
     bar_edge.cpp
     bar_shutdown.cpp
+    buoy_model.cpp
     capture_policy.cpp
     desktop_backdrop_target.cpp
     desktop_icons.cpp

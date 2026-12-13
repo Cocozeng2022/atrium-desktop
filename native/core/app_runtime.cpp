@@ -6,6 +6,8 @@
 #include "clock.h"
 #include "crash_dump.h"
 #include "desktop_helpers.h"
+#include "shell/games.h"
+#include "stage_excluded.h"
 #include "extras_host.h"
 #include "guard_process.h"
 #include "host_messages.h"
@@ -38,9 +40,9 @@
 #include "ui/genie_minimize.h"
 #include "ui/glass_menu.h"
 #include "ui/ime_bubble.h"
+#include "ui/moonrise.h"
 #include "ui/menu_bar.h"
 #include "ui/notifications.h"
-#include "shell/games.h"
 #include "ui/stage_host.h"
 #include "ui/start_menu.h"
 #include "ui/tray_panel.h"
@@ -504,6 +506,48 @@ void HandleForegroundTaskChange(HWND)
         PostMessageW(g_app.host, WM_GAME_WATCH, 1, 0);
 }
 
+void AnnounceMoonriseFlash(HWND window)
+{
+    if (!g_app.moonrise || !g_app.tasks)
+        return;
+    const std::wstring program = ProgramOf(window);
+    std::wstring key;
+    const auto items = g_app.tasks->Snapshot(true);
+    for (const auto& t : items) {
+        for (HWND w : t.windows) {
+            if (w == window || GetAncestor(w, GA_ROOT) == window || GetAncestor(window, GA_ROOT) == w) {
+                key = t.key;
+                break;
+            }
+        }
+        if (!key.empty())
+            break;
+    }
+    if (key.empty()) {
+        const std::wstring lower = LowerAppKey(program);
+        if (!lower.empty()) {
+            for (const auto& t : items) {
+                if (t.key == lower) {
+                    key = t.key;
+                    break;
+                }
+            }
+        }
+    }
+    if (key.empty())
+        return;
+    ForBars([&](Bar& bar) {
+        if (!g_app.moonrise || !g_app.moonriseOn || g_app.gamePause.paused || !bar.Visible() || bar.ShownOnScreen())
+            return;
+        if (!g_app.userSettings.moonriseGameHide)
+            return;
+        const HWND foreground = GetForegroundWindow();
+        if (!foreground || (!GameInFront(bar.Monitor()) && !IsGameWindow(foreground)))
+            return;
+        g_app.moonrise->Announce(bar, key);
+    });
+}
+
 void InitializeSubsystems(HINSTANCE instance, Settings& settings)
 {
     StartShellLaunch();
@@ -520,6 +564,7 @@ void InitializeSubsystems(HINSTANCE instance, Settings& settings)
         const std::wstring program = ProgramOf(window);
         MessengerFlashed(program, pid);
         BadgeAppFlashed(window, program);
+        AnnounceMoonriseFlash(window);
     });
     g_app.tasks->SetOnForeground(HandleForegroundTaskChange);
     g_app.catalog = std::make_unique<AppCatalog>(g_app.host, WM_CATALOG);
@@ -581,6 +626,12 @@ void InitializeSubsystems(HINSTANCE instance, Settings& settings)
     BindNoteAndWidgetCallbacks();
     g_app.preview = std::make_unique<WindowPreview>(instance);
     g_app.ime = std::make_unique<ImeBubble>(instance);
+    g_app.moonrise = std::make_unique<Moonrise>(instance);
+    g_app.moonrise->onActivate = [](const std::wstring& key, HMONITOR monitor) {
+        if (g_app.tasks)
+            g_app.tasks->Activate(key, monitor);
+    };
+    g_app.moonrise->iconProvider = [](const std::wstring& key, int px) { return g_app.tasks ? g_app.tasks->Icon(key, px) : IconImage{}; };
     ConfigureBar(*g_app.bar);
     g_app.displaysReady = true;
     WaitForShell();
@@ -744,7 +795,7 @@ void ShutdownApp(HANDLE mutex, std::thread& startupThread)
         return;
     }
     g_app.genie.reset();
-    g_app.stage.reset(), g_app.ime.reset();
+    g_app.stage.reset(), g_app.ime.reset(), g_app.moonrise.reset();
     Surface::SetGlassHost(nullptr);
     g_app.extras.reset(), g_app.catalog.reset();
     g_app.tasks.reset();

@@ -214,6 +214,9 @@ public:
     // Separate pieces of glass (content DIP), back to front; empty: the whole
     // content with the radius. Published to the glass when they change.
     void SetShapes(const std::vector<ShapeDip>& shapes, bool animating = false);
+    // One-shot content: drop any frame-pump request after this paint. A timer
+    // (Moonrise's 60 fps watchdog) then owns the next content frame.
+    void StopFramePump() { frameWanted_ = false; }
     // A press at (x, y) DIP in content coordinates: the glass ripples from there.
     void Ripple(float x, float y);
     POINT ScreenToContent(POINT screen) const { return POINT{screen.x - rect_.left, screen.y - rect_.top}; }

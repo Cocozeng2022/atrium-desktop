@@ -1301,6 +1301,25 @@
   "{0} (row {1})": "{0}（第 {1} 行）",
   "Clear this place": "清空这个位置",
   "Pick a layout for each row, then click a place to choose what goes there: in a round place a module is a round button, in the others a tile. A row with places left empty closes up in the control centre. Wi-Fi, Bluetooth, battery, casting, brightness and sound always stay.": "为每一行选一种格局，再点格子选择放什么：放在圆形格子里的模块显示为圆形按钮，其余显示为磁贴。没填满的行在控制中心里会自动收拢。Wi‑Fi、蓝牙、电池、投屏、亮度和声音始终保留。",
-  "Round buttons": "圆形按钮"
+  "Round buttons": "圆形按钮",
+    "Buoy notification": "浮标通知",
+    "Buoy while the bar is hidden": "任务栏隐藏时显示浮标",
+    "Hide the buoy over games": "游戏时隐藏浮标",
+    "Buoy quality": "浮标画质",
+    "Balanced": "平衡",
+    "Best": "最佳",
+    "No effects": "无效果",
+    "Sea edge": "海面边缘",
+    "Follow Dock": "跟随 Dock",
+    "Screen bottom": "屏幕底部",
+    "Click through the buoy": "点击穿透浮标",
+    "An app's icon rises from a thin sea at the Dock's screen edge like a buoy. Only while the Dock is hidden.": "应用图标像浮标一样从 Dock 所在屏幕边缘的薄海面浮起。仅在任务栏隐藏时出现。",
+    "Keep the buoy afloat": "不自动回落",
+    "Keep the Moonrise buoy afloat": "保持浮标不自动回落",
+    "After the stable float the icon rests half-submerged, faintly visible, until you click it to open the app.": "稳定漂浮结束后，图标半没入水中并变淡，直到你点击它打开应用才回落。",
+    "Hide the Moonrise buoy over games": "游戏时隐藏月升浮标",
+    "Uses the same fullscreen-game list and game pause rule as the input method bubble.": "使用与输入法提示气泡相同的全屏游戏列表与游戏暂停规则。",
+    "Uses the same fullscreen-game detection as the main taskbar.": "使用与主任务栏相同的全屏游戏判定。",
+    "Show buoy effect": "显示浮标效果"
  }
 }

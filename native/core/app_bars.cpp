@@ -38,6 +38,7 @@
 #include "ui/glass_menu.h"
 #include "ui/menu_bar.h"
 #include "ui/ime_bubble.h"
+#include "ui/moonrise.h"
 #include "ui/notifications.h"
 #include "ui/popup_theme.h"
 #include "ui/stage_host.h"
@@ -86,6 +87,62 @@ void ApplyImeSettings(const Settings& s)
         const std::wstring glyph = ImeGlyph(g_app.imeWatch.State());
         ForMenuBars([&](MenuBar& bar) { bar.SetIme(glyph); });
     }
+}
+
+// Moonrise follows the bubble's rule: the setting takes effect at once, and
+// a live buoy is retuned by the next host rebuild.
+void ApplyMoonriseSettings(const Settings& s)
+{
+    g_app.moonriseOn = s.moonrise;
+    if (!g_app.moonrise)
+        return;
+    if (!s.moonrise) {
+        g_app.moonrise->CancelAll();
+        return;
+    }
+    MoonConfig config;
+    config.buoy.noAutoFall = s.moonNoAutoFall;
+    config.buoy.maxFps = 60;
+    if (s.moonQuality == L"best") {
+        config.sea.samples = 72;
+        config.sea.specularDensity = 72;
+        config.buoy.breakthroughParticles = 24;
+        config.buoy.breakthroughBubbles = 10;
+    } else if (s.moonQuality == L"none") {
+        config.buoy.maxFps = 30;
+        config.sea.samples = 16;
+        config.sea.specularDensity = 0;
+        config.sea.contours = 0;
+        config.sea.rainbowStrength = 0;
+        config.buoy.breakthroughParticles = 0;
+        config.buoy.breakthroughBubbles = 0;
+        config.buoy.particleGlowEnabled = false;
+    }
+    config.clickThrough = s.moonClickThrough;
+    config.followDock = s.moonEdge != L"bottom";
+    g_app.moonrise->SetConfig(config);
+}
+
+bool ForegroundGameInFront(HMONITOR monitor)
+{
+    if (!g_app.userSettings.moonriseGameHide)
+        return false;
+    if (g_app.gamePause.paused)
+        return true;
+    const HWND foreground = GetForegroundWindow();
+    return GameInFront(monitor) || (foreground && IsGameWindow(foreground));
+}
+
+void AnnounceMoonrise(Bar& bar, const std::wstring& key)
+{
+    if (!g_app.moonrise || !g_app.moonriseOn || !g_app.userSettings.bar || !bar.Visible() || bar.ShownOnScreen())
+        return;
+    if (ForegroundGameInFront(bar.Monitor())) {
+        Log(L"moonrise: quiet over a game");
+        return;
+    }
+    Log(L"moonrise: %s on the hidden bar", key.c_str());
+    g_app.moonrise->Announce(bar, key);
 }
 
 void ApplyNotificationSources(const Settings& s, bool badgesChanged)
@@ -309,6 +366,8 @@ GamePauseStep StepAndWatchGamePause(bool manualResume, bool fromTimer, const std
 void PrepareForGamePauseTransition()
 {
     CloseBarPopups();
+    if (g_app.moonrise)
+        g_app.moonrise->CancelAll();
     if (g_app.notes)
         g_app.notes->DismissPopup();
     if (g_app.winKey)
@@ -351,6 +410,7 @@ void ApplyEffectiveSettings(const Settings& s, bool refreshDisplays)
         ForMenuBars([](MenuBar& bar) { bar.ReloadLanguage(); });
     }
     ApplyImeSettings(s);
+    ApplyMoonriseSettings(s);
     const bool badgesChanged = g_app.displaySettings.barBadges != s.barBadges;
     g_app.desktopDisplay = s.desktopDisplay;
     g_app.displaySettings = s;
@@ -548,6 +608,11 @@ void ConfigureBar(Bar& bar)
     };
     bar.iconProvider = [](const std::wstring& key, int px) { return g_app.tasks->Icon(key, px); };
     bar.onActivate = [&bar](const std::wstring& key) { g_app.tasks->Activate(key, bar.TaskMonitor()); };
+    bar.onAttentionRise = [&bar](const std::wstring& key) { AnnounceMoonrise(bar, key); };
+    bar.onShown = [&bar] {
+        if (g_app.moonrise)
+            g_app.moonrise->CancelFor(bar);
+    };
     bar.onLaunch = [](const std::wstring& key) { g_app.tasks->Launch(key); };
     bar.audioTargets = [](const std::wstring& key) { return g_app.tasks->AudioTargets(key); };
     bar.onAppAudioChanged = [] {
