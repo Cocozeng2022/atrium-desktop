@@ -593,6 +593,9 @@ TEST(DisplaySettingsTest, FullscreenCoverage)
         << "captioned maximized window bounded by work area is not fullscreen";
     EXPECT_TRUE(IsFullscreenWindowBounds(screen, screen, screen, work, WS_OVERLAPPEDWINDOW | WS_MAXIMIZE, true))
         << "window extending past reduced work area with full extended frame is fullscreen";
+    const RECT inset1{1, 1, 1919, 1079};
+    EXPECT_TRUE(IsFullscreenWindowBounds(screen, inset1, screen, work, WS_OVERLAPPEDWINDOW | WS_MAXIMIZE, true))
+        << "Win10 DWM 1px extended-frame inset on fullscreen Chromium/Electron app still counts as fullscreen";
     EXPECT_FALSE(IsFullscreenWindowBounds(screen, screen, screen, screen, WS_POPUP | WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MAXIMIZE, true))
         << "maximized custom-chrome app (e.g. Word OpusApp without WS_CAPTION) with full work area is not fullscreen (#326)";
     EXPECT_FALSE(IsFullscreenWindowBounds(padded, work, screen, work, WS_POPUP | WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MAXIMIZE, true))

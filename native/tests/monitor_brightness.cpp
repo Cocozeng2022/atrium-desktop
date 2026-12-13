@@ -17,6 +17,17 @@ TEST(MonitorBrightnessTest, NormalizesAndDenormalizesRanges)
     EXPECT_EQ(DenormalizeBrightness(150, 20, 80), 80u);
 }
 
+TEST(MonitorBrightnessTest, RejectsImplausibleDdcRanges)
+{
+    EXPECT_TRUE(IsReasonableDdcRange(50, 0, 100));
+    EXPECT_TRUE(IsReasonableDdcRange(128, 0, 255));
+    EXPECT_TRUE(IsReasonableDdcRange(500, 0, 1000));
+    EXPECT_FALSE(IsReasonableDdcRange(50, 100, 100));
+    EXPECT_FALSE(IsReasonableDdcRange(120, 0, 100));
+    EXPECT_FALSE(IsReasonableDdcRange(50, 0, 65535));
+    EXPECT_FALSE(IsReasonableDdcRange(0x6400, 0, 0x6400));
+}
+
 TEST(MonitorBrightnessTest, MatchesWmiInstanceToCcdDevicePath)
 {
     EXPECT_TRUE(WmiInstanceMatchesDevicePath(L"DISPLAY\\LEN40A9\\4&12345678&0&UID123_0",

@@ -913,10 +913,24 @@ void TrayModel::RunClickJob(IUIAutomation* uia, const Job& job, const tray::Shel
         return;
     }
     bool observed = result.outcome == tray::Outcome::Observed;
+    if (!observed && job.action == tray::Action::DoubleContinuation) {
+        // The first click of a double-click may have already activated the app window (#449).
+        if (HWND fg = GetForegroundWindow()) {
+            DWORD fgPid = 0;
+            GetWindowThreadProcessId(fg, &fgPid);
+            std::map<DWORD, ResponseOwner> owned;
+            if (fgPid != 0 && ClassifyResponsePid(fgPid, targetPid, job.icon.exe, owned) == ResponseOwner::Match)
+                observed = true;
+        }
+    }
     if (!observed && job.action != tray::Action::Right && !job.icon.exe.empty() && !tray::IsShellExplorerExe(job.icon.exe) &&
         tray::ShouldAllowExeForegroundFallback(job.allowProgramWake))
         observed = ForegroundExisting(job.icon.exe, targetPid, stopEvent_), Log(L"tray: click foreground-existing observed=%d", observed);
-    const bool shown = !observed && tray_detail::ShowOverflow(uia, stopEvent_);
+    bool shown = false;
+    if (!observed) {
+        TaskbarClickReveal reveal;
+        shown = reveal.active && tray_detail::ShowOverflow(uia, stopEvent_);
+    }
     Log(L"tray: click end result=%s elapsed=%llu ms", observed ? L"observed" : shown ? L"system-tray" : L"needs-user", GetTickCount64() - findStart);
     PostMessageW(notify_, msg_, observed ? 1 : shown ? 2 : 3, 0);
 }

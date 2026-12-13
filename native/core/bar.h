@@ -176,6 +176,7 @@ public:
     // Unhooks stacking WinEvent hooks, kills input timers, and tears down any AppBar registration
     // before retiring/draining a bar.
     void DetachInput();
+    void ReleaseAppBar();
     static constexpr double kInsetDip = 14;
 
     std::function<IconImage(const std::wstring& key, int px)> iconProvider;

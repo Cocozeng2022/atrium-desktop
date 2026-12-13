@@ -415,12 +415,20 @@ void MenuBar::UpdateFullscreenStepping()
 {
     if (!on_ || !monitor_) {
         steppedAside_ = revealed_ = false;
+        shellFullscreenHwnd_ = nullptr;
         edgeDwell_.Reset();
         leftAt_ = 0;
         KillTimer(surface_.Hwnd(), kPointerTimer);
         return;
     }
-    const bool fs = FullScreenInFront(monitor_);
+    if (shellFullscreenHwnd_) {
+        HWND fg = GetForegroundWindow();
+        HWND root = fg ? GetAncestor(fg, GA_ROOT) : nullptr;
+        if (!IsWindow(shellFullscreenHwnd_) || !IsWindowVisible(shellFullscreenHwnd_) || IsIconic(shellFullscreenHwnd_) || root != shellFullscreenHwnd_ ||
+            MonitorFromWindow(shellFullscreenHwnd_, MONITOR_DEFAULTTONULL) != monitor_)
+            shellFullscreenHwnd_ = nullptr;
+    }
+    const bool fs = FullScreenInFront(monitor_) || shellFullscreenHwnd_ != nullptr;
     if (fs != steppedAside_) {
         steppedAside_ = fs;
         if (steppedAside_) {
@@ -581,7 +589,9 @@ MenuBar::CoverScan MenuBar::ScanCoverAbove(bool scanAll) const
         const bool coversMon = CoversMonitor(w, r);
         const LONG_PTR style = GetWindowLongPtrW(w, GWL_STYLE);
         const bool allowlistedTopmost = revealed_ && (ex & WS_EX_TOPMOST) && coversMon && IsEdgeSummonAllowlistedWindow(w);
-        const bool isProtected = ((ex & WS_EX_TOPMOST) && coversMon && !allowlistedTopmost) || IsGameWindow(w) || IsRemoteDesktopConnectionBarClass(cls) ||
+        const bool fgFullscreen = !revealed_ && fg && (w == fg || GetWindow(w, GW_OWNER) == fg) && coversMon && !IsShellChromeWindow(w);
+        const bool isProtected = ((ex & WS_EX_TOPMOST) && coversMon && !allowlistedTopmost) || fgFullscreen || IsGameWindow(w) ||
+                                 IsRemoteDesktopConnectionBarClass(cls) ||
                                  ShouldIgnoreTopmostOverlayWindow(cls, style, ex, fg && w == fg, fg && GetWindow(w, GW_OWNER) == fg, coversMon);
         if (isProtected) {
             scan.protectedAbove = true;
@@ -606,6 +616,15 @@ void MenuBar::GuardStacking()
         if (!scan.cover || AllowRaise(raises_, scan.cover))
             surface_.RaiseTopmost();
     }
+}
+
+void MenuBar::ReleaseAppBar()
+{
+    on_ = false;
+    if (HWND hwnd = surface_.Hwnd())
+        KillTimer(hwnd, kStackTimer);
+    if (appBar_.Active())
+        appBar_.Release(surface_.Hwnd(), kRemoveRetryTimer, kRemoveRetryMs, true);
 }
 
 // The strip at the top of the screen is the bar's: maximized windows end below it.
@@ -640,7 +659,7 @@ void MenuBar::ScheduleClockTimer()
     SetTimer(surface_.Hwnd(), kClockTimer, delayMs, nullptr);
 }
 
-bool MenuBar::HandleAppBarNotice(WPARAM w)
+bool MenuBar::HandleAppBarNotice(WPARAM w, LPARAM l)
 {
     if (w == ABN_POSCHANGED) {
         if (!on_) {
@@ -653,6 +672,17 @@ bool MenuBar::HandleAppBarNotice(WPARAM w)
             GuardStacking();
         }
     } else if (w == ABN_FULLSCREENAPP) {
+        if (l != 0 && monitor_) {
+            HWND fg = GetForegroundWindow();
+            HWND root = fg ? GetAncestor(fg, GA_ROOT) : nullptr;
+            DWORD pid = 0;
+            if (root)
+                GetWindowThreadProcessId(root, &pid);
+            if (root && pid != GetCurrentProcessId() && !IsShellChromeWindow(root) && MonitorFromWindow(root, MONITOR_DEFAULTTONULL) == monitor_)
+                shellFullscreenHwnd_ = root;
+        } else {
+            shellFullscreenHwnd_ = nullptr;
+        }
         UpdateShown();
     }
     return true;
@@ -689,7 +719,7 @@ bool MenuBar::HandleStateMessage(UINT m, WPARAM w, LPARAM l)
 bool MenuBar::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
 {
     if (m == AppBarNotice() && AppBarNotice())
-        return HandleAppBarNotice(w);
+        return HandleAppBarNotice(w, l);
     if (m == WM_SYSCOMMAND && (w & 0xFFF0) == SC_MINIMIZE) {
         result = 0;
         return true;

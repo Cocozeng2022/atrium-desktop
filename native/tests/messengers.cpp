@@ -340,6 +340,12 @@ TEST(MessengersTest, TraeCnNoticeReusesProjectWindow)
     EXPECT_FALSE(NoticeMatchesExecutable(id, L"Trae.exe"));
     EXPECT_FALSE(NoticeMatchesExecutable(L"other.traecn", L"Trae CN.exe"));
     EXPECT_TRUE(NoticeMatchesExecutable(L"hyperdown", L"Hyperdown.exe"));
+    EXPECT_TRUE(NoticeMatchesExecutable(L"msedge.userdata.profile1", LR"(C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe)"));
+    EXPECT_TRUE(
+        NoticeMatchesExecutable(L"microsoft.microsoftedge.stable_8wekyb3d8bbwe!app", LR"(C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe)"));
+    EXPECT_FALSE(NoticeMatchesExecutable(L"msedge._crx_abcdefgh", LR"(C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe)"));
+    EXPECT_TRUE(NoticeMatchesExecutable(L"chrome.userdata.default", LR"(C:\Program Files\Google\Chrome\Application\chrome.exe)"));
+    EXPECT_FALSE(NoticeMatchesExecutable(L"chrome._crx_abcdefgh", LR"(C:\Program Files\Google\Chrome\Application\chrome.exe)"));
 }
 
 TEST(MessengersTest, NoticeRouting)
@@ -1118,6 +1124,7 @@ TEST(MessengersTest, ChatGptAndAntigravityBadges)
     EXPECT_EQ(BadgeAppOfProgram(L"C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1201.5006.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe"), BadgeApp::ChatGPT);
     EXPECT_EQ(BadgeAppOfProgram(L"Codex.exe"), BadgeApp::ChatGPT);
     EXPECT_EQ(BadgeAppOfProgram(L"C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe"), BadgeApp::Antigravity);
+    EXPECT_EQ(BadgeAppOfProgram(L"C:\\Users\\demo\\AppData\\Local\\AnthropicClaude\\app-0.9.0\\claude.exe"), BadgeApp::Claude);
     EXPECT_EQ(BadgeAppOfProgram(L"chrome.exe"), BadgeApp::None);
     EXPECT_EQ(BadgeAppOfProgram(L"Weixin.exe"), BadgeApp::None);
 
@@ -1126,14 +1133,20 @@ TEST(MessengersTest, ChatGptAndAntigravityBadges)
     EXPECT_EQ(BadgeAppOfAumid(L"com.openai.codex"), BadgeApp::ChatGPT);
     EXPECT_EQ(BadgeAppOfAumid(L"electron.app.Antigravity"), BadgeApp::Antigravity);
     EXPECT_EQ(BadgeAppOfAumid(L"Google.AntigravityIDE"), BadgeApp::Antigravity);
+    EXPECT_EQ(BadgeAppOfAumid(L"Claude_pzs8sxrjxfjjc!Claude"), BadgeApp::Claude);
+    EXPECT_EQ(BadgeAppOfAumid(L"com.squirrel.claude.claude"), BadgeApp::Claude);
+    EXPECT_EQ(BadgeAppOfAumid(L"Anthropic.Claude"), BadgeApp::Claude);
 
     EXPECT_EQ(BadgeAppOfNotice(L"windows", L"ChatGPT", L"OpenAI.Codex_2p2nqsd0c76g0!App"), BadgeApp::ChatGPT);
     EXPECT_EQ(BadgeAppOfNotice(L"windows", L"Antigravity", L"electron.app.Antigravity"), BadgeApp::Antigravity);
     EXPECT_EQ(BadgeAppOfNotice(L"windows", L"Antigravity IDE", L""), BadgeApp::Antigravity);
+    EXPECT_EQ(BadgeAppOfNotice(L"windows", L"Claude", L"Claude_pzs8sxrjxfjjc!Claude"), BadgeApp::Claude);
+    EXPECT_EQ(BadgeAppOfNotice(L"windows", L"Claude", L""), BadgeApp::Claude);
     EXPECT_EQ(BadgeAppOfNotice(L"wechat", L"ChatGPT", L""), BadgeApp::None);
 
     EXPECT_EQ(BadgeAppOfKeyOrPin(L"openai.codex_2p2nqsd0c76g0!app#pid:1234", L"", L"OpenAI.Codex_2p2nqsd0c76g0!App"), BadgeApp::ChatGPT);
     EXPECT_EQ(BadgeAppOfKeyOrPin(L"c:\\users\\demo\\appdata\\local\\programs\\antigravity\\antigravity.exe", L"", L""), BadgeApp::Antigravity);
+    EXPECT_EQ(BadgeAppOfKeyOrPin(L"c:\\users\\demo\\appdata\\local\\anthropicclaude\\claude.exe", L"", L""), BadgeApp::Claude);
 
     // AppBadgeTracker counting, toast/flash deduplication, foreground clear, and cap.
     AppBadgeTracker tracker;

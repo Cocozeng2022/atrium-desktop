@@ -328,8 +328,8 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             var ring = new Microsoft.UI.Xaml.Shapes.Ellipse
             {
-                Width = 28,
-                Height = 28,
+                Width = 24,
+                Height = 24,
                 Stroke = Tokens.Brush("AccentBrush"),
                 StrokeThickness = 2,
                 Opacity = 0,
@@ -337,19 +337,21 @@ public sealed partial class MainWindow : Window, IDisposable
             };
             var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
             {
-                Width = 22,
-                Height = 22,
+                Width = 18,
+                Height = 18,
                 Fill = new SolidColorBrush(TintColor(rgb)),
                 Stroke = Tokens.Brush("CardStrokeBrush"),
                 StrokeThickness = 1,
             };
             var button = new Button
             {
-                Content = new Grid { Width = 28, Height = 28, Children = { dot, ring } },
+                Content = new Grid { Width = 24, Height = 24, Children = { dot, ring } },
                 Style = (Style)Application.Current.Resources["IconButtonStyle"],
-                Width = 32,
-                Height = 32,
-                CornerRadius = new CornerRadius(16),
+                MinWidth = 0,
+                MinHeight = 0,
+                Width = 26,
+                Height = 26,
+                CornerRadius = new CornerRadius(13),
             };
             AutomationProperties.SetName(button, Loc.F("Tint {0}", Loc.T(name)));
             ToolTipService.SetToolTip(button, Loc.T(name));

@@ -15,6 +15,7 @@ void MessengerFlashed(const std::wstring& program, DWORD pid = 0, const std::wst
 BadgeApp BadgeAppOfWindow(HWND root);
 void BadgeAppFlashed(HWND window, const std::wstring& program);
 bool WithdrawForegroundBadgeApp();
+void ReleaseAllAppBars();
 void HandleTaskbarCreated();
 bool HandleUiAndStatusMessage(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT& result);
 bool HandleSystemAndLifecycleMessage(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT& result);
