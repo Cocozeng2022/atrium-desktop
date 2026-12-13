@@ -89,11 +89,16 @@ private:
     void Paint(Canvas& c);
     void PaintField(Canvas& c, const Theme& t);
     void PaintRows(Canvas& c, const Theme& t);
+    void PaintHeaderRow(Canvas& c, const Theme& t, size_t index, Row& row, float y, float plateR);
+    void PaintResultRow(Canvas& c, const Theme& t, size_t index, const Row& row, float y, float plateR);
     void PaintScrollbar(Canvas& c, const Theme& t);
     void PaintFooter(Canvas& c, const Theme& t);
     void PaintIcon(Canvas& c, const Theme& t, const Result& r, D2D1_RECT_F at);
     void PaintRowBody(Canvas& c, const Theme& t, const Result& r, D2D1_RECT_F at, D2D1_COLOR_F ink, D2D1_COLOR_F sub, bool picked);
     bool Message(UINT m, WPARAM w, LPARAM l, LRESULT& result);
+    bool OnTimer(WPARAM id);
+    void OnMouseMove(POINT pt);
+    void OnMouseDown(POINT pt);
     bool ImeMessage(UINT m, WPARAM w, LPARAM l, LRESULT& result);
     bool Key(WPARAM key);
     void Type(wchar_t ch);

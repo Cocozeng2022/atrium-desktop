@@ -855,6 +855,53 @@ void Spotlight::PaintField(Canvas& c, const Theme& t)
         c.Fill(D2D1::RectF(caretX_ + 1, mid - 13, caretX_ + 3, mid + 13), 1, t.accent);
 }
 
+void Spotlight::PaintHeaderRow(Canvas& c, const Theme& t, size_t index, Row& row, float y, float plateR)
+{
+    float titleRight = plateR - 8.f;
+    if (!row.actionText.empty() && row.section != 0) {
+        const float tw = c.TextWidth(row.actionText, 11.5f);
+        const float pillRight = plateR - 2.f;
+        const float pillLeft = std::max(kRowInset + 110.f, pillRight - tw - 14.f);
+        row.actionRect = D2D1::RectF(pillLeft, y + 4, pillRight, y + kHeaderH - 1);
+        titleRight = pillLeft - 8.f;
+        auto& f = hoverAnim_[-(int(index) + 1)];
+        const float hv = f.Step(int(index) == headerActionHover_, c.now);
+        if (f.moving)
+            c.Continue();
+        if (hv > 0.001f)
+            c.Fill(row.actionRect, 6, Alpha(t.hover, hv));
+        c.Text(row.actionText, row.actionRect, 11.5f, hv > 0.35f ? t.text : Alpha(t.subtext, 0.85f), DWRITE_FONT_WEIGHT_NORMAL, 1);
+    }
+    c.Text(row.text, D2D1::RectF(kRowInset + 12, y + 6, titleRight, y + kHeaderH), 12, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+}
+
+void Spotlight::PaintResultRow(Canvas& c, const Theme& t, size_t index, const Row& row, float y, float plateR)
+{
+    const Result& r = results_[size_t(row.result)];
+    const D2D1_RECT_F plate = D2D1::RectF(kRowInset, y + 1, plateR, y + kRowH - 1);
+    const bool picked = int(index) == sel_;
+    auto& f = hoverAnim_[int(index)];
+    const float hv = f.Step(int(index) == hover_ && !picked, c.now);
+    if (f.moving)
+        c.Continue();
+    if (picked)
+        c.Fill(plate, 9, t.accent);
+    else if (hv > 0.001f)
+        c.Fill(plate, 9, Alpha(t.hover, hv));
+    const D2D1_COLOR_F ink = picked ? t.accentText : t.text;
+    const D2D1_COLOR_F sub = picked ? Alpha(t.accentText, 0.75f) : t.subtext;
+    const float iconL = kRowInset + 12;
+    // A result somewhere on disk, under the pointer or picked: a button at its end that shows where it is.
+    const bool reveal = (picked || int(index) == hover_) && !LocationOf(r).empty();
+    PaintRowBody(c, t, r, D2D1::RectF(iconL, y, plateR - (reveal ? 40.f : 12.f), y + kRowH), ink, sub, picked);
+    if (reveal) {
+        const D2D1_RECT_F b = RevealButton(y);
+        const bool on = revealHover_ && int(index) == hover_;
+        c.Fill(b, 14, picked ? Alpha(t.accentText, on ? 0.32f : 0.18f) : Alpha(t.text, on ? 0.16f : 0.08f));
+        c.Glyph(L"\uE8DA", b, 13, ink); // OpenFolderHorizontal
+    }
+}
+
 void Spotlight::PaintRows(Canvas& c, const Theme& t)
 {
     const float bottom = ListBottom();
@@ -864,52 +911,11 @@ void Spotlight::PaintRows(Canvas& c, const Theme& t)
         Row& row = rows_[i];
         const float h = row.header ? kHeaderH : kRowH;
         row.actionRect = {};
-        if (y + h < kFieldH || y > bottom) {
-            y += h;
-            continue;
-        }
-        if (row.header) {
-            float titleRight = plateR - 8.f;
-            if (!row.actionText.empty() && row.section != 0) {
-                const float tw = c.TextWidth(row.actionText, 11.5f);
-                const float pillRight = plateR - 2.f;
-                const float pillLeft = std::max(kRowInset + 110.f, pillRight - tw - 14.f);
-                row.actionRect = D2D1::RectF(pillLeft, y + 4, pillRight, y + h - 1);
-                titleRight = pillLeft - 8.f;
-                auto& f = hoverAnim_[-(int(i) + 1)];
-                const float hv = f.Step(int(i) == headerActionHover_, c.now);
-                if (f.moving)
-                    c.Continue();
-                if (hv > 0.001f)
-                    c.Fill(row.actionRect, 6, Alpha(t.hover, hv));
-                c.Text(row.actionText, row.actionRect, 11.5f, hv > 0.35f ? t.text : Alpha(t.subtext, 0.85f), DWRITE_FONT_WEIGHT_NORMAL, 1);
-            }
-            c.Text(row.text, D2D1::RectF(kRowInset + 12, y + 6, titleRight, y + h), 12, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-            y += h;
-            continue;
-        }
-        const Result& r = results_[size_t(row.result)];
-        const D2D1_RECT_F plate = D2D1::RectF(kRowInset, y + 1, plateR, y + h - 1);
-        const bool picked = int(i) == sel_;
-        auto& f = hoverAnim_[int(i)];
-        const float hv = f.Step(int(i) == hover_ && !picked, c.now);
-        if (f.moving)
-            c.Continue();
-        if (picked)
-            c.Fill(plate, 9, t.accent);
-        else if (hv > 0.001f)
-            c.Fill(plate, 9, Alpha(t.hover, hv));
-        const D2D1_COLOR_F ink = picked ? t.accentText : t.text;
-        const D2D1_COLOR_F sub = picked ? Alpha(t.accentText, 0.75f) : t.subtext;
-        const float iconL = kRowInset + 12;
-        // A result somewhere on disk, under the pointer or picked: a button at its end that shows where it is.
-        const bool reveal = (picked || int(i) == hover_) && !LocationOf(r).empty();
-        PaintRowBody(c, t, r, D2D1::RectF(iconL, y, plateR - (reveal ? 40.f : 12.f), y + h), ink, sub, picked);
-        if (reveal) {
-            const D2D1_RECT_F b = RevealButton(y);
-            const bool on = revealHover_ && int(i) == hover_;
-            c.Fill(b, 14, picked ? Alpha(t.accentText, on ? 0.32f : 0.18f) : Alpha(t.text, on ? 0.16f : 0.08f));
-            c.Glyph(L"\uE8DA", b, 13, ink); // OpenFolderHorizontal
+        if (y + h >= kFieldH && y <= bottom) {
+            if (row.header)
+                PaintHeaderRow(c, t, i, row, y, plateR);
+            else
+                PaintResultRow(c, t, i, row, y, plateR);
         }
         y += h;
     }
@@ -1136,6 +1142,92 @@ void Spotlight::IconWorker()
 
 // ---- Input ----
 
+bool Spotlight::OnTimer(WPARAM id)
+{
+    if (id == kCaretTimer) {
+        surface_.Invalidate();
+        return true;
+    }
+    if (id == kQueryTimer) {
+        KillTimer(surface_.Hwnd(), kQueryTimer);
+        AskFiles();
+        return true;
+    }
+    if (id == kCloseTimer) {
+        Finish();
+        return true;
+    }
+    if (id == kScrollFadeTimer) {
+        KillTimer(surface_.Hwnd(), kScrollFadeTimer);
+        surface_.Invalidate();
+        return true;
+    }
+    return false;
+}
+
+void Spotlight::OnMouseMove(POINT pt)
+{
+    if (scrollDragging_) {
+        DragScrollTo(float(pt.y) / surface_.Scale());
+        return;
+    }
+    if (!tracking_) {
+        TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, surface_.Hwnd(), 0};
+        tracking_ = TrackMouseEvent(&tme) != FALSE;
+    }
+    const bool onBar = OnScrollbar(pt);
+    if (onBar != scrollHover_) {
+        scrollHover_ = onBar;
+        if (onBar)
+            NoteScrollActivity();
+        surface_.Invalidate();
+    }
+    const int hdr = onBar ? -1 : HeaderActionAt(pt);
+    if (hdr != headerActionHover_) {
+        headerActionHover_ = hdr;
+        surface_.Invalidate();
+    }
+    const int row = (onBar || hdr >= 0) ? -1 : RowAt(pt);
+    const bool rev = row >= 0 && OnReveal(pt, row);
+    if (row != hover_ || rev != revealHover_) {
+        hover_ = row;
+        revealHover_ = rev;
+        surface_.Invalidate();
+    }
+    if (const int scope = ScopeAt(pt); scope != scopeHover_) {
+        scopeHover_ = scope;
+        surface_.Invalidate();
+    }
+}
+
+void Spotlight::OnMouseDown(POINT pt)
+{
+    if (const int scope = ScopeAt(pt); scope >= 0) {
+        SetScope(Scope(scope + 1));
+        return;
+    }
+    if (OnScrollbar(pt)) {
+        float trackTop = 0, trackBottom = 0, thumbTop = 0, thumbH = 0;
+        if (ScrollbarThumbRect(trackTop, trackBottom, thumbTop, thumbH)) {
+            const float y = float(pt.y) / surface_.Scale();
+            scrollDragging_ = true;
+            scrollHover_ = true;
+            scrollDragOffset_ = (y >= thumbTop && y <= thumbTop + thumbH) ? (y - thumbTop) : (thumbH * 0.5f);
+            SetCapture(surface_.Hwnd());
+            DragScrollTo(y);
+        }
+        return;
+    }
+    if (const int hdr = HeaderActionAt(pt); hdr >= 0) {
+        ToggleSection(rows_[size_t(hdr)].section);
+        return;
+    }
+    if (const int row = RowAt(pt); row >= 0) {
+        sel_ = row;
+        OpenRow(row, (GetKeyState(VK_CONTROL) & 0x8000) != 0 || OnReveal(pt, row)); // the button at its end: where it is
+    }
+}
+
 bool Spotlight::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
 {
     const POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -1153,57 +1245,12 @@ bool Spotlight::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
             OnFiles(uint32_t(w));
         result = 0;
         return true;
-    case WM_TIMER:
-        if (w == kCaretTimer)
-            surface_.Invalidate();
-        else if (w == kQueryTimer) {
-            KillTimer(surface_.Hwnd(), kQueryTimer);
-            AskFiles();
-        } else if (w == kCloseTimer)
-            Finish();
-        else if (w == kScrollFadeTimer) {
-            KillTimer(surface_.Hwnd(), kScrollFadeTimer);
-            surface_.Invalidate();
-        }
-        return w == kCaretTimer || w == kQueryTimer || w == kCloseTimer || w == kScrollFadeTimer;
+    case WM_TIMER: return OnTimer(w);
     case WM_ACTIVATE:
         if (LOWORD(w) == WA_INACTIVE)
             Close();
         return false;
-    case WM_MOUSEMOVE: {
-        if (scrollDragging_) {
-            DragScrollTo(float(pt.y) / surface_.Scale());
-            return true;
-        }
-        if (!tracking_) {
-            TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, surface_.Hwnd(), 0};
-            tracking_ = TrackMouseEvent(&tme) != FALSE;
-        }
-        const bool onBar = OnScrollbar(pt);
-        if (onBar != scrollHover_) {
-            scrollHover_ = onBar;
-            if (onBar)
-                NoteScrollActivity();
-            surface_.Invalidate();
-        }
-        const int hdr = onBar ? -1 : HeaderActionAt(pt);
-        if (hdr != headerActionHover_) {
-            headerActionHover_ = hdr;
-            surface_.Invalidate();
-        }
-        const int row = (onBar || hdr >= 0) ? -1 : RowAt(pt);
-        const bool rev = row >= 0 && OnReveal(pt, row);
-        if (row != hover_ || rev != revealHover_) {
-            hover_ = row;
-            revealHover_ = rev;
-            surface_.Invalidate();
-        }
-        if (const int scope = ScopeAt(pt); scope != scopeHover_) {
-            scopeHover_ = scope;
-            surface_.Invalidate();
-        }
-        return true;
-    }
+    case WM_MOUSEMOVE: OnMouseMove(pt); return true;
     case WM_MOUSELEAVE:
         tracking_ = false;
         if (scrollDragging_)
@@ -1218,24 +1265,7 @@ bool Spotlight::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
         }
         return true;
     case WM_LBUTTONDOWN:
-        if (const int scope = ScopeAt(pt); scope >= 0) {
-            SetScope(Scope(scope + 1));
-        } else if (OnScrollbar(pt)) {
-            float trackTop = 0, trackBottom = 0, thumbTop = 0, thumbH = 0;
-            if (ScrollbarThumbRect(trackTop, trackBottom, thumbTop, thumbH)) {
-                const float y = float(pt.y) / surface_.Scale();
-                scrollDragging_ = true;
-                scrollHover_ = true;
-                scrollDragOffset_ = (y >= thumbTop && y <= thumbTop + thumbH) ? (y - thumbTop) : (thumbH * 0.5f);
-                SetCapture(surface_.Hwnd());
-                DragScrollTo(y);
-            }
-        } else if (const int hdr = HeaderActionAt(pt); hdr >= 0) {
-            ToggleSection(rows_[size_t(hdr)].section);
-        } else if (const int row = RowAt(pt); row >= 0) {
-            sel_ = row;
-            OpenRow(row, (GetKeyState(VK_CONTROL) & 0x8000) != 0 || OnReveal(pt, row)); // the button at its end: where it is
-        }
+        OnMouseDown(pt);
         result = 0;
         return true;
     case WM_LBUTTONUP:
