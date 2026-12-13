@@ -241,12 +241,27 @@ public sealed partial class MainWindow
             MainMenuBar.MenuBarPreviewLeft.Children.Add(Label(Loc.T(id == "settings" ? "Settings" : "Files")));
         MainMenuBar.MenuBarPreviewRight.Children.Clear();
         foreach (var vm in _menuBarApps.Where(v => v.Icon != null)) // the kept apps, left of the entries
-            MainMenuBar.MenuBarPreviewRight.Children.Add(new Image { Source = vm.Icon, Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center });
+        {
+            MainMenuBar.MenuBarPreviewRight.Children.Add(new Image
+            {
+                Source = vm.Icon,
+                Width = 13.5,
+                Height = 13.5,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        }
         // The entries drawn as the menu bar draws them (MenuBar::PaintEntry), at its sizes.
+        TextBlock StatusLabel(string text)
+        {
+            var label = Label(text);
+            label.FontSize = 12;
+            label.FontWeight = Microsoft.UI.Text.FontWeights.Medium;
+            return label;
+        }
         foreach (string id in CurrentSettings.MenuBarItems.Where(id => id is not ("atrium" or "settings" or "files")))
         {
             if (id != "spotlight" || CurrentSettings.Spotlight)
-                MainMenuBar.MenuBarPreviewRight.Children.Add(MenuBarEntry(id, ink, Label));
+                MainMenuBar.MenuBarPreviewRight.Children.Add(MenuBarEntry(id, ink, StatusLabel));
         }
     }
 
@@ -260,36 +275,38 @@ public sealed partial class MainWindow
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
         switch (id)
         {
-            case "ime": return label("中");
+            case "ime":
+                var ime = label("中");
+                ime.Width = 12;
+                ime.TextAlignment = TextAlignment.Center;
+                return ime;
             case "clock": return label(DateTime.Now.ToString(Loc.English ? "ddd MMM d  h:mm tt" : "M月d日 ddd  HH:mm", Loc.DateCulture));
             case "weather":
-                row.Children.Add(SunGlyph(16, ink));
+                row.Children.Add(SunGlyph(12, ink));
                 row.Children.Add(label("23°"));
                 return row;
             case "battery":
                 var (fill, charging, _) = BarFace.Battery();
                 var percent = label($"{(int)Math.Round(fill * 100)}%");
-                percent.FontSize = 12;
-                percent.FontWeight = Microsoft.UI.Text.FontWeights.Medium;
                 var battery = new BatteryGlyph { VerticalAlignment = VerticalAlignment.Center };
-                battery.Update(24, ink, (int)Math.Round(fill * 100), charging);
+                battery.Update(21.6, ink, (int)Math.Round(fill * 100), charging);
                 row.Children.Add(percent);
                 row.Children.Add(battery);
                 return row;
             case "network":
                 var fan = new WifiFan { Width = 16, Height = 12, VerticalAlignment = VerticalAlignment.Center };
-                fan.Update(8, 6, 10, 3, ink, StatusGlyph.Fade(ink, 0.28));
+                fan.Update(8, 5.83, 11.67, 3, ink, StatusGlyph.Fade(ink, 0.28));
                 return fan;
-            case "control": return new ControlGlyph(14, ink) { VerticalAlignment = VerticalAlignment.Center };
+            case "control": return new ControlGlyph(15, ink) { VerticalAlignment = VerticalAlignment.Center };
             case "nowplaying": // the five bars, at rest (MenuBar::PaintEntry)
-                var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 1.5, VerticalAlignment = VerticalAlignment.Center };
+                var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 1.11, VerticalAlignment = VerticalAlignment.Center };
                 foreach (double h in new[] { 0.58, 0.86, 1.0, 0.80, 0.52 })
                 {
                     bars.Children.Add(new Border
                     {
-                        Width = 1.8,
-                        Height = 14 * h,
-                        CornerRadius = new CornerRadius(0.9),
+                        Width = 1.32,
+                        Height = 12 * h,
+                        CornerRadius = new CornerRadius(0.66),
                         Background = new SolidColorBrush(ink),
                         VerticalAlignment = VerticalAlignment.Center,
                     });
@@ -299,7 +316,7 @@ public sealed partial class MainWindow
                 return new FontIcon
                 {
                     Glyph = MenuBarGlyph(id),
-                    FontSize = 14,
+                    FontSize = 12,
                     Foreground = new SolidColorBrush(ink),
                     VerticalAlignment = VerticalAlignment.Center,
                 };
@@ -310,7 +327,7 @@ public sealed partial class MainWindow
     private static Canvas SunGlyph(double s, Color ink)
     {
         var sun = new Canvas { Width = s, Height = s, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-        var brush = new SolidColorBrush(StatusGlyph.Fade(ink, 0.72));
+        var brush = new SolidColorBrush(ink);
         double c = s / 2, r = 0.2 * s;
         var disc = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 2 * r, Height = 2 * r, Fill = brush };
         Canvas.SetLeft(disc, c - r);

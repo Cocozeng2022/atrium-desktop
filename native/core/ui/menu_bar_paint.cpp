@@ -2,6 +2,7 @@
 
 #include "localization.h"
 #include "log.h"
+#include "render/ime_glyph_data.h"
 #include "render/ui_font.h"
 #include "render/wifi_glyph.h"
 #include "shell/tray_model.h"
@@ -33,7 +34,27 @@ std::wstring Percent(const SystemStatus& s) { return s.batteryPercent < 0 ? std:
 
 std::wstring TraySlotBitmapKey(size_t slot, bool inked) { return L"menubar-tray-slot|" + std::to_wstring(slot) + (inked ? L"|inked" : L"|normal"); }
 
-std::wstring AppBitmapKey(size_t appIdx) { return L"menubar-app|" + std::to_wstring(appIdx); }
+// Measure the visible pixels and use the same bounds for painting.
+IconImage TrimColor(const IconImage& source)
+{
+    int l = source.width, t = source.height, r = 0, b = 0;
+    for (int y = 0; y < source.height; ++y)
+        for (int x = 0; x < source.width; ++x) {
+            if (source.Bytes()[(size_t(y) * source.width + x) * 4 + 3] < 64)
+                continue;
+            l = std::min(l, x);
+            t = std::min(t, y);
+            r = std::max(r, x + 1);
+            b = std::max(b, y + 1);
+        }
+    if (l >= r || t >= b || (r - l == source.width && b - t == source.height))
+        return source;
+    const size_t stride = size_t(r - l) * 4;
+    std::vector<uint8_t> pixels(stride * (b - t));
+    for (int y = t; y < b; ++y)
+        std::copy_n(source.Data() + (size_t(y) * source.width + l) * 4, stride, pixels.data() + (y - t) * stride);
+    return IconImage(r - l, b - t, std::move(pixels));
+}
 
 std::wstring TrimTipText(std::wstring_view s)
 {
@@ -174,7 +195,12 @@ void MenuBar::TrayChanged()
     const bool slotsChanged = SyncAppSlots();
     if (!on_)
         return;
-    if (slotsChanged) {
+    bool resized = false;
+    for (size_t i = 0; i < appSlots_.size() && !slotsChanged && !resized; ++i) {
+        const float old = slotBitmapCache_[i].width;
+        resized = PrepareSlot(i) != old;
+    }
+    if (slotsChanged || resized) {
         hover_ = pressed_ = -1;
         HideHoverTip();
         Layout();
@@ -183,6 +209,51 @@ void MenuBar::TrayChanged()
     }
     UpdateHoverTip();
     surface_.Invalidate();
+}
+
+// DirectWrite includes side bearings in the advance and extra leading in the line box.
+// Measure the same tabular text and weight as Canvas::Text, once per layout.
+MenuBar::Label MenuBar::MeasureLabel(const std::wstring& text, float size) const
+{
+    if (text.empty())
+        return {};
+    winrt::com_ptr<IDWriteTextFormat> format;
+    winrt::com_ptr<IDWriteTextLayout> layout;
+    DWRITE_OVERHANG_METRICS over{};
+    constexpr float kWidth = 2048;
+    if (SUCCEEDED(UiTextFormat(dwrite_.get(), size * scale_, DWRITE_FONT_WEIGHT_MEDIUM, format.put()))) {
+        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        if (SUCCEEDED(UiTextLayout(dwrite_.get(), text, format.get(), kWidth, kHeight * scale_, layout.put())) &&
+            SUCCEEDED(layout->GetOverhangMetrics(&over)) && kWidth + over.left + over.right > 0) {
+            return {(kWidth + over.left + over.right) / scale_, size, over.left / scale_, (over.top - over.bottom) / (2 * scale_)};
+        }
+    }
+    return {MeasureUiText(dwrite_.get(), text, size * scale_, DWRITE_FONT_WEIGHT_MEDIUM) / scale_, size};
+}
+
+float MenuBar::ImeSize() const
+{
+    // The generated IME paths are centred in em units. Lowercase a has a much smaller
+    // x-height than the other marks. Size by the path while preserving its case and aspect.
+    if (const auto* glyph = ime_glyph::Find(ime_)) {
+        float y = 0;
+        for (const auto& p : glyph->cmds)
+            y = std::max({y, std::abs(p.y1), std::abs(p.y2), std::abs(p.y3)});
+        if (y > 0)
+            return kMarkH / (2 * y);
+    }
+    return 13;
+}
+
+MenuBar::Label MenuBar::MeasureClock(float size) const
+{
+        // Tabular digits advance equally, but the trailing ink of 1 and 0 differs.
+        // Keep the whole row stationary when the minute changes.
+    auto sample = clock_;
+    if (!sample.empty() && sample.back() >= L'0' && sample.back() <= L'9')
+        sample.back() = L'0';
+    return MeasureLabel(sample, size);
 }
 
 // The titles from the left, the entries from the right (DIP).
@@ -208,31 +279,41 @@ void MenuBar::Layout()
     titleCount_ = items_.size();
     // The entries from the right end leftwards: the reverse of kMenuBarItems' order, then the kept apps.
     float r = w - kEdge;
-    auto entry = [&](const wchar_t* id, float width) {
-        if (!Shows(id))
-            return;
-        items_.push_back({std::wstring(L"#") + id, r - width, r});
-        r -= width;
+    auto place = [&](std::wstring key, float markWidth, Label label = {}) {
+        const float left = r - markWidth - kStatusGap;
+        items_.push_back({std::move(key), left, r, label});
+        r = left;
     };
-    entry(L"clock", std::ceil(TextWidth(clock_, false)) + 2 * kTitlePad);
-    if (musicShown_)
-        entry(L"nowplaying", kSlotW);
-    entry(L"control", kSlotW);
-    entry(L"spotlight", kSlotW);
-    entry(L"network", kSlotW);
-    if (status_.battery) // the charge, then the symbol
-        entry(L"battery", kBatteryW + 5 + std::ceil(TextWidth(Percent(status_), false) * kPercentPx / kTextPx) + 2 * kTitlePad - 4);
-    if (btPresent_)
-        entry(L"bluetooth", kSlotW);
-    if (weather_.ok)
-        entry(L"weather", 18 + 4 + std::ceil(TextWidth(Degrees(weather_.temp), false)) + 2 * kTitlePad);
-    if (!ime_.empty())
-        entry(L"ime", std::max(kSlotW, std::ceil(TextWidth(ime_, false)) + 2 * kTitlePad));
-    entry(L"tray", kSlotW);
-    for (size_t i = appSlots_.size(); i-- > 0;) {
-        items_.push_back({L"#app:" + std::to_wstring(i), r - kSlotW, r});
-        r -= kSlotW;
+    constexpr float kStatusTextSize = 12; // Weather, battery and clock share a single text style.
+    if (Shows(L"clock")) {
+        const Label time = MeasureClock(kStatusTextSize);
+        place(L"#clock", time.width, time);
     }
+    if (musicShown_ && Shows(L"nowplaying"))
+        place(L"#nowplaying", 13);
+    if (Shows(L"control"))
+        place(L"#control", kControlW);
+    if (Shows(L"spotlight"))
+        place(L"#spotlight", kMarkH);
+    if (Shows(L"network"))
+        place(L"#network", !status_.airplane && (!status_.connected || status_.wifi) ? kFanR * 1.33f : kMarkH);
+    if (status_.battery && Shows(L"battery")) {
+        const Label level = MeasureLabel(Percent(status_), kStatusTextSize);
+        place(L"#battery", kBatteryW + (level.width > 0 ? kPairGap + level.width : 0), level);
+    }
+    if (btPresent_ && Shows(L"bluetooth"))
+        place(L"#bluetooth", 7);
+    if (weather_.ok && Shows(L"weather")) {
+        const Label temp = MeasureLabel(Degrees(weather_.temp), kStatusTextSize);
+        place(L"#weather", kMarkH + kPairGap + temp.width, temp);
+    }
+    // The IME glyph is centred in a fixed cell so changing case or language never moves the tray.
+    if (!ime_.empty() && Shows(L"ime"))
+        place(L"#ime", kMarkH, {kMarkH, ImeSize()});
+    if (Shows(L"tray"))
+        place(L"#tray", kMarkH);
+    for (size_t i = appSlots_.size(); i-- > 0;)
+        place(L"#app:" + std::to_wstring(i), PrepareSlot(i));
 
     auto findIndex = [&](const std::wstring& key) -> int {
         if (key.empty())
@@ -249,13 +330,6 @@ void MenuBar::Layout()
         HideHoverTip();
 }
 
-void MenuBar::ForgetAppBitmaps()
-{
-    for (size_t i = 0; i < cachedAppBitmapCount_; ++i)
-        surface_.ForgetImage(AppBitmapKey(i));
-    cachedAppBitmapCount_ = apps_.size();
-}
-
 void MenuBar::PruneSlotBitmaps()
 {
     for (size_t i = appSlots_.size(); i < slotBitmapCache_.size(); ++i) {
@@ -263,21 +337,6 @@ void MenuBar::PruneSlotBitmaps()
         surface_.ForgetImage(TraySlotBitmapKey(i, true));
     }
     slotBitmapCache_.resize(appSlots_.size());
-    for (size_t i = 0; i < appSlots_.size(); ++i) {
-        const auto& tray = appSlots_[i].tray;
-        auto& cache = slotBitmapCache_[i];
-        if (!tray || !tray->image) {
-            if (cache.hadTray) {
-                surface_.ForgetImage(TraySlotBitmapKey(i, false));
-                surface_.ForgetImage(TraySlotBitmapKey(i, true));
-                cache = {};
-            }
-        } else if (cache.hadTray && cache.trayVersion != tray->imageVersion) {
-            surface_.ForgetImage(TraySlotBitmapKey(i, false));
-            surface_.ForgetImage(TraySlotBitmapKey(i, true));
-            cache.trayVersion = tray->imageVersion;
-        }
-    }
 }
 
 void MenuBar::Paint(Canvas& c)
@@ -384,39 +443,52 @@ void MenuBar::PaintGroup(Canvas& c, const InkField& field, size_t begin, size_t 
     }
 }
 
-// A kept app: its tray icon as the tray panel draws it (the picture it sends, a one-shade glyph in the
-// ink the bar needs there, the red dot pulsing while it waits for attention); else its app's icon.
+// Layout and painting use the very same trimmed image. A badge or pulse never changes the slot.
+float MenuBar::PrepareSlot(size_t slot)
+{
+    const auto& [app, tray] = appSlots_[slot];
+    const bool live = tray && tray->image && !tray->image->Empty();
+    const IconImage* source = app < appIcons_.size() ? &appIcons_[app] : nullptr;
+    if (live)
+        source = tray->image.get();
+    auto& cache = slotBitmapCache_[slot];
+    const uint64_t version = live ? tray->imageVersion : 0;
+    if (cache.source.pixels == (source ? source->pixels : nullptr) && cache.version == version)
+        return cache.width;
+    surface_.ForgetImage(TraySlotBitmapKey(slot, false));
+    surface_.ForgetImage(TraySlotBitmapKey(slot, true));
+    cache = {};
+    if (source && !source->Empty()) {
+        cache.source = *source;
+        cache.version = version;
+        cache.color = TrimColor(*source);
+        if (live && tray->inked)
+            cache.inked = TrimColor(*tray->inked);
+        const float fit = std::min(kAppH / cache.color.height, 1.5f * kAppH / cache.color.width);
+        cache.width = cache.color.width * fit;
+        cache.height = cache.color.height * fit;
+    }
+    return cache.width;
+}
+
 void MenuBar::PaintApp(Canvas& c, size_t slot, float cx, float mid)
 {
-    const D2D1_RECT_F ir = D2D1::RectF(cx - kAppPx / 2, mid - kAppPx / 2, cx + kAppPx / 2, mid + kAppPx / 2);
-    const std::shared_ptr<const TrayIcon> tray = TrayForSlot(slot);
-    if (tray && tray->image) {
-        if (slot >= slotBitmapCache_.size())
-            slotBitmapCache_.resize(slot + 1);
-        auto& cache = slotBitmapCache_[slot];
-        if (!cache.hadTray || cache.trayVersion != tray->imageVersion) {
-            surface_.ForgetImage(TraySlotBitmapKey(slot, false));
-            surface_.ForgetImage(TraySlotBitmapKey(slot, true));
-            cache.hadTray = true;
-            cache.trayVersion = tray->imageVersion;
-        }
-        const float dark = c.DarkAt(ir), inked = !tray->inked ? 0.f : tray->inkedOnLight ? dark : 1 - dark;
-        if (inked < 0.999f)
-            c.Image(TraySlotBitmapKey(slot, false), *tray->image, ir, 1 - inked);
-        if (inked > 0.001f)
-            c.Image(TraySlotBitmapKey(slot, true), *tray->inked, ir, inked);
-        if (trayAttention && trayAttention(*tray)) {
-            const float pulse = 0.72f + 0.28f * float(std::sin(c.now * 0.006));
-            c.Fill(D2D1::RectF(ir.right - 3, ir.top - 2, ir.right + 3, ir.top + 4), 3, D2D1::ColorF(0.96f, 0.22f, 0.25f, pulse));
-            c.Continue();
-        }
+    if (slot >= appSlots_.size())
         return;
-    }
-    const size_t appIdx = slot < appSlots_.size() ? appSlots_[slot].appIndex : slot;
-    if (appIdx < appIcons_.size() && !appIcons_[appIdx].Empty()) {
-        if (appIdx >= cachedAppBitmapCount_)
-            cachedAppBitmapCount_ = appIdx + 1;
-        c.Image(AppBitmapKey(appIdx), appIcons_[appIdx], ir);
+    const auto& tray = appSlots_[slot].tray;
+    const auto& cache = slotBitmapCache_[slot];
+    const float x = cache.width / 2, y = cache.height / 2;
+    const auto rect = D2D1::RectF(cx - x, mid - y, cx + x, mid + y);
+    const float dark = c.DarkAt(rect);
+    const float inked = cache.inked.Empty() || !tray ? 0.f : tray->inkedOnLight ? dark : 1 - dark;
+    if (!cache.color.Empty() && inked < 0.999f)
+        c.Image(TraySlotBitmapKey(slot, false), cache.color, rect, 1 - inked);
+    if (inked > 0.001f)
+        c.Image(TraySlotBitmapKey(slot, true), cache.inked, rect, inked);
+    if (tray && trayAttention && trayAttention(*tray)) {
+        const float pulse = 0.72f + 0.28f * float(std::sin(c.now * 0.006));
+        c.Circle(cx + x, mid - y, 2.5f, D2D1::ColorF(0.96f, 0.22f, 0.25f, pulse));
+        c.Continue();
     }
 }
 
@@ -424,6 +496,12 @@ void MenuBar::PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink)
 {
     const float mid = kHeight / 2, cx = (it.left + it.right) / 2;
     const D2D1_RECT_F all = D2D1::RectF(it.left, 0, it.right, kHeight), glyph = D2D1::RectF(cx - 9, mid - 9, cx + 9, mid + 9);
+    const float left = it.left + kStatusGap / 2;
+    auto label = [&](const std::wstring& text, float x) {
+        const auto& m = it.label;
+        if (m.width > 0)
+            c.Text(text, D2D1::RectF(x + m.dx, m.dy, x + m.width + kStatusGap / 2, kHeight + m.dy), m.size, ink, DWRITE_FONT_WEIGHT_MEDIUM);
+    };
     D2D1_COLOR_F faint = ink;
     faint.a *= 0.45f;
     if (it.key.starts_with(L"#app:"))
@@ -435,44 +513,47 @@ void MenuBar::PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink)
     else if (it.key == L"#files")
         c.Text(Tr(L"Files"), all, kTextPx, ink, DWRITE_FONT_WEIGHT_NORMAL, 1);
     else if (it.key == L"#clock")
-        c.Text(clock_, all, kTextPx, ink, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        label(clock_, left);
     else if (it.key == L"#ime")
-        c.ImeGlyph(ime_, all, kTextPx, ink, DWRITE_FONT_WEIGHT_MEDIUM);
+        c.ImeGlyph(ime_, all, it.label.size, ink, DWRITE_FONT_WEIGHT_MEDIUM);
     else if (it.key == L"#bluetooth")
-        c.Glyph(L"\uE702", glyph, kGlyphPx, btOn_ ? ink : faint);
+        c.Glyph(L"\uE702", glyph, kMarkH, btOn_ ? ink : faint);
     else if (it.key == L"#weather") {
-        const float l = it.left + kTitlePad;
-        PaintWeatherSymbol(c, weather_.code, weather_.day, l + 9, mid, 16, ink);
-        c.Text(Degrees(weather_.temp), D2D1::RectF(l + 22, 0, it.right, kHeight), kTextPx, ink);
+        PaintWeatherSymbol(c, weather_.code, weather_.day, left + kMarkH / 2, mid, kMarkH, ink);
+        label(Degrees(weather_.temp), left + kMarkH + kPairGap);
     } else if (it.key == L"#network") {
         if (status_.airplane)
-            c.Glyph(L"\uE709", glyph, kGlyphPx, ink);
+            c.Glyph(L"\uE709", glyph, kMarkH, ink);
         else if (status_.connected && !status_.wifi)
-            c.Glyph(L"\uE839", glyph, kGlyphPx, ink);
+            c.Glyph(L"\uE839", glyph, kMarkH, ink);
         else
-            c.WifiFan(cx, mid, kFanR, status_.connected ? WifiSteps(status_.signal) : 0, ink);
+            c.WifiFan(cx, mid - 0.01425f * kFanR, kFanR, status_.connected ? WifiSteps(status_.signal) : 0, ink);
     } else if (it.key == L"#battery") {
         // As macOS with its percentage shown: "68%", then the symbol.
-        const float right = it.right - kTitlePad + 2;
-        c.Battery(D2D1::RectF(right - kBatteryW, mid - kBatteryW / 4, right, mid + kBatteryW / 4), status_.batteryPercent, status_.charging, ink);
-        c.Text(Percent(status_), D2D1::RectF(it.left, 0, right - kBatteryW - 5, kHeight), kPercentPx, ink, DWRITE_FONT_WEIGHT_MEDIUM, 2);
+        const float right = it.right - kStatusGap / 2;
+        c.Battery(D2D1::RectF(right - kBatteryW, mid - kMarkH / 2, right, mid + kMarkH / 2), status_.batteryPercent, status_.charging, ink);
+        label(Percent(status_), left);
     } else if (it.key == L"#tray") { // the bar's tray entry, pointing down to its panel
-        c.Glyph(L"\uE70D", glyph, kGlyphPx - 2, ink);
+        c.Glyph(L"\uE70D", glyph, kMarkH, ink);
     } else if (it.key == L"#nowplaying") { // the bar's five bars (BarExtrasPainter::DrawMusic), in the menu bar's ink
-        const float side = 16, bar = side * 0.11f, gap = side * 0.0925f;
+        const float side = kMarkH, bar = side * 0.11f, gap = side * 0.0925f;
         float x = cx - (float(MusicBars::kCount) * bar + float(MusicBars::kCount - 1) * gap) / 2;
         for (size_t i = 0; i < MusicBars::kCount; ++i, x += bar + gap) {
             const float h = std::max(bar, side * musicBars_.Height(i));
             c.Fill(D2D1::RectF(x, mid - h / 2, x + bar, mid + h / 2), bar / 2, ink);
         }
     } else if (it.key == L"#spotlight") { // a magnifier, as macOS's
-        c.Glyph(L"\uE721", glyph, kGlyphPx - 1, ink);
+        c.Glyph(L"\uE721", glyph, kMarkH, ink);
     } else if (it.key == L"#control") { // the control centre's two switches: light outlines, as macOS's
-        const float l = cx - 7, r = cx + 7;
-        c.Stroke(D2D1::RectF(l, mid - 5.6f, r, mid - 0.9f), 2.35f, ink, 1.1f);
-        c.Stroke(D2D1::RectF(l, mid + 0.9f, r, mid + 5.6f), 2.35f, ink, 1.1f);
-        c.Circle(l + 2.35f, mid - 3.25f, 1.5f, ink);
-        c.Circle(r - 2.35f, mid + 3.25f, 1.5f, ink);
+        // Scale the original 14 x 11.2 glyph as a unit, matching ControlGlyph in Settings.
+        constexpr float kScale = kControlW / 14;
+        constexpr float kRadius = 2.35f * kScale, kKnob = 1.5f * kScale, kStroke = 1.1f * kScale;
+        const float l = cx - kControlW / 2, r = cx + kControlW / 2;
+        const float top = mid - 5.6f * kScale, bottom = mid + 5.6f * kScale;
+        c.Stroke(D2D1::RectF(l, top, r, top + 2 * kRadius), kRadius, ink, kStroke);
+        c.Stroke(D2D1::RectF(l, bottom - 2 * kRadius, r, bottom), kRadius, ink, kStroke);
+        c.Circle(l + kRadius, top + kRadius, kKnob, ink);
+        c.Circle(r - kRadius, bottom - kRadius, kKnob, ink);
     }
 }
 

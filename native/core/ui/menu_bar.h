@@ -141,24 +141,33 @@ public:
 
 private:
     friend struct MenuBarTestAccess;
+    struct Label {
+        float width = 0, size = 0, dx = 0, dy = 0; // visible width, em size and offset to centre the ink
+    };
     struct Item {
         std::wstring key; // left: "#atrium", "#settings", "#files"; right: "#ime", "#weather", "#bluetooth", ...
-        float left = 0, right = 0; // DIP
+        float left = 0, right = 0; // DIP, including half of each neighbouring gap
+        Label label{};
     };
     struct AppSlot {
         size_t appIndex = 0;
         std::shared_ptr<const TrayIcon> tray;
     };
+    // Detailed application marks need slightly more room than the simple system symbols.
+    static constexpr float kAppH = 13.5f;
     struct SlotBitmapCache {
-        uint64_t trayVersion = 0;
-        bool hadTray = false;
+        IconImage source, color, inked;
+        float width = kAppH, height = kAppH;
+        uint64_t version = 0;
     };
 
     static constexpr UINT kMsgWeather = WM_APP + 1;
     static constexpr UINT kMsgIcons = WM_APP + 2;
     static constexpr UINT kMsgRadio = WM_APP + 3;
-    static constexpr float kHeight = 24, kTextPx = 13, kTitlePad = 9, kEdge = 10, kSlotW = 30, kPlateInset = 2.5f, kPlateR = 5;
-    static constexpr float kGlyphPx = 14, kFanR = 10, kBatteryW = 24, kPercentPx = 12, kAppPx = 14;
+    static constexpr float kHeight = 24, kTextPx = 13, kTitlePad = 9, kEdge = 10, kPlateInset = 2.5f, kPlateR = 5;
+    // Status entries share an ink height and edge-to-edge gap, not a centre-to-centre pitch.
+    static constexpr float kMarkH = 12, kStatusGap = 16, kPairGap = 5;
+    static constexpr float kBatteryW = kMarkH * 1.8f, kFanR = kMarkH / 1.0285f, kControlW = 15;
     static constexpr float kTipFontPx = 12, kTipPadX = 10, kTipPadY = 5, kTipMinH = 24, kTipRadius = 7;
 
     static void CALLBACK ForegroundEvent(HWINEVENTHOOK, DWORD, HWND, LONG idObject, LONG, DWORD, DWORD);
@@ -173,6 +182,10 @@ private:
     void PaintGroup(Canvas& c, const InkField& field, size_t begin, size_t end, InkFade& fade);
     void PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink);
     void Layout();
+    Label MeasureClock(float size) const;
+    Label MeasureLabel(const std::wstring& text, float size) const;
+    float ImeSize() const;
+    float PrepareSlot(size_t slot);
     HMONITOR ResolveMonitor(MONITORINFO& mi) const;
     void Place(bool reRegister = false);
     void UpdateShown();
@@ -192,7 +205,6 @@ private:
     void WeatherChanged(); // a new reading from the weather source
     void StopRadios();
     void LoadAppIcons(); // the kept apps' icons, read on the thread pool
-    void ForgetAppBitmaps();
     void PruneSlotBitmaps();
     int ItemAt(POINT px) const;
     bool SyncAppSlots();
@@ -254,7 +266,6 @@ private:
     std::vector<IconImage> appIcons_; // by apps_, once read (empty meanwhile)
     std::vector<AppSlot> appSlots_;   // expanded slots (N instances -> N slots)
     std::vector<SlotBitmapCache> slotBitmapCache_;
-    size_t cachedAppBitmapCount_ = 0;
     unsigned iconGen_ = 0; // a new list of apps: icons read anew
     std::unique_ptr<Surface> tooltip_;
     std::wstring hoverTipText_;

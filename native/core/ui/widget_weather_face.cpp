@@ -214,8 +214,30 @@ D2D1_COLOR_F WeatherTempColor(float celsius) { return TempColor(celsius); }
 
 void PaintWeatherSymbol(Canvas& c, int code, bool day, float cx, float cy, float size, D2D1_COLOR_F ink)
 {
-    // As the dimmed widgets' white symbols (WidgetInk::Mono), in `ink`: the sun a little lighter, so a cloud shows over it.
-    const IconInk k{WidgetAlpha(ink, 0.72f), WidgetAlpha(ink, 0.9f), ink, WidgetAlpha(ink, 0.8f), WidgetAlpha(ink, 0.85f), ink};
+    // Full ink for clear skies. Dim the sun only where a cloud needs to stand out over it.
+    const IconInk k{
+        SkyOf(code) == Sky::Clear ? ink : WidgetAlpha(ink, 0.72f), WidgetAlpha(ink, 0.9f), ink, WidgetAlpha(ink, 0.8f), WidgetAlpha(ink, 0.85f), ink};
+    // Fit the menu bar's square by the symbol's visible extent, including precipitation.
+    // WeatherIcon uses a larger design box (the rain cloud spans -0.47 to +0.395).
+    switch (SkyOf(code)) {
+    case Sky::Clear: size /= day ? 0.935f : 0.60f; break;
+    case Sky::Rain:
+    case Sky::Snow:
+        size /= 0.865f;
+        cy += 0.0375f * size;
+        cx -= 0.01f * size;
+        break;
+    case Sky::Storm: size /= 0.95f; break;
+    case Sky::Partly:
+        size /= 0.88f;
+        cy += 0.11f * size;
+        break;
+    case Sky::Cloudy:
+        size /= 0.86f;
+        cy += 0.065f * size;
+        break;
+    case Sky::Fog: size /= 0.89f; break;
+    }
     WeatherIcon(c, code, day, cx, cy, size, 0, WidgetInk::Mono, &k);
 }
 

@@ -57,6 +57,77 @@ struct MenuBarTestAccess {
         bar.Layout();
     }
 
+    static void CheckStatusSpacing(MenuBar& bar, float scale)
+    {
+        bar.rect_ = {0, 0, 1440, LONG(24 * scale)};
+        bar.scale_ = scale;
+        bar.shownItems_ = {L"ime", L"bluetooth", L"control"};
+        bar.ime_ = L"a";
+        bar.btPresent_ = true;
+        // Equal canvases with different transparent insets and different aspect ratios.
+        for (int width : {12, 6}) {
+            std::vector<uint8_t> pixels(24 * 24 * 4);
+            for (int y = 8; y < 16; ++y) {
+                for (int x = 4; x < 4 + width; ++x) {
+                    const int offset = (y * 24 + x) * 4;
+                    pixels[offset + 2] = pixels[offset + 3] = 255;
+                }
+            }
+            bar.apps_.emplace_back();
+            bar.appIcons_.emplace_back(24, 24, std::move(pixels));
+        }
+        bar.SyncAppSlots();
+        bar.Layout();
+        ASSERT_EQ(bar.items_.size(), 5u);
+        ASSERT_EQ(bar.slotBitmapCache_.size(), 2u);
+        for (const auto& cache : bar.slotBitmapCache_) {
+            EXPECT_FLOAT_EQ(cache.height, 13.5f);
+            EXPECT_FALSE(cache.color.Empty());
+        }
+        EXPECT_FLOAT_EQ(bar.slotBitmapCache_[0].width, 20.25f);
+        EXPECT_FLOAT_EQ(bar.slotBitmapCache_[1].width, 10.125f);
+        const float widths[] = {15, 7, 12, 10.125f, 20.25f};
+        for (size_t i = 0; i < bar.items_.size(); ++i) {
+            const auto& item = bar.items_[i];
+            EXPECT_NEAR(item.right - item.left - widths[i], 16, 0.001f);
+            if (i > 0)
+                EXPECT_FLOAT_EQ(item.right, bar.items_[i - 1].left);
+        }
+        const auto initial = bar.items_;
+        for (const auto* glyph : {L"\u4E2D", L"A", L"a", L"\u3042", L"\uAC00"}) {
+            SetImeAndRelayout(bar, glyph);
+            ASSERT_EQ(bar.items_.size(), initial.size());
+            for (size_t i = 0; i < initial.size(); ++i) {
+                EXPECT_EQ(bar.items_[i].key, initial[i].key);
+                EXPECT_FLOAT_EQ(bar.items_[i].left, initial[i].left);
+                EXPECT_FLOAT_EQ(bar.items_[i].right, initial[i].right);
+            }
+        }
+
+        bar.shownItems_.emplace_back(L"clock");
+        bar.clock_ = L"12:01";
+        bar.Layout();
+        const float start = bar.items_.back().left;
+        bar.clock_ = L"12:08";
+        bar.Layout();
+        EXPECT_FLOAT_EQ(bar.items_.back().left, start);
+
+        bar.shownItems_ = {L"clock", L"battery", L"weather"};
+        bar.status_.battery = true;
+        bar.status_.batteryPercent = 100;
+        bar.weather_.ok = true;
+        bar.weather_.temp = 11;
+        bar.Layout();
+        size_t labels = 0;
+        for (const auto& item : bar.items_) {
+            if (item.key == L"#clock" || item.key == L"#battery" || item.key == L"#weather") {
+                EXPECT_FLOAT_EQ(item.label.size, 12);
+                ++labels;
+            }
+        }
+        EXPECT_EQ(labels, 3u);
+    }
+
     static bool HasWeatherSource(const MenuBar& bar) { return bar.weatherSource_ != nullptr; }
     static bool HasRadioThread(const MenuBar& bar) { return bar.radioThread_.joinable(); }
     static void CallUpdateSources(MenuBar& bar) { bar.UpdateSources(); }
@@ -92,6 +163,14 @@ struct CaptureStealerWindow {
 };
 
 } // namespace
+
+TEST(MenuBarInteractionTest, StatusSpacingFollowsVisibleBoundsAcrossScales)
+{
+    for (float scale : {1.f, 2.25f, 3.f}) {
+        MenuBar bar(GetModuleHandleW(nullptr), {}, false);
+        MenuBarTestAccess::CheckStatusSpacing(bar, scale);
+    }
+}
 
 TEST(MenuBarInteractionTest, LeftClickSurvivesReleaseCaptureSynchronously)
 {
