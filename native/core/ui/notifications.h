@@ -99,6 +99,9 @@ private:
     };
 
     struct PaintFrame;
+    void CloseCenter();
+    void ShowQuickClear(RECT rect, POINT origin);
+    void PaintQuickClear(Canvas& c);
     void Paint(Mode mode, Canvas& c);
     void StepCards(View& v, Canvas& c, const std::vector<const Notice*>& shown, PaintFrame& f);
     void StepSingleCard(View& v, Canvas& c, size_t i, const Notice& n, PaintFrame& f);
@@ -147,7 +150,8 @@ private:
     View& ViewOf(Mode mode) { return mode == Mode::Popup ? popup_ : center_; }
     const View& ViewOf(Mode mode) const { return mode == Mode::Popup ? popup_ : center_; }
 
-    View popup_, center_;
+    View popup_, center_, quick_;
+    bool openedFromBell_ = false;
     std::vector<Notice> notices_;  // newest first
     std::vector<uint64_t> popupIds_; // shown by the popup, newest first
     bool expanded_ = false;

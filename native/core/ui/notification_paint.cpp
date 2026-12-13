@@ -174,13 +174,40 @@ void Notifications::LayoutCorner(Mode mode, View& v, size_t shownCount)
             work.bottom = std::max(work.top + 1, std::min(work.bottom, bar.top));
     }
     const float scale = PopupScale(work);
-    const auto layout =
-        notification::CornerLayout(work, scale, kW, CardHeight(), kGap, kPopupGapDip, shownCount, ShowControls(mode) ? kPill + kGap : 0, left_, bottom_);
+    auto measure = [&] {
+        return notification::CornerLayout(work, scale, kW, CardHeight(), kGap, kPopupGapDip, shownCount, ShowControls(mode) ? kPill + kGap : 0, left_, bottom_);
+    };
+    auto layout = measure();
+    RECT shortcut{};
+    POINT origin{};
+    if (mode == Mode::Center && openedFromBell_ && LiveCount(mode, shownCount) && bellRect && barRect) {
+        const RECT bell = bellRect(), bar = barRect();
+        MONITORINFO mi{sizeof(mi)};
+        if (!IsRectEmpty(&bell) && !IsRectEmpty(&bar) && GetMonitorInfoW(MonitorFromRect(&bar, MONITOR_DEFAULTTONEAREST), &mi)) {
+            const float s = PopupScale(bar);
+            const LONG gap = std::lround(kPopupGapDip * s);
+            Canvas metrics(*quick_.surface, nullptr, s);
+            const float width = std::max(96.f, std::ceil(metrics.TextWidth(Tr(L"Clear All"), 12, DWRITE_FONT_WEIGHT_MEDIUM)) + 46);
+            const RECT box = PopupRect(bar, D2D1::SizeF(width, 32), PopupAlign::Center);
+            if (!IsRectEmpty(&box)) {
+                shortcut = notification::AtBell(box, bell, mi.rcWork, EdgeOf(bar), gap);
+                const LONG minimum = std::lround((CardHeight() + kPill + kGap) * scale);
+                if (!IsRectEmpty(&shortcut) && notification::ReserveQuickClear(work, layout.rect, shortcut, bottom_, minimum, gap)) {
+                    layout = measure();
+                    origin = PopupOrigin(bar, shortcut, bell);
+                } else {
+                    shortcut = {};
+                }
+            }
+        }
+    }
     v.contentH = layout.contentHeight, v.viewH = layout.viewHeight, v.contentTop = layout.contentTop;
     v.scrollTarget = std::clamp(v.scrollTarget, 0.f, std::max(0.f, v.contentH - v.viewH));
     v.scroll = std::clamp(v.scroll, 0.f, std::max(0.f, v.contentH - v.viewH));
     const POINT at{left_ ? layout.rect.left : layout.rect.right, bottom_ ? layout.rect.bottom : layout.rect.top};
     CommitSurfaceRect(mode, v, layout.rect, scale, at, mode == Mode::Center, false);
+    if (mode == Mode::Center)
+        ShowQuickClear(shortcut, origin);
 }
 
 void Notifications::LayoutAnchored(Mode mode, View& v, size_t shownCount)
@@ -482,6 +509,23 @@ void Notifications::PaintCardLayer(View& v, Canvas& c, const std::vector<const N
         v.hits.push_back({D2D1::RectF(0, f.listTop, f.w, f.listBottom), shown.size() > 1 ? L"stack" : L"card:0"});
     if (paintedUpdateId != 0)
         pendingPresentedUpdateGen_ = updateNoticeGen_;
+}
+
+void Notifications::PaintQuickClear(Canvas& c)
+{
+    const RECT rect = quick_.surface->Rect();
+    const float width = float(rect.right - rect.left) / c.scale, height = float(rect.bottom - rect.top) / c.scale;
+    const auto pill = D2D1::RectF(0, 0, width, height);
+    const auto& t = c.theme;
+    if (c.panel)
+        c.Fill(pill, height / 2, t.panel);
+    const float dt = quick_.lastPaint > 0 ? float(std::clamp(c.now - quick_.lastPaint, 0.0, 100.0)) : 16.f;
+    quick_.lastPaint = c.now;
+    const float hover = Ease(quick_, c, L"clear", quick_.hover == L"clear", dt);
+    c.Fill(pill, height / 2, quick_.pressed == L"clear" ? t.press : Alpha(t.hover, hover));
+    c.Glyph(L"\uE74D", D2D1::RectF(10, 0, 30, height), 13, t.text);
+    c.Text(Tr(L"Clear All"), D2D1::RectF(32, 0, width - 11, height), 12, t.text, DWRITE_FONT_WEIGHT_MEDIUM, 1);
+    quick_.hits = {{pill, L"clear"}};
 }
 
 void Notifications::PaintControlsPill(Mode mode, View& v, Canvas& c, size_t shownCount, PaintFrame& f)

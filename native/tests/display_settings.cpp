@@ -740,6 +740,33 @@ TEST(DisplaySettingsTest, NotificationLayout)
         << "the bottom left corner supports negative coordinates and monitor DPI";
 }
 
+TEST(DisplaySettingsTest, ClearShortcutFollowsBellAndKeepsListScrollable)
+{
+    RECT work{0, 0, 3200, 2000};
+    const RECT bell{2380, 1840, 2490, 1975};
+    const RECT button = notification::AtBell({1492, 1741, 1708, 1813}, bell, work, BarEdge::Bottom, 27);
+    EXPECT_EQ(button.left + button.right, bell.left + bell.right);
+    EXPECT_EQ(button.bottom, 1813);
+    const RECT column{2309, 27, 3173, 1973};
+    EXPECT_TRUE(notification::ReserveQuickClear(work, column, button, false, 374, 27));
+    EXPECT_EQ(work.bottom, button.top);
+    const auto many = notification::TopRightLayout(work, 2.25f, 384, 112, 10, 12, 50, 54);
+    EXPECT_EQ(many.rect.bottom, button.top - 27);
+    EXPECT_GT(many.contentHeight, many.viewHeight);
+
+    work.bottom = 2000;
+    EXPECT_FALSE(notification::ReserveQuickClear(work, column, button, true, 374, 27));
+    EXPECT_EQ(work.top, 0);
+    const RECT secondary{-1920, -100, 0, 980};
+    const auto side = notification::AtBell({-1850, 420, -1706, 468}, {-1920, 935, -1860, 979}, secondary, BarEdge::Left, 18);
+    EXPECT_EQ(side.bottom, 962);
+    EXPECT_TRUE(notification::ReserveQuickClear(work, column, side, false, 374, 18));
+    EXPECT_EQ(work.bottom, 2000);
+    const auto top = notification::AtBell({400, 110, 496, 142}, {0, 0, 48, 48}, work, BarEdge::Top, 12);
+    EXPECT_EQ(top.left, 12);
+    EXPECT_EQ(top.top, 110);
+}
+
 TEST(DisplaySettingsTest, NotificationQuietState)
 {
     const QUERY_USER_NOTIFICATION_STATE states[] = {
