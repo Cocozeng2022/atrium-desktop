@@ -523,6 +523,7 @@ void HandleTrayIconsMessage(HWND h, WPARAM w)
         }
         return;
     }
+    SyncRemoteCompatibility();
     if (g_app.trayPanel)
         g_app.trayPanel->Refresh();
     ForMenuBars([](MenuBar& bar) { bar.TrayChanged(); });
@@ -621,6 +622,8 @@ void HandleUsbMessage()
 
 void HandleStatusTimer()
 {
+    if (g_app.rustDesk.releaseAt)
+        SyncRemoteCompatibility();
     std::erase_if(g_app.drainingBars, [](const auto& bar) { return bar->WaitStopRendering(0); });
     if (!g_app.trayAdded)
         AddTrayIcon();
@@ -654,6 +657,15 @@ bool HandleHostTimer(HWND h, WPARAM w)
     }
     if (w == kReadyTimer)
         return TrySignalReadyEvent(h), true;
+    if (w == kUuTimer) {
+        if (g_app.pollUu && !g_app.gamePause.paused && !g_app.gamePauseUpdating) {
+            const bool previous = g_app.uu.active;
+            if (g_app.uu.Update(UuWindows::Present(), GetTickCount64()) != previous)
+                Log(L"core: UU indicator %s", g_app.uu.active ? L"on" : L"off");
+            SyncRemoteCompatibility();
+        }
+        return true;
+    }
     if (w == kStatusTimer)
         return HandleStatusTimer(), true;
     if (w == kMessengerTimer) {

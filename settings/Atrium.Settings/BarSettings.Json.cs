@@ -140,6 +140,7 @@ internal sealed partial class BarSettings
             ["windowPeek"] = WindowPeek,
             ["hideBanners"] = HideBanners,
             ["remoteVisible"] = RemoteVisible,
+            ["remoteAuto"] = RemoteAuto,
             ["pauseDuringGames"] = PauseDuringGames,
             ["winKeyStart"] = WinKeyStart,
             ["winNumbers"] = WinNumbers,
@@ -361,6 +362,8 @@ internal sealed partial class BarSettings
         s.WindowPeek = Flag("windowPeek", f.WindowPeek);
         s.HideBanners = Flag("hideBanners", f.HideBanners);
         s.RemoteVisible = Flag("remoteVisible", f.RemoteVisible);
+        s.RemoteAuto = o != null && !o.ContainsKey("remoteAuto") && (o.ContainsKey("rustDeskAuto") || o.ContainsKey("uuAuto"))
+            ? Flag("rustDeskAuto", false) || Flag("uuAuto", false) : Flag("remoteAuto", f.RemoteAuto);
         s.PauseDuringGames = Flag("pauseDuringGames", f.PauseDuringGames);
         s.WinKeyStart = Flag("winKeyStart", f.WinKeyStart);
         s.WinNumbers = Flag("winNumbers", f.WinNumbers);

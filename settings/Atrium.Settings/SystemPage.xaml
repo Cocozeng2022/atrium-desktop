@@ -21,6 +21,28 @@
             </Border>
         </StackPanel>
         <StackPanel>
+            <TextBlock Text="Remote control compatibility" Style="{StaticResource SectionStyle}" />
+            <Border Style="{StaticResource TileStyle}" Padding="20,16,20,18">
+                <StackPanel>
+                    <Grid x:Name="ModeRow" ColumnSpacing="12" SizeChanged="OnModeRowSizeChanged">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Text="Activation" x:Name="ModeLabel" Style="{StaticResource RowTitleStyle}" VerticalAlignment="Center" />
+                        <local:SegmentTrack x:Name="RemoteMode" Grid.Column="1" HorizontalAlignment="Right"
+                                            AutomationProperties.Name="Remote control compatibility">
+                            <RadioButton x:Name="RemoteOff" Content="Disabled" Style="{StaticResource SegmentStyle}"
+                                         GroupName="remote" Checked="OnRemoteModeChanged" />
+                            <RadioButton x:Name="RemoteAuto" Content="Auto" Style="{StaticResource SegmentStyle}"
+                                         GroupName="remote" Checked="OnRemoteModeChanged" />
+                            <RadioButton x:Name="RemoteAlways" Content="Always enabled" Style="{StaticResource SegmentStyle}"
+                                         GroupName="remote" Checked="OnRemoteModeChanged" />
+                        </local:SegmentTrack>
+                    </Grid>
+                    <TextBlock x:Name="RemoteNote" Margin="0,8,0,0" Style="{StaticResource RowNoteStyle}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        <StackPanel>
             <TextBlock Text="Windows" Style="{StaticResource SectionStyle}" />
             <StackPanel>
                 <StackPanel Spacing="12">
@@ -56,8 +78,6 @@
                                       Toggled="OnWinKeyToggled" />
                     <local:ToggleTile x:Name="WinNumbersSwitch" Title="Win + number opens apps" SwitchName="Win + number opens apps"
                                       Toggled="OnWinNumbersToggled" />
-                    <local:ToggleTile x:Name="RemoteVisibleSwitch" Title="Remote control compatibility" SwitchName="Remote control compatibility"
-                                      Toggled="OnRemoteVisibleToggled" />
                     <local:ToggleTile x:Name="PauseDuringGamesSwitch" Title="Pause Atrium during games" SwitchName="Pause Atrium during games"
                                       Toggled="OnPauseDuringGamesToggled"
                                       Note="Suspend Atrium's taskbar, menus, widgets, Stage Manager, and Win-key shortcuts and restore Windows' taskbar while a game runs; Atrium resumes automatically when the game exits." />

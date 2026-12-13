@@ -10,6 +10,8 @@
 #include "shell/displays.h"
 #include "shell/game_pause.h"
 #include "shell/ime_status.h"
+#include "shell/rustdesk_session.h"
+#include "shell/uu_session.h"
 #include "shell/messengers.h"
 #include "shell/system_status.h"
 
@@ -62,6 +64,7 @@ inline constexpr UINT_PTR kStatusTimer = 0x52;        // the bar's status icon
 inline constexpr UINT_PTR kTrayFocusTimer = 0x53;     // after a forwarded tray click
 inline constexpr UINT_PTR kReadyTimer = 0x54;         // only during an update startup handshake
 inline constexpr UINT_PTR kDisplaySettleTimer = 0x56; // once more after a display change, the topology settled
+inline constexpr UINT_PTR kUuTimer = 0x5a;
 inline constexpr UINT_PTR kCaptureResumeTimer = 0x59;
 inline constexpr UINT_PTR kMessengerTimer = 0x57;     // a chat app's flash: did a card with its text follow?
 inline constexpr UINT_PTR kShellReadyTimer = 0x58;    // signing in: is Explorer's taskbar up yet (WaitForShell)
@@ -155,6 +158,9 @@ struct AppState {
     std::vector<DisplayInfo> cachedDisplays;
     Settings userSettings;
     Settings displaySettings;
+    RustDeskSession rustDesk;
+    UuSession uu;
+    bool pollUu = false;
     GamePauseState gamePause;
     bool gamePauseUpdating = false;
     bool displayChangedWhilePaused = false;
@@ -215,6 +221,7 @@ void ShowOverflow(const std::vector<std::wstring>& keys, RECT anchor);
 void Reorder(const std::wstring& key, int to);
 
 void ApplySettings(const Settings& s);
+void SyncRemoteCompatibility();
 void SyncGamePause(bool manualResume = false, bool fromTimer = false, const std::vector<TaskItem>* allTasks = nullptr);
 void ResumeFromGamePause();
 void ClearGamePauseWatch();

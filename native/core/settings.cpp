@@ -253,6 +253,14 @@ void ReadModuleSettingsJson(const json::JsonObject& o, Settings& s)
     flag(L"trayHost", s.trayHost);
     ReadStringArrayJson(o, L"stageExcluded", s.stageExcluded);
     flag(L"remoteVisible", s.remoteVisible);
+    if (!o.HasKey(L"remoteAuto") && (o.HasKey(L"rustDeskAuto") || o.HasKey(L"uuAuto"))) {
+        bool rust = false, uu = false;
+        flag(L"rustDeskAuto", rust);
+        flag(L"uuAuto", uu);
+        s.remoteAuto = rust || uu;
+    } else {
+        flag(L"remoteAuto", s.remoteAuto);
+    }
     flag(L"pauseDuringGames", s.pauseDuringGames);
     flag(L"winKeyStart", s.winKeyStart);
     flag(L"winNumbers", s.winNumbers);
@@ -572,6 +580,7 @@ void WriteSystemJson(const json::JsonObject& o, const Settings& s)
     flag(L"hideBanners", s.hideBanners);
     flag(L"trayHost", s.trayHost);
     flag(L"remoteVisible", s.remoteVisible);
+    flag(L"remoteAuto", s.remoteAuto);
     flag(L"pauseDuringGames", s.pauseDuringGames);
     flag(L"winKeyStart", s.winKeyStart);
     flag(L"winNumbers", s.winNumbers);

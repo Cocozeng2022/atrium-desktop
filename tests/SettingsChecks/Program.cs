@@ -214,6 +214,19 @@ var originalColors = new BarSettings { MenuBarMonochrome = false };
 Require(!originalColors.SameAs(new BarSettings()) && BarSettings.FromJson(originalColors.ToJson(), new()).SameAs(originalColors),
     "Original menu bar icon colors mark the settings dirty and survive saving.");
 Require(!BarSettings.FromJson([], originalColors).MenuBarMonochrome, "Partial updates retain the menu bar icon choice.");
+Require(new BarSettings() is { RemoteAuto: true, RemoteVisible: false }, "Default to automatic remote compatibility.");
+foreach (string legacy in new[] { """{"rustDeskAuto":true}""", """{"uuAuto":true}""" })
+    Require(BarSettings.FromJson(JsonNode.Parse(legacy)!.AsObject(), new() { RemoteAuto = false }).RemoteAuto, "Migrate both detectors.");
+parsed = BarSettings.FromJson(JsonNode.Parse("""{"rustDeskAuto":false,"uuAuto":false}""")!.AsObject(), new());
+Require(!parsed.RemoteAuto && !parsed.RemoteVisible, "Preserve explicit off.");
+for (int bits = 0; bits < 4; bits++)
+{
+    var choice = new BarSettings { RemoteVisible = (bits & 1) != 0, RemoteAuto = (bits & 2) != 0 };
+    Require(BarSettings.FromJson(choice.ToJson(), new()).SameAs(choice), "Remote preferences round trip.");
+    var changed = BarSettings.FromJson(choice.ToJson(), new());
+    changed.RemoteAuto = !choice.RemoteAuto;
+    Require(!choice.SameAs(changed), "Track remote auto changes.");
+}
 parsed = BarSettings.FromJson(JsonNode.Parse("""{"showClockSeconds":true}""")!.AsObject(), new());
 Require(parsed.ShowClockSeconds && parsed.ShowClock &&
         BarSettings.FromJson(parsed.ToJson(), new()).SameAs(parsed) && !new BarSettings().SameAs(parsed),
