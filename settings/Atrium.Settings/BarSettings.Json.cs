@@ -73,6 +73,7 @@ internal sealed partial class BarSettings
             ["barEdge"] = BarEdge,
             ["statusStyle"] = StatusStyle,
             ["menuBar"] = MenuBar,
+            ["menuBarMonochrome"] = MenuBarMonochrome,
             ["menuBarStyle"] = MenuBarStyle,
             ["dockDisplayMode"] = DockDisplayMode,
             ["dockDisplayDelay"] = DockDisplayDelay,
@@ -396,6 +397,7 @@ internal sealed partial class BarSettings
         string statusStyle = Str("statusStyle", f.StatusStyle);
         s.StatusStyle = statusStyle == "icons" ? "icons" : "ring";
         s.MenuBar = Flag("menuBar", f.MenuBar);
+        s.MenuBarMonochrome = Flag("menuBarMonochrome", f.MenuBarMonochrome);
         string menuBarStyle = Str("menuBarStyle", f.MenuBarStyle);
         s.MenuBarStyle = menuBarStyle is "dark" or "transparent" or "system" ? menuBarStyle : "light";
         var menuBarItems = ReadStringArray(o, "menuBarItems", f.MenuBarItems);

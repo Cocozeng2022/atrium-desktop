@@ -257,6 +257,20 @@ TEST(DisplaySettingsTest, SurfaceMaterials)
     EXPECT_FALSE(parsed.materials[size_t(MaterialSurface::Start)]) << "null returns it to the global material";
 }
 
+TEST(DisplaySettingsTest, MenuBarMonochromeRoundTrip)
+{
+    Settings chosen, parsed;
+    ASSERT_TRUE(Settings::FromJson(LR"({})", Settings{}, parsed));
+    EXPECT_TRUE(parsed.menuBarMonochrome);
+    chosen.menuBarMonochrome = false;
+    ASSERT_TRUE(Settings::FromJson(chosen.ToJson(), Settings{}, parsed));
+    EXPECT_FALSE(parsed.menuBarMonochrome);
+    ASSERT_TRUE(Settings::FromJson(LR"({"menuBarStyle":"dark"})", chosen, parsed));
+    EXPECT_FALSE(parsed.menuBarMonochrome);
+    ASSERT_TRUE(Settings::FromJson(LR"({"menuBarMonochrome":true})", chosen, parsed));
+    EXPECT_TRUE(parsed.menuBarMonochrome);
+}
+
 TEST(DisplaySettingsTest, MenuBarItemsKeepTheirOrderAndTheSystemsEntries)
 {
     Settings parsed;

@@ -10,6 +10,7 @@
 #include "ui/widget_faces.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace atrium {
@@ -32,9 +33,30 @@ std::wstring Degrees(float t) { return std::to_wstring(int(std::lround(t))) + L"
 
 std::wstring Percent(const SystemStatus& s) { return s.batteryPercent < 0 ? std::wstring() : std::to_wstring(s.batteryPercent) + L"%"; }
 
-std::wstring TraySlotBitmapKey(size_t slot, bool inked) { return L"menubar-tray-slot|" + std::to_wstring(slot) + (inked ? L"|inked" : L"|normal"); }
+std::wstring SlotKey(size_t slot) { return L"menubar-mask|" + std::to_wstring(slot); }
 
-// Measure the visible pixels and use the same bounds for painting.
+// FillOpacityMask samples linearly. Average larger sources first, or one-pixel strokes
+// and gaps in small tray logos can disappear entirely at 100% scaling.
+IconImage ReduceMask(const IconImage& mask, float sizePx)
+{
+    const int step = std::max(1, int(std::lround(std::max(mask.width, mask.height) / sizePx)));
+    if (step == 1)
+        return mask;
+    const int w = (mask.width + step - 1) / step, h = (mask.height + step - 1) / step;
+    std::vector<uint8_t> data(size_t(w) * h * 4);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            int sum = 0;
+            const int endY = std::min((y + 1) * step, mask.height), endX = std::min((x + 1) * step, mask.width);
+            for (int j = y * step; j < endY; ++j)
+                for (int i = x * step; i < endX; ++i)
+                    sum += mask.Bytes()[(size_t(j) * mask.width + i) * 4 + 3];
+            data[(size_t(y) * w + x) * 4 + 3] = uint8_t(sum / (step * step));
+        }
+    return IconImage(w, h, std::move(data));
+}
+
+// Measure the visible pixels and use the same bounds for painting, without losing RGB.
 IconImage TrimColor(const IconImage& source)
 {
     int l = source.width, t = source.height, r = 0, b = 0;
@@ -54,6 +76,24 @@ IconImage TrimColor(const IconImage& source)
     for (int y = t; y < b; ++y)
         std::copy_n(source.Data() + (size_t(y) * source.width + l) * 4, stride, pixels.data() + (y - t) * stride);
     return IconImage(r - l, b - t, std::move(pixels));
+}
+// Only adapt single-tone artwork in colour mode. Even a small coloured status mark matters.
+bool IsPlainGlyph(const IconImage& icon)
+{
+    bool light = true, dark = true;
+    const auto& pixels = icon.Bytes();
+    for (size_t i = 0; i + 3 < pixels.size(); i += 4) {
+        const int a = pixels[i + 3];
+        if (a < 64)
+            continue;
+        const int lo = std::min({pixels[i], pixels[i + 1], pixels[i + 2]});
+        const int hi = std::max({pixels[i], pixels[i + 1], pixels[i + 2]});
+        light &= lo * 5 >= a * 4;
+        dark &= hi * 5 <= a;
+        if ((!light && !dark) || (hi - lo) * 8 > a)
+            return false;
+    }
+    return true;
 }
 
 std::wstring TrimTipText(std::wstring_view s)
@@ -182,7 +222,9 @@ bool MenuBar::SyncAppSlots()
                              return a.appIndex == b.appIndex && SameTraySlotBinding(a.tray.get(), b.tray.get());
                          });
     appSlots_ = std::move(next);
-    PruneSlotBitmaps();
+    for (size_t i = appSlots_.size(); i < slotBitmapCache_.size(); ++i)
+        surface_.ForgetImage(SlotKey(i));
+    slotBitmapCache_.resize(appSlots_.size());
     return changed;
 }
 
@@ -332,11 +374,94 @@ void MenuBar::Layout()
 
 void MenuBar::PruneSlotBitmaps()
 {
-    for (size_t i = appSlots_.size(); i < slotBitmapCache_.size(); ++i) {
-        surface_.ForgetImage(TraySlotBitmapKey(i, false));
-        surface_.ForgetImage(TraySlotBitmapKey(i, true));
-    }
+    for (size_t i = appSlots_.size(); i < slotBitmapCache_.size(); ++i)
+        surface_.ForgetImage(SlotKey(i));
     slotBitmapCache_.resize(appSlots_.size());
+}
+
+namespace {
+// Compare premultiplied colours to the tile at the pixel's own opacity, avoiding a rim.
+int TileDistance(const uint8_t* p, const uint8_t* bg)
+{
+    int d = 0;
+    for (int k = 0; k < 3; ++k)
+        d = std::max(d, std::abs(p[k] - (bg[k] * p[3] + 127) / 255));
+    return d;
+}
+
+IconImage MakeMenuBarMask(const IconImage& image, bool separate, const uint8_t* tile, bool cutWhite)
+{
+    const int w = image.width, h = image.height;
+    const auto pixel = [&](int x, int y) { return image.Data() + 4 * (size_t(y) * w + x); };
+    int l = w, t = h, r = -1, b = -1;
+    std::vector<uint8_t> alpha(size_t(w) * h);
+    size_t visible = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const auto* p = pixel(x, y);
+            int a = p[3];
+            if (separate && tile)
+                a = std::clamp((TileDistance(p, tile) - 32) * 5 / 4, 0, a);
+            else if (separate && cutWhite)
+                a -= std::min({p[0], p[1], p[2]}) * 4 / 5;
+            alpha[size_t(y) * w + x] = uint8_t(a);
+            if (a < 64)
+                continue;
+            ++visible;
+            l = std::min(l, x);
+            r = std::max(r, x);
+            t = std::min(t, y);
+            b = std::max(b, y);
+        }
+        // Never discard a flat glyph or turn a faint interior highlight into the entire icon.
+    if (!visible || (separate && visible * 16 < alpha.size()))
+        return {};
+    const int width = r - l + 1, height = b - t + 1;
+    std::vector<uint8_t> out(size_t(width) * height * 4);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+            out[(size_t(y) * width + x) * 4 + 3] = alpha[size_t(y + t) * w + x + l];
+    return IconImage(width, height, std::move(out));
+}
+} // namespace
+
+IconImage MenuBarMask(const IconImage& image)
+{
+    if (image.Empty())
+        return {};
+    const int w = image.width, h = image.height;
+    const auto pixel = [&](int x, int y) { return image.Data() + 4 * (size_t(y) * w + x); };
+    // Sample inside the straight edges, away from rounded corners and the mark in the middle.
+    std::array<const uint8_t*, 12> edge{};
+    size_t count = 0;
+    const int dx = w / 16, dy = h / 16;
+    for (int i = 1; i <= 3; ++i) {
+        edge[count++] = pixel(w * i / 4, dy);
+        edge[count++] = pixel(w * i / 4, h - 1 - dy);
+        edge[count++] = pixel(dx, h * i / 4);
+        edge[count++] = pixel(w - 1 - dx, h * i / 4);
+    }
+    const uint8_t* tile = nullptr;
+    for (const auto* sample : edge) {
+        if (sample[3] >= 250 && std::ranges::count_if(edge, [&](const auto* p) { return p[3] >= 232 && TileDistance(p, sample) < 40; }) >= 9) {
+            tile = sample;
+            break;
+        }
+    }
+
+    // Keep coloured detail in transparent silhouettes too (e.g. a white belly on a dark bird).
+    int light = 0, other = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const auto* p = pixel(x, y);
+            if (p[3] >= 192)
+                (std::min({p[0], p[1], p[2]}) * 10 > 9 * p[3] ? light : other)++;
+        }
+    const bool cutWhite = !tile && light && other > light / 3;
+    if (tile || cutWhite)
+        if (auto mark = MakeMenuBarMask(image, true, tile, cutWhite); !mark.Empty())
+            return mark;
+    return MakeMenuBarMask(image, false, tile, cutWhite);
 }
 
 void MenuBar::Paint(Canvas& c)
@@ -443,7 +568,7 @@ void MenuBar::PaintGroup(Canvas& c, const InkField& field, size_t begin, size_t 
     }
 }
 
-// Layout and painting use the very same trimmed image. A badge or pulse never changes the slot.
+// Cache the trimmed image until the source, appearance or pixel density changes.
 float MenuBar::PrepareSlot(size_t slot)
 {
     const auto& [app, tray] = appSlots_[slot];
@@ -455,36 +580,39 @@ float MenuBar::PrepareSlot(size_t slot)
     const uint64_t version = live ? tray->imageVersion : 0;
     if (cache.source.pixels == (source ? source->pixels : nullptr) && cache.version == version)
         return cache.width;
-    surface_.ForgetImage(TraySlotBitmapKey(slot, false));
-    surface_.ForgetImage(TraySlotBitmapKey(slot, true));
+    surface_.ForgetImage(SlotKey(slot));
     cache = {};
-    if (source && !source->Empty()) {
-        cache.source = *source;
-        cache.version = version;
-        cache.color = TrimColor(*source);
-        if (live && tray->inked)
-            cache.inked = TrimColor(*tray->inked);
-        const float fit = std::min(kAppH / cache.color.height, 1.5f * kAppH / cache.color.width);
-        cache.width = cache.color.width * fit;
-        cache.height = cache.color.height * fit;
+    if (!source || source->Empty())
+        return cache.width;
+    cache.source = *source;
+    cache.version = version;
+    const bool useMask = monochrome_ || IsPlainGlyph(*source);
+    const IconImage trimmed = useMask ? MenuBarMask(*source) : TrimColor(*source);
+    if (!trimmed.Empty()) {
+        const float fit = std::min(kAppH / trimmed.height, 1.5f * kAppH / trimmed.width);
+        cache.width = trimmed.width * fit;
+        cache.height = trimmed.height * fit;
+        if (useMask)
+            cache.mask = ReduceMask(trimmed, std::max(cache.width, cache.height) * scale_);
+        else
+            cache.color = trimmed;
     }
     return cache.width;
 }
 
-void MenuBar::PaintApp(Canvas& c, size_t slot, float cx, float mid)
+void MenuBar::PaintApp(Canvas& c, size_t slot, float cx, float mid, D2D1_COLOR_F ink)
 {
     if (slot >= appSlots_.size())
         return;
+    PrepareSlot(slot);
     const auto& tray = appSlots_[slot].tray;
     const auto& cache = slotBitmapCache_[slot];
     const float x = cache.width / 2, y = cache.height / 2;
     const auto rect = D2D1::RectF(cx - x, mid - y, cx + x, mid + y);
-    const float dark = c.DarkAt(rect);
-    const float inked = cache.inked.Empty() || !tray ? 0.f : tray->inkedOnLight ? dark : 1 - dark;
-    if (!cache.color.Empty() && inked < 0.999f)
-        c.Image(TraySlotBitmapKey(slot, false), cache.color, rect, 1 - inked);
-    if (inked > 0.001f)
-        c.Image(TraySlotBitmapKey(slot, true), cache.inked, rect, inked);
+    if (!cache.mask.Empty())
+        c.ImageMask(SlotKey(slot), cache.mask, rect, ink);
+    else if (!cache.color.Empty())
+        c.Image(SlotKey(slot), cache.color, rect);
     if (tray && trayAttention && trayAttention(*tray)) {
         const float pulse = 0.72f + 0.28f * float(std::sin(c.now * 0.006));
         c.Circle(cx + x, mid - y, 2.5f, D2D1::ColorF(0.96f, 0.22f, 0.25f, pulse));
@@ -505,7 +633,7 @@ void MenuBar::PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink)
     D2D1_COLOR_F faint = ink;
     faint.a *= 0.45f;
     if (it.key.starts_with(L"#app:"))
-        PaintApp(c, std::stoul(it.key.substr(5)), cx, mid);
+        PaintApp(c, std::stoul(it.key.substr(5)), cx, mid, ink);
     else if (it.key == L"#atrium") // where macOS has its apple: the name, in bold
         c.Text(L"Atrium", all, kTextPx, ink, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     else if (it.key == L"#settings")

@@ -115,6 +115,7 @@ public:
     std::vector<D2D1_RECT_F> TextRange(const std::wstring& s, D2D1_RECT_F r, float size, DWRITE_FONT_WEIGHT w, size_t from, size_t to);
     // An icon by a stable cache key; `image` is only read the first time.
     void Image(const std::wstring& key, const IconImage& image, D2D1_RECT_F r, float opacity = 1);
+    void ImageMask(const std::wstring& key, const IconImage& mask, D2D1_RECT_F r, D2D1_COLOR_F color);
     void ImageCircle(const std::wstring& key, const IconImage& image, D2D1_RECT_F r);
     // Part of an image (`source`, px of the image) drawn onto the quadrilateral `quad` (DIP: its corners
     // for the source's top left, top right, bottom right, bottom left), cached as Image caches it.

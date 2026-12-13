@@ -1141,6 +1141,8 @@
   "Hide app names in Launchpad": "在启动台中隐藏应用名称",
   "Menu bar": "菜单栏",
   "Menu bar style": "菜单栏样式",
+  "Monochrome icons": "单色图标",
+  "Turn off to keep the original colors of app icons on the right side of the menu bar.": "关闭后，菜单栏右侧的应用图标保留原色。",
   "Transparent": "透明",
   "Control centre": "控制中心",
   "Date and time": "日期和时间",

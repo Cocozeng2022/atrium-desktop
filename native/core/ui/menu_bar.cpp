@@ -132,8 +132,15 @@ bool MenuBar::SetDisplayOverride(std::wstring display)
     return true;
 }
 
-void MenuBar::Apply(bool on, MenuBarStyle style, const std::vector<std::wstring>& items, const std::vector<PinnedApp>& apps)
+void MenuBar::Apply(bool on, MenuBarStyle style, const std::vector<std::wstring>& items, const std::vector<PinnedApp>& apps, bool monochrome)
 {
+    const bool iconsChanged = monochrome_ != monochrome;
+    if (iconsChanged) {
+        monochrome_ = monochrome;
+        // Invalidate the slot contents, keeping app identities and the shell images already loaded.
+        for (auto& cache : slotBitmapCache_)
+            cache = {};
+    }
     const bool appsChanged = apps != apps_;
     const bool changed = style != style_ || items != shownItems_ || appsChanged;
     style_ = style;
@@ -156,6 +163,8 @@ void MenuBar::Apply(bool on, MenuBarStyle style, const std::vector<std::wstring>
         if (on && changed) {
             UpdateSources();
             ApplyBackdrop();
+        }
+        if (on && (changed || iconsChanged)) {
             Layout();
             surface_.Invalidate();
         }
@@ -245,7 +254,7 @@ void MenuBar::LoadAppIcons()
     auto job = std::make_unique<IconJob>();
     job->gen = iconGen_;
     job->hwnd = hwnd;
-    job->px = std::max(96, int(std::lround(kMarkH * scale_)));
+    job->px = std::max(96, int(std::lround(kAppH * scale_)));
     job->names.reserve(apps_.size());
     for (const PinnedApp& app : apps_)
         job->names.push_back(!app.path.empty() ? app.path : L"shell:AppsFolder\\" + app.aumid);
@@ -390,6 +399,8 @@ void MenuBar::Place(bool reRegister)
     scale_ = PopupScale(mi.rcMonitor);
     rect_ = RECT{mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.top + LONG(std::lround(kHeight * scale_))};
     if (scale_ != prevScale && !apps_.empty()) {
+        for (auto& cache : slotBitmapCache_)
+            cache = {};
         ++iconGen_;
         appIcons_.assign(apps_.size(), IconImage{});
         LoadAppIcons();

@@ -172,6 +172,41 @@ TEST(MenuBarInteractionTest, StatusSpacingFollowsVisibleBoundsAcrossScales)
     }
 }
 
+TEST(MenuBarInteractionTest, TemplateRemovesTileKeepsInteriorAndSource)
+{
+    // White ring on a green tile. Its middle must still show the glass.
+    std::vector<uint8_t> pixels(16 * 16 * 4, 255);
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x)
+            if (x < 3 || y < 4 || x >= 13 || y >= 12 || (x >= 6 && x < 10 && y >= 6 && y < 10))
+                pixels[(y * 16 + x) * 4] = pixels[(y * 16 + x) * 4 + 2] = 0;
+    const IconImage source(16, 16, pixels);
+    const IconImage mask = MenuBarMask(source);
+    EXPECT_EQ(source.Bytes(), pixels);
+    ASSERT_EQ(mask.width, 10);
+    ASSERT_EQ(mask.height, 8);
+    EXPECT_EQ(mask.Bytes()[3], 255);
+    EXPECT_EQ(mask.Bytes()[(4 * 10 + 5) * 4 + 3], 0);
+}
+
+TEST(MenuBarInteractionTest, TemplatePreservesSilhouettesAndTrimsPadding)
+{
+    EXPECT_TRUE(MenuBarMask({}).Empty());
+    EXPECT_TRUE(MenuBarMask(IconImage(16, 16, std::vector<uint8_t>(16 * 16 * 4))).Empty());
+    const IconImage white(8, 8, std::vector<uint8_t>(8 * 8 * 4, 255));
+    const auto solid = MenuBarMask(white);
+    ASSERT_FALSE(solid.Empty());
+    EXPECT_EQ(solid.Bytes()[3], 255);
+    std::vector<uint8_t> p(16 * 16 * 4);
+    for (int i = 4; i < 12; ++i)
+        p[(i * 16 + i) * 4 + 3] = 255;
+    const auto diagonal = MenuBarMask(IconImage(16, 16, std::move(p)));
+    ASSERT_EQ(diagonal.width, 8);
+    ASSERT_EQ(diagonal.height, 8);
+    EXPECT_EQ(diagonal.Bytes()[3], 255);
+    EXPECT_EQ(diagonal.Bytes()[7], 0);
+}
+
 TEST(MenuBarInteractionTest, LeftClickSurvivesReleaseCaptureSynchronously)
 {
     MenuBar bar(GetModuleHandleW(nullptr));

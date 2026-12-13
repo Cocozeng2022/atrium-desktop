@@ -329,7 +329,7 @@ void SyncMenuBars(const Settings& settings, bool refresh)
         return true;
     });
     for (const auto& bar : retired)
-        bar->Apply(false, style, settings.menuBarItems, settings.menuBarApps);
+        bar->Apply(false, style, settings.menuBarItems, settings.menuBarApps, settings.menuBarMonochrome);
     retired.clear();
     if (closeActive)
         CloseBarPopups();
@@ -342,7 +342,7 @@ void SyncMenuBars(const Settings& settings, bool refresh)
     auto items = settings.menuBarItems;
     if (!settings.spotlight)
         std::erase(items, L"spotlight");
-    g_app.menuBar->Apply(on, style, items, settings.menuBarApps);
+    g_app.menuBar->Apply(on, style, items, settings.menuBarApps, settings.menuBarMonochrome);
     if (!on && g_app.activeMenuBar == g_app.menuBar.get())
         g_app.activeMenuBar = nullptr;
 
@@ -368,7 +368,7 @@ void SyncMenuBars(const Settings& settings, bool refresh)
         bar->SetWeatherLocation(weatherLoc);
         if (refresh)
             bar->RefreshDisplays();
-        bar->Apply(on, style, items, settings.menuBarApps);
+        bar->Apply(on, style, items, settings.menuBarApps, settings.menuBarMonochrome);
     }
 }
 

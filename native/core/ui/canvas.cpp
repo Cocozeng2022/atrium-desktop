@@ -437,6 +437,20 @@ void Canvas::Image(const std::wstring& key, const IconImage& image, D2D1_RECT_F 
         d2d_->DrawBitmap(b, Px(r), opacity * alpha_, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
 }
 
+void Canvas::ImageMask(const std::wstring& key, const IconImage& mask, D2D1_RECT_F r, D2D1_COLOR_F color)
+{
+    auto* bitmap = Bitmap(key, mask);
+    D2D1_COLOR_F unused;
+    auto* brush = Brush(InkAt(r, color, unused));
+    if (!bitmap || !brush)
+        return;
+    const auto aa = d2d_->GetAntialiasMode();
+    const auto px = Px(r);
+    d2d_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+    d2d_->FillOpacityMask(bitmap, brush, &px, nullptr);
+    d2d_->SetAntialiasMode(aa);
+}
+
 void Canvas::ImagePerspective(const std::wstring& key, const IconImage& image, D2D1_RECT_F r, const D2D1_MATRIX_4X4_F& perspective, float opacity)
 {
     if (ID2D1Bitmap* b = Bitmap(key, image)) {

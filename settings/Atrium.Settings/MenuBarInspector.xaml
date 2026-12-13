@@ -25,6 +25,8 @@
                                  Style="{StaticResource SegmentStyle}" />
                 </local:SegmentTrack>
             </StackPanel>
+            <local:ToggleTile x:Name="MenuBarMonochrome" x:FieldModifier="internal" Title="Monochrome icons" SwitchName="Monochrome icons" Flat="True"
+                              Note="Turn off to keep the original colors of app icons on the right side of the menu bar." />
         </StackPanel>
         <StackPanel x:Name="MenuBarItemTiles" x:FieldModifier="internal">
             <TextBlock Text="Show on the menu bar" Style="{StaticResource SectionStyle}" />
