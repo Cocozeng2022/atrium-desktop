@@ -8,7 +8,7 @@
     <!-- Three columns (DESIGN.md §8): the sidebar on the window's material; the workspace (live preview,
          the page's main choices) scrolling on its own; the inspector (the page's other parameters) on the right,
          scrolling on its own. A narrow window folds the inspector under the workspace (OnContentSizeChanged). -->
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FocusSettingsSearch" />
         </Grid.KeyboardAccelerators>
@@ -41,11 +41,48 @@
              list keeps clear (MainWindow.xaml.cs); the mask grows with the footer. -->
         <Grid Grid.Row="1" Padding="12,16,12,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-            <AutoSuggestBox x:Name="SettingsSearch" local:ContinuousCorners.Exclude="True" Margin="2,1,6,14" CornerRadius="15" QueryIcon="Find"
-                            Background="{ThemeResource CardBrush}" BorderBrush="{ThemeResource SeparatorBrush}"
-                            MaxSuggestionListHeight="320" UpdateTextOnSelect="False"
-                            TextChanged="OnSettingsSearchChanged" QuerySubmitted="OnSettingsQuery" />
+            <Border x:Name="SettingsSearchChrome" Margin="0,0,12,12" CornerRadius="16" MinHeight="34"
+                    Background="{ThemeResource CardBrush}" local:ContinuousCorners.Paint="{ThemeResource CardBrush}"
+                    BorderBrush="{ThemeResource CardStrokeBrush}" local:ContinuousCorners.Edge="{ThemeResource CardStrokeBrush}"
+                    BorderThickness="1" local:ContinuousCorners.Enabled="True">
+                <Grid ColumnSpacing="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE721;" FontSize="13" Margin="12,0,0,0"
+                              Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <TextBox x:Name="SettingsSearch" Grid.Column="1" FontSize="13.5" MinHeight="32" Padding="8,6,8,6"
+                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0" CornerRadius="16"
+                             VerticalContentAlignment="Center"
+                             ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             TextChanged="OnSettingsSearchChanged" KeyDown="OnSettingsSearchKeyDown">
+                        <TextBox.Resources>
+                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="Transparent" />
+                            <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                        </TextBox.Resources>
+                    </TextBox>
+                </Grid>
+            </Border>
             <Grid x:Name="NavHost" Grid.Row="1">
+                <ScrollViewer x:Name="SettingsSearchScroll" Visibility="Collapsed" Padding="0,0,12,72"
+                              HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="2">
+                        <StackPanel x:Name="SettingsSearchList" Spacing="2" />
+                        <TextBlock x:Name="SettingsSearchEmpty" Style="{StaticResource RowNoteStyle}"
+                                   HorizontalAlignment="Center" Margin="8,18" Visibility="Collapsed" />
+                    </StackPanel>
+                </ScrollViewer>
                 <ListView x:Name="Nav" SelectionMode="Single" SelectionChanged="OnNavChanged" Padding="0,0,12,0"
                           AutomationProperties.Name="Navigation" ItemContainerStyle="{StaticResource NavItemStyle}">
                     <!-- Sections: the glass and its shape; the bar's features in the bar's order, left to right (Launchpad,

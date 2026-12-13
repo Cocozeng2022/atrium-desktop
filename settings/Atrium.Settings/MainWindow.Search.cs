@@ -2,18 +2,34 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.System;
 
 namespace Atrium.Settings;
 
 public sealed partial class MainWindow
 {
-    private sealed record SettingLink(int Page, FrameworkElement Target, string Title, string Path);
+    private sealed record SettingLink(int Page, FrameworkElement Target, string Title, string PageTitle, string Path);
     private readonly List<SettingLink> _settingsIndex = [];
     private SettingLink[] _matches = [];
+    private int _searchSelected = -1;
+
+    private Brush SearchBrush(string key)
+    {
+        var res = Application.Current.Resources;
+        string theme = RootGrid.ActualTheme == ElementTheme.Dark ? "Dark" : "Light";
+        if (res.ThemeDictionaries.TryGetValue(theme, out object? dict) && dict is ResourceDictionary rd &&
+            rd.TryGetValue(key, out object? themed) && themed is Brush tb)
+        {
+            return tb;
+        }
+        return (Brush)res[key];
+    }
 
     private void FocusSettingsSearch(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = SettingsSearch.Focus(FocusState.Keyboard);
+        if (SettingsSearch.Text.Length > 0) SettingsSearch.SelectAll();
     }
 
     // Read the logical children once. Collapsed pages do not always have a visual tree yet.
@@ -29,7 +45,7 @@ public sealed partial class MainWindow
             string title = Loc.T(key);
             string path = title == pages[page] ? title : $"{title}  ·  {pages[page]}";
             if (_settingsIndex.Any(x => x.Path == path)) return;
-            _settingsIndex.Add(new(page, element, title, path));
+            _settingsIndex.Add(new(page, element, title, pages[page], path));
         }
         void Visit(int page, FrameworkElement e)
         {
@@ -64,21 +80,144 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnSettingsSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    private void OnSettingsSearchChanged(object sender, TextChangedEventArgs args)
     {
-        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
-        string query = sender.Text.Trim();
+        string query = SettingsSearch.Text.Trim();
         if (query.Length == 0)
         {
-            _matches = [];
-            sender.ItemsSource = null;
-            sender.IsSuggestionListOpen = false;
+            CloseSettingsSearch(clearText: false);
             return;
         }
         _matches = FindSettings(query);
-        string[] results = _matches.Length == 0 ? [Loc.T("No matching settings")] : [.. _matches.Select(x => x.Path)];
-        sender.ItemsSource = results;
-        sender.IsSuggestionListOpen = true;
+        _searchSelected = _matches.Length > 0 ? 0 : -1;
+        RenderSettingsSearchResults();
+        Nav.Visibility = Visibility.Collapsed;
+        SettingsSearchScroll.Visibility = Visibility.Visible;
+    }
+
+    private void OnSettingsSearchKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape)
+        {
+            CloseSettingsSearch(clearText: true);
+            e.Handled = true;
+            return;
+        }
+        if (_matches.Length == 0) return;
+        if (e.Key == VirtualKey.Down)
+        {
+            _searchSelected = (_searchSelected + 1) % _matches.Length;
+            UpdateSearchSelectionVisuals();
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.Up)
+        {
+            _searchSelected = (_searchSelected - 1 + _matches.Length) % _matches.Length;
+            UpdateSearchSelectionVisuals();
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.Enter)
+        {
+            int idx = _searchSelected >= 0 && _searchSelected < _matches.Length ? _searchSelected : 0;
+            NavigateToSetting(_matches[idx]);
+            e.Handled = true;
+        }
+    }
+
+    private void RenderSettingsSearchResults()
+    {
+        SettingsSearchList.Children.Clear();
+        if (_matches.Length == 0)
+        {
+            SettingsSearchEmpty.Text = Loc.T("No matching settings");
+            SettingsSearchEmpty.Visibility = Visibility.Visible;
+            return;
+        }
+        SettingsSearchEmpty.Visibility = Visibility.Collapsed;
+        for (int i = 0; i < _matches.Length; i++)
+        {
+            int index = i;
+            var hit = _matches[i];
+            var row = new ContinuousSurface
+            {
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(12, 7, 12, 7),
+                MinHeight = 36,
+            };
+            var stack = new StackPanel { Spacing = 1 };
+            stack.Children.Add(new TextBlock
+            {
+                Text = hit.Title,
+                FontSize = 13.5,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            if (hit.Title != hit.PageTitle)
+            {
+                stack.Children.Add(new TextBlock
+                {
+                    Text = hit.PageTitle,
+                    FontSize = 11.5,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                });
+            }
+            row.Children.Add(stack);
+            row.PointerEntered += (_, _) =>
+            {
+                _searchSelected = index;
+                UpdateSearchSelectionVisuals();
+            };
+            row.PointerPressed += (_, ev) =>
+            {
+                ev.Handled = true;
+                NavigateToSetting(hit);
+            };
+            SettingsSearchList.Children.Add(row);
+        }
+        UpdateSearchSelectionVisuals();
+        SettingsSearchScroll.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    private void UpdateSearchSelectionVisuals()
+    {
+        var selectedFill = SearchBrush("HoverBrush");
+        var ink = SearchBrush("InkBrush");
+        var sub = SearchBrush("InkSecondaryBrush");
+        var transparent = SearchBrush("TransparentBrush");
+        for (int i = 0; i < SettingsSearchList.Children.Count; i++)
+        {
+            if (SettingsSearchList.Children[i] is not ContinuousSurface row || row.Children.Count == 0 || row.Children[0] is not StackPanel stack)
+            {
+                continue;
+            }
+            bool selected = i == _searchSelected;
+            row.Paint = selected ? selectedFill : transparent;
+            if (stack.Children.Count > 0 && stack.Children[0] is TextBlock title)
+            {
+                title.Foreground = ink;
+            }
+            if (stack.Children.Count > 1 && stack.Children[1] is TextBlock page)
+            {
+                page.Foreground = sub;
+            }
+            if (selected)
+            {
+                row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+            }
+        }
+    }
+
+    private void CloseSettingsSearch(bool clearText)
+    {
+        SettingsSearchScroll.Visibility = Visibility.Collapsed;
+        Nav.Visibility = Visibility.Visible;
+        _matches = [];
+        _searchSelected = -1;
+        SettingsSearchList.Children.Clear();
+        SettingsSearchEmpty.Visibility = Visibility.Collapsed;
+        if (clearText && SettingsSearch.Text.Length > 0)
+        {
+            SettingsSearch.Text = "";
+        }
     }
 
     private SettingLink[] FindSettings(string query)
@@ -92,14 +231,9 @@ public sealed partial class MainWindow
             .ThenByDescending(x => x.Title.Contains(query, Comparison))];
     }
 
-    private void OnSettingsQuery(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    private void NavigateToSetting(SettingLink hit)
     {
-        var hit = args.ChosenSuggestion is string chosen ? _matches.FirstOrDefault(x => x.Path == chosen) : _matches.FirstOrDefault();
-        if (hit == null) return;
-        sender.IsSuggestionListOpen = false;
-        sender.Text = "";
-        sender.ItemsSource = null;
-        _matches = [];
+        CloseSettingsSearch(clearText: true);
         SelectPage(hit.Page);
         DispatcherQueue.TryEnqueue(() =>
         {
