@@ -55,6 +55,7 @@
     "nearLeave": {"type": "number", "default": 48, "min": 2, "max": 200, "uiMin": 2, "uiMax": 200, "uiScale": 1, "sliderProp": "NearLeave"},
     "autoWidth": {"type": "bool", "default": true},
     "showRunning": {"type": "bool", "default": true},
+    "launchpad": {"type": "bool", "default": true},
     "showLaunchpad": {"type": "bool", "default": true},
     "launchpadMaterial": {"type": "enum", "default": "bar", "values": ["bar", "tint"], "fallback": "bar"},
     "launchpadLayout": {"type": "enum", "default": "window", "values": ["window", "fullscreen"], "fallback": "window"},

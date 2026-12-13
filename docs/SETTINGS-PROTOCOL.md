@@ -67,10 +67,11 @@
 | `nearLeave` | number | 2–200 | 48 | 触发区：已响应后指针退到多远（DIP）才收回；与 `nearEnter` 各自独立，可以小于它 |
 | `autoWidth` | bool | | true | 宽度随内容伸缩，最大不超过所在屏幕的工作区宽度；关闭时固定为 `width` |
 | `showRunning` | bool | | true | 显示未固定但正在运行的应用 |
-| `showLaunchpad` | bool | | true | 开始徽标旁的启动台入口 |
+| `launchpad` | bool | | true | 启动台（仿 macOS Launchpad）：分屏展示所有应用与分组；关闭时任务栏入口与快捷键均停用，保留各自偏好 |
+| `showLaunchpad` | bool | | true | 在任务栏显示启动台入口（开始徽标旁）。`launchpad` 总开关关闭时，任务栏入口和快捷键均停用，保留各自偏好 |
 | `launchpadMaterial` | string | `bar` / `tint` | `bar` | 启动台的样子：玻璃（`materialLaunchpad`，没有时为全局材质），或同一块玻璃上加一层黑色蒙版（原色） |
 | `launchpadLayout` | string | `window` / `fullscreen` | `window` | 启动台的样子：屏幕中间的一个窗口；或像 macOS 那样铺满整个屏幕（跟随任务栏时是一层模糊桌面的玻璃，原色时再加黑色蒙版），图标更大 |
-| `launchpadShortcut` | string | `alt+backquote`（Alt+`，Esc 下面那个键）/ `alt+l` / `off` | `alt+backquote` | 打开（再按一次关闭）启动台的快捷键，在指针所在的显示器上打开；两个都是两键组合，不和 Windows、中文输入法和聚焦搜索（Alt+Space / Ctrl+Space）的快捷键重叠（日文输入法在美式键盘上用 Alt+` 切换全半角，这时可改用 Alt+L）；`off` 时只能从任务栏的启动台图标打开 |
+| `launchpadShortcut` | string | `alt+backquote`（Alt+`，Esc 下面那个键）/ `alt+l` / `off` | `alt+backquote` | 开启启动台后，打开（再按一次关闭）启动台的快捷键可独立于任务栏图标使用，在指针所在的显示器上打开；两个都是两键组合，不和 Windows、中文输入法和聚焦搜索（Alt+Space / Ctrl+Space）的快捷键重叠（日文输入法在美式键盘上用 Alt+` 切换全半角，这时可改用 Alt+L）；`off` 仅关闭快捷键 |
 | `launchpadHideLabels` | bool | | false | 隐藏启动台图标下方的应用和文件夹名称（悬停时在浮标中显示） |
 | `spotlight` | bool | | true | 聚焦搜索（仿 macOS Spotlight）：屏幕上方一条玻璃搜索框，输入即可找到应用、Windows 设置与工具，以及文件和文件夹（个人文件夹；装有增强搜索服务 AtriumIndexer 时为所有本地磁盘，该服务不属于设置项） |
 | `showSpotlight` | bool | | true | 在任务栏显示聚焦搜索。`spotlight` 总开关关闭时，任务栏、菜单栏和快捷键均停用，保留各自偏好。 |

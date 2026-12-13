@@ -168,7 +168,7 @@ void ExtrasHost::Apply(const Settings& s, float radius)
                                96); // read once at a size every scale draws from
     if (!stacksOn_)
         stacks_.Close();
-    launchpadOn_ = s.showLaunchpad;
+    launchpadOn_ = s.launchpad;
     launchpad_.SetTint(s.launchpadMaterial == L"tint");
     launchpad_.SetFullscreen(s.launchpadLayout == L"fullscreen");
     launchpad_.SetHideLabels(s.launchpadHideLabels);

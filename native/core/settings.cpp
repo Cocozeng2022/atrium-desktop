@@ -300,6 +300,7 @@ void ReadExtrasSettingsJson(const json::JsonObject& o, Settings& s)
         if (o.HasKey(k) && o.GetNamedValue(k).ValueType() == json::JsonValueType::String)
             v = std::wstring(o.GetNamedString(k));
     };
+    flag(L"launchpad", s.launchpad);
     flag(L"showLaunchpad", s.showLaunchpad);
     str(L"launchpadMaterial", s.launchpadMaterial);
     str(L"launchpadLayout", s.launchpadLayout);
@@ -460,6 +461,7 @@ void WriteExtrasJson(const json::JsonObject& o, const Settings& s)
 {
     auto flag = [&](const wchar_t* k, bool v) { o.SetNamedValue(k, json::JsonValue::CreateBooleanValue(v)); };
     auto str = [&](const wchar_t* k, const std::wstring& v) { o.SetNamedValue(k, json::JsonValue::CreateStringValue(v)); };
+    flag(L"launchpad", s.launchpad);
     flag(L"showLaunchpad", s.showLaunchpad);
     str(L"launchpadMaterial", s.launchpadMaterial);
     str(L"launchpadLayout", s.launchpadLayout);

@@ -982,6 +982,8 @@
   "File Stacks": "Dosya Yığınları",
   "Launchpad": "Launchpad",
   "Show Launchpad on the taskbar": "Görev çubuğunda Launchpad'i göster",
+  "Turn on Launchpad": "Launchpad'i aç",
+  "Opens every app, page by page, in one large window of glass, as on macOS.": "macOS'teki gibi tüm uygulamaları sayfa sayfa tek bir büyük cam pencerede açar.",
   "An entry next to the start logo opens every app, page by page, in one large window of glass, as on macOS.": "Başlat logosunun yanındaki simge, macOS'teki gibi tüm uygulamaları sayfa sayfa tek bir büyük cam pencerede açar.",
   "Show now playing": "Şimdi çalınıyor bölümünü göster",
   "Right of the status entry, while a music or video app is playing. Its five bars move with the sound.": "Bir müzik veya video uygulaması oynatırken durum öğesinin sağında görünür. Beş çubuğu sesle birlikte hareket eder.",

@@ -25,7 +25,7 @@ public sealed partial class MainWindow
     private ModuleScene? _npScene, _stScene, _lpScene, _spScene;
     private ToggleTile? _npMenuBarSwitch, _spMenuBarSwitch; // MenuBarToggle
     private ToggleTile? _spTaskbarSwitch;
-    private ToggleTile? _launchpadSwitch, _lpHideLabelsSwitch, _npSwitch, _npPausedSwitch, _stSwitch, _spSwitch, _spEnhancedSwitch;
+    private ToggleTile? _lpSwitch, _launchpadSwitch, _lpHideLabelsSwitch, _npSwitch, _npPausedSwitch, _stSwitch, _spSwitch, _spEnhancedSwitch;
     private TextBlock? _spEnhancedState;
     private Button? _spEnhancedUpdate;
     private bool _spEnhancedBusy;
@@ -79,8 +79,9 @@ public sealed partial class MainWindow
         _stMain.Children.Add(BuildStacksGroup(isFile: false));
         _stMain.Children.Add(BuildStacksGroup(isFile: true));
         _npMain.Children.Add(BuildPlayers());
-        _launchpadSwitch = Toggle("Show on the taskbar", "Show Launchpad on the taskbar",
-            "An entry next to the start logo opens every app, page by page, in one large window of glass, as on macOS.", (s, on) => s.ShowLaunchpad = on);
+        _lpSwitch = Toggle("Turn on Launchpad", "Turn on Launchpad",
+            "Opens every app, page by page, in one large window of glass, as on macOS.", (s, on) => s.Launchpad = on);
+        _launchpadSwitch = Toggle("Show on the taskbar", "Show Launchpad on the taskbar", "", (s, on) => s.ShowLaunchpad = on);
         _lpHideLabelsSwitch = Toggle("Hide app names", "Hide app names in Launchpad", "", (s, on) => s.LaunchpadHideLabels = on);
         _lpMaterial = Segments("launchpadmaterial", [("Glass", "bar"), ("Original color", "tint")],
             tag => CurrentSettings.LaunchpadMaterial = tag);
@@ -88,7 +89,7 @@ public sealed partial class MainWindow
             tag => CurrentSettings.LaunchpadLayout = tag);
         _lpShortcut = Segments("launchpadshortcut", [("Alt+`", "alt+backquote"), ("Alt+L", "alt+l"), ("Off", "off")],
             tag => CurrentSettings.LaunchpadShortcut = tag);
-        _lpSide = Side("Launchpad", _launchpadSwitch, _lpHideLabelsSwitch, Row("Keyboard shortcut", _lpShortcut), Row("Display mode", _lpLayout),
+        _lpSide = Side("Launchpad", _lpSwitch, _launchpadSwitch, _lpHideLabelsSwitch, Row("Keyboard shortcut", _lpShortcut), Row("Display mode", _lpLayout),
             Row("Material", _lpMaterial));
         InspectorStack.Children.Add(_npSide);
         InspectorStack.Children.Add(_stSide);
@@ -364,6 +365,7 @@ public sealed partial class MainWindow
         _spTaskbarSwitch?.IsOn = s.ShowSpotlight;
         Check(_spShortcut, s.SpotlightShortcut is "ctrl+space" or "off" ? s.SpotlightShortcut : "alt+space");
         ShowEnhancedSearch();
+        _lpSwitch?.IsOn = s.Launchpad;
         _launchpadSwitch?.IsOn = s.ShowLaunchpad;
         _lpHideLabelsSwitch?.IsOn = s.LaunchpadHideLabels;
         Check(_lpLayout, s.LaunchpadLayout == "fullscreen" ? "fullscreen" : "window");

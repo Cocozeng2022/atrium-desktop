@@ -46,6 +46,16 @@ foreach (string shortcut in new[] { "alt+space", "ctrl+space", "off" })
     Require(restored.Spotlight && !restored.SpotlightOnTaskbar && restored.SpotlightShortcut == shortcut,
         "Hiding the Spotlight taskbar icon must preserve the shortcut.");
 }
+var disabledLaunchpad = BarSettings.FromJson(new JsonObject { ["launchpad"] = false }, new());
+Require(!disabledLaunchpad.Launchpad && disabledLaunchpad.ShowLaunchpad && !disabledLaunchpad.LaunchpadOnTaskbar,
+    "Disabling Launchpad must hide its taskbar entry while preserving the taskbar preference.");
+foreach (string shortcut in new[] { "alt+backquote", "alt+l", "off" })
+{
+    var lp = new BarSettings { Launchpad = true, ShowLaunchpad = false, LaunchpadShortcut = shortcut };
+    var restored = BarSettings.FromJson(lp.ToJson(), new());
+    Require(restored.Launchpad && !restored.LaunchpadOnTaskbar && restored.LaunchpadShortcut == shortcut,
+        "Hiding the Launchpad taskbar icon must preserve the shortcut.");
+}
 Require(new BarSettings().ImeStatus, "The input method status is on by default.");
 var imeOff = BarSettings.FromJson(JsonNode.Parse("""{"imeStatus":false}""")!.AsObject(), new());
 Require(!imeOff.ImeStatus && !new BarSettings().SameAs(imeOff) && !BarSettings.FromJson(imeOff.ToJson(), new()).ImeStatus,
@@ -360,7 +370,8 @@ Require(new PinnedApp("Explorer", "", "", "Microsoft.Windows.Explorer").AllowsMu
     Require(stackFiles.FolderStackFiles.SequenceEqual([@"C:\Docs\Plan.pdf", @"D:\Notes.txt"]),
         "Folder stack files must deduplicate paths case-insensitively.");
     var extrasDefault = new BarSettings();
-    Require(extrasDefault.ShowLaunchpad && extrasDefault.LaunchpadMaterial == "bar" &&
+    Require(extrasDefault.Launchpad && extrasDefault.ShowLaunchpad && extrasDefault.LaunchpadOnTaskbar &&
+            extrasDefault.LaunchpadMaterial == "bar" &&
             extrasDefault.LaunchpadLayout == "window" && !extrasDefault.LaunchpadHideLabels &&
             extrasDefault.ShowNowPlaying && extrasDefault.NowPlayingShowPaused &&
             extrasDefault.NowPlayingMotion == "normal" && extrasDefault.NowPlayingRhythm == "live" && extrasDefault.NowPlayingAppMode == "all" &&
@@ -370,6 +381,7 @@ Require(new PinnedApp("Explorer", "", "", "Microsoft.Windows.Explorer").AllowsMu
         "Extras settings must have expected defaults.");
     var extrasCustom = new BarSettings
     {
+        Launchpad = false,
         ShowLaunchpad = false,
         LaunchpadMaterial = "tint",
         LaunchpadLayout = "fullscreen",
@@ -400,7 +412,7 @@ Require(new PinnedApp("Explorer", "", "", "Microsoft.Windows.Explorer").AllowsMu
         "null must return a surface to the global material; a patch without its key must keep it.");
     foreach (var edit in new Action<BarSettings>[]
     {
-        s => s.ShowLaunchpad = false, s => s.LaunchpadMaterial = "tint", s => s.LaunchpadLayout = "fullscreen",
+        s => s.Launchpad = false, s => s.ShowLaunchpad = false, s => s.LaunchpadMaterial = "tint", s => s.LaunchpadLayout = "fullscreen",
         s => s.LaunchpadHideLabels = true,
         s => s.ShowNowPlaying = false, s => s.NowPlayingShowPaused = false,
         s => s.NowPlayingMotion = "subtle", s => s.NowPlayingRhythm = "loop", s => s.NowPlayingAppMode = "allow",

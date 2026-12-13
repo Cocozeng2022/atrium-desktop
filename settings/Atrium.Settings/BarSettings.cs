@@ -75,7 +75,9 @@ internal sealed partial class BarSettings
     public bool ShowNotifications { get; set; } = true;
     public bool ShowDesktop { get; set; }              // the Show Desktop slot at the bar's right end
     public bool ShowRunning { get; set; } = true;
+    public bool Launchpad { get; set; } = true;
     public bool ShowLaunchpad { get; set; } = true;
+    public bool LaunchpadOnTaskbar => Launchpad && ShowLaunchpad;
     public string LaunchpadMaterial { get; set; } = "bar"; // bar | tint
     public string LaunchpadLayout { get; set; } = "window"; // window | fullscreen
     public string LaunchpadShortcut { get; set; } = "alt+backquote"; // alt+backquote (Alt+`) | alt+l | off
@@ -288,7 +290,7 @@ internal sealed partial class BarSettings
         StartStatus == o.StartStatus && StartCentered == o.StartCentered && StartWithBar == o.StartWithBar &&
         StartHideLabels == o.StartHideLabels && StartSize == o.StartSize && StartIcon == o.StartIcon &&
         ShowStatus == o.ShowStatus && ShowNotifications == o.ShowNotifications && ShowDesktop == o.ShowDesktop &&
-        ShowRunning == o.ShowRunning && ShowLaunchpad == o.ShowLaunchpad &&
+        ShowRunning == o.ShowRunning && Launchpad == o.Launchpad && ShowLaunchpad == o.ShowLaunchpad &&
         LaunchpadMaterial == o.LaunchpadMaterial && LaunchpadLayout == o.LaunchpadLayout &&
         LaunchpadShortcut == o.LaunchpadShortcut && LaunchpadHideLabels == o.LaunchpadHideLabels &&
         Spotlight == o.Spotlight && ShowSpotlight == o.ShowSpotlight && SpotlightShortcut == o.SpotlightShortcut &&

@@ -95,7 +95,9 @@ struct Settings {
     bool showNotifications = true;
     bool showDesktop = false;        // the Show Desktop slot at the bar's right end
     bool showRunning = true;
+    bool launchpad = true;
     bool showLaunchpad = true;       // the Launchpad entry next to the start logo
+    bool LaunchpadOnTaskbar() const { return launchpad && showLaunchpad; }
     std::wstring launchpadMaterial = L"bar"; // bar: the bar's glass | tint: the glass under a black veil
     std::wstring launchpadShortcut = L"alt+backquote"; // alt+backquote (Alt+`) | alt+l | off: what opens it from the keyboard
     std::wstring launchpadLayout = L"window"; // window: a window in the middle | fullscreen: the whole screen, as macOS

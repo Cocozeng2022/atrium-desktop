@@ -982,6 +982,8 @@
   "File Stacks": "文件堆栈",
   "Launchpad": "启动台",
   "Show Launchpad on the taskbar": "在任务栏显示启动台",
+  "Turn on Launchpad": "开启启动台",
+  "Opens every app, page by page, in one large window of glass, as on macOS.": "在一个大的玻璃窗口里按页列出所有应用，和 macOS 一样。",
   "An entry next to the start logo opens every app, page by page, in one large window of glass, as on macOS.": "开始按钮右边的入口：在一个大的玻璃窗口里按页列出所有应用，和 macOS 一样。",
   "Show now playing": "显示正在播放",
   "Right of the status entry, while a music or video app is playing. Its five bars move with the sound.": "在状态栏右侧，音乐或视频应用播放时出现，五条律动线随声音跳动。",

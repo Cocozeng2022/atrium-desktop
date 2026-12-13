@@ -73,7 +73,7 @@ public sealed partial class MainWindow
             }
         }
 
-        protected override bool IsOpen => M.CurrentSettings.ShowLaunchpad || OnMaterialPage;
+        protected override bool IsOpen => M.CurrentSettings.Launchpad || OnMaterialPage;
         protected override MaterialSurface Surface => MaterialSurface.Launchpad;
         protected override Size PopupSize => new(CW, CH);
         protected override Vector2 Anchor => new(
