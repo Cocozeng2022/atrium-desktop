@@ -250,6 +250,11 @@ void ConfigureMenuBar(MenuBar& bar)
         g_app.control->SetWeather(bar.CurrentWeather());
         TogglePanel(*g_app.control, bar, [&] { g_app.control->Open(anchor, strip, ControlCenter::Panel::Weather); });
     };
+    bar.onNetSpeed = [&bar](RECT anchor, RECT strip) {
+        if (g_app.menuBar)
+            g_app.control->SetNetwork(g_app.menuBar->CurrentNetwork());
+        TogglePanel(*g_app.control, bar, [&] { g_app.control->Open(anchor, strip, ControlCenter::Panel::Network); });
+    };
     if (bar.OwnsSources()) {
         bar.onWeatherChanged = [](const Weather& weather) {
             g_app.control->SetWeather(weather);
@@ -263,6 +268,10 @@ void ConfigureMenuBar(MenuBar& bar)
         bar.onNetSpeedChanged = [](const MenuBarNetSpeed& speed) {
             for (const auto& secondary : g_app.secondaryMenuBars)
                 secondary->SetNetSpeed(speed);
+        };
+        bar.onNetSampled = [] {
+            if (g_app.control && g_app.control->Visible() && g_app.menuBar)
+                g_app.control->SetNetwork(g_app.menuBar->CurrentNetwork());
         };
         bar.onSysMonChanged = [](const MenuBarSysMon& usage) {
             for (const auto& secondary : g_app.secondaryMenuBars)

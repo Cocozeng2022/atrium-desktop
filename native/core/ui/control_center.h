@@ -17,6 +17,7 @@
 #include "motion.h"
 #include "shell/audio_devices.h"
 #include "shell/monitor_brightness.h"
+#include "shell/network_monitor.h"
 #include "shell/projection.h"
 #include "shell/radios.h"
 #include "shell/system_status.h"
@@ -51,9 +52,9 @@ public:
     ControlCenter(const ControlCenter&) = delete;
     ControlCenter& operator=(const ControlCenter&) = delete;
 
-    // What opens: the whole centre, or one of its pages alone (the menu bar's Wi-Fi, Bluetooth and
-    // weather entries), which then has no way back to the rest: Esc and its header close it.
-    enum class Panel { All, Wifi, Bluetooth, Weather };
+    // What opens: the whole centre, or one of its pages alone (the menu bar's Wi-Fi, Bluetooth,
+    // weather and network entries), which then has no way back to the rest: Esc and its header close it.
+    enum class Panel { All, Wifi, Bluetooth, Weather, Network };
     // anchor: the status ring on screen; bar: the bar's glass shape.
     void Open(RECT anchor, RECT bar, Panel panel = Panel::All);
     void Close();
@@ -68,6 +69,8 @@ public:
     void SetStatus(const SystemStatus& status);
     // The weather the menu bar shows, for the weather page.
     void SetWeather(const Weather& weather);
+    // Live network throughput and 60-second history, for the menu bar's network speed page.
+    void SetNetwork(const NetworkSnapshot& net);
     // Windows reported the built-in screen's brightness (keys, quick settings).
     void BrightnessChanged(int percent);
     // An app session changed outside this panel (for example a taskbar gesture).
@@ -88,7 +91,7 @@ public:
 
 private:
     friend struct ControlCenterAudioProbe;
-    enum class Page { Main, Wifi, Bluetooth, Sound, Cast, Displays, Weather };
+    enum class Page { Main, Wifi, Bluetooth, Sound, Cast, Displays, Weather, Network };
     struct Hit {
         D2D1_RECT_F rect;
         std::wstring id;
@@ -101,6 +104,8 @@ private:
     // The weather page: the temperature now, the next hours, a row a day.
     static constexpr float kNowH = 84, kHoursH = 74, kDayH = 32;
     static constexpr int kDays = 5;
+    // The menu bar's network speed card (matching the medium Network widget body).
+    static constexpr float kNetBodyH = 136, kNetEmptyH = 88;
     // Every page's list shows at most kListRows rows; more scroll within (PaintList).
     static constexpr int kListRows = 6;
     enum class List { Wifi, Bluetooth, Outputs, Apps, Displays, BrightDisplays, Count };
@@ -170,6 +175,7 @@ private:
     void PaintWeatherNow(Canvas& c, const Theme& t, float y);
     void PaintWeatherHours(Canvas& c, const Theme& t, float y);
     void PaintWeatherDays(Canvas& c, const Theme& t, float y);
+    void PaintNetwork(Canvas& c, const Theme& t, D2D1_RECT_F card);
     void PaintSound(Canvas& c, const Theme& t, D2D1_RECT_F card);
     void PaintSoundOutputRow(Canvas& c, const Theme& t, const AudioOutput& o, int idx, float w, float y);
     void PaintSoundAppRow(Canvas& c, const Theme& t, const AudioApp& a, int idx, float w, float y);
@@ -393,6 +399,7 @@ private:
     std::wstring btFailed_;
     std::vector<std::pair<std::wstring, bool>> btDone_; // WM_CC_BT_DONE: each device asked, and whether its driver answered
     Weather weather_;
+    NetworkSnapshot network_;
     Worker fastWorker_, slowWorker_, wifiWorker_, audioWorker_;
 };
 

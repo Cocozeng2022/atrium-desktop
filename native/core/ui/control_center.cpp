@@ -127,6 +127,8 @@ float ControlCenter::PageHeight(Page page) const
         const int days = std::min(int(weather_.days.size()), kDays);
         return kHeader + kNowH + (weather_.hours.empty() ? 0 : kSection + kHoursH) + (days ? kSection + float(days) * kDayH : 0) + kFooter + 6;
     }
+    if (page == Page::Network)
+        return kHeader + (network_.linked ? kNetBodyH : kNetEmptyH) + kFooter + 6;
     if (page == Page::Sound) {
         int outs = std::clamp(int(outputs_.size()), 1, kListRows), apps = std::clamp(int(apps_.size()), 1, kListRows);
         return kHeader + float(outs) * kRowH + kSection + float(apps) * kAppRowH + kFooter + 6;
@@ -194,7 +196,11 @@ void ControlCenter::Open(RECT anchor, RECT bar, Panel panel)
     hoverAnim_.clear();
     ResetLists(Page::Main);
     alone_ = panel != Panel::All;
-    page_ = fromPage_ = panel == Panel::Wifi ? Page::Wifi : panel == Panel::Bluetooth ? Page::Bluetooth : panel == Panel::Weather ? Page::Weather : Page::Main;
+    page_ = fromPage_ = panel == Panel::Wifi      ? Page::Wifi :
+                        panel == Panel::Bluetooth ? Page::Bluetooth :
+                        panel == Panel::Weather   ? Page::Weather :
+                        panel == Panel::Network   ? Page::Network :
+                                                    Page::Main;
     wifiOpen_.clear(), wifiKey_.clear(), wifiError_.clear();
     btFailed_.clear();
     pageMs_ = ClockMs();
@@ -208,7 +214,7 @@ void ControlCenter::Open(RECT anchor, RECT bar, Panel panel)
     if (onChanged)
         onChanged();
     Place();
-    if (panel != Panel::Weather) {
+    if (panel != Panel::Weather && panel != Panel::Network) {
         ReadRadios(true);
         ReadModules();
         ReadAudio(true);            // ready for the sound's page
@@ -248,6 +254,13 @@ void ControlCenter::SetWeather(const Weather& weather)
 {
     weather_ = weather;
     if (surface_.Visible() && page_ == Page::Weather)
+        surface_.Invalidate();
+}
+
+void ControlCenter::SetNetwork(const NetworkSnapshot& net)
+{
+    network_ = net;
+    if (surface_.Visible() && page_ == Page::Network)
         surface_.Invalidate();
 }
 
@@ -525,10 +538,9 @@ void ControlCenter::SetMonitorBrightnessAsync(size_t index, int percent)
 bool ControlCenter::ActivateUri(const std::wstring& id)
 {
     static constexpr std::pair<const wchar_t*, const wchar_t*> kUris[] = {
-        {L"castproject", L"ms-settings:project"},  {L"dispsettings", L"ms-settings:display"},
-        {L"soundsettings", L"ms-settings:sound"},  {L"mixer", L"ms-settings:apps-volume"},
-        {L"netsettings", L"ms-settings:network"},  {L"netlist", L"ms-availablenetworks:"},
-        {L"btsettings", L"ms-settings:bluetooth"}, {L"btadd", L"ms-settings-connectabledevices:devicediscovery"},
+        {L"castproject", L"ms-settings:project"}, {L"dispsettings", L"ms-settings:display"}, {L"soundsettings", L"ms-settings:sound"},
+        {L"mixer", L"ms-settings:apps-volume"},   {L"netsettings", L"ms-settings:network"},  {L"netstatus", L"ms-settings:network-status"},
+        {L"netlist", L"ms-availablenetworks:"},   {L"btsettings", L"ms-settings:bluetooth"}, {L"btadd", L"ms-settings-connectabledevices:devicediscovery"},
         {L"weatherapp", L"bingweather:"},
     };
     for (const auto& [key, uri] : kUris)

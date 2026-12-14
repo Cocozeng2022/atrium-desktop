@@ -912,6 +912,8 @@ bool MenuBar::TimerMessage(WPARAM w)
                 onNetSpeedChanged(netSpeed_);
             surface_.Invalidate();
         }
+        if (onNetSampled)
+            onNetSampled();
         return true;
     }
     if (w == kRemoveRetryTimer) {

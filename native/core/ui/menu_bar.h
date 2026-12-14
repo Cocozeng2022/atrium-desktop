@@ -131,6 +131,7 @@ public:
     bool BtPresent() const { return btPresent_; }
     bool BtOn() const { return btOn_; }
     const MenuBarNetSpeed& CurrentNetSpeed() const { return netSpeed_; }
+    NetworkSnapshot CurrentNetwork() const { return net_.Snapshot(); }
     const MenuBarSysMon& CurrentSysMon() const { return sysMon_; }
     // Now playing (ExtrasHost): whether a player's session shows the entry, its level, and the track.
     void SetMusic(std::shared_ptr<MusicFeed> feed, bool shown, std::wstring tip);
@@ -140,14 +141,15 @@ public:
     RECT BarRect() const { return rect_; }
     RECT EntryRect(const std::wstring& key) const;
 
-    // The control centre, or its Wi-Fi, Bluetooth or weather page alone (the network, Bluetooth and weather entries).
-    std::function<void(RECT anchor, RECT bar)> onControl, onWifi, onBluetooth, onWeather, onClock, onTray, onNowPlaying;
+    // The control centre, or its Wi-Fi, Bluetooth, weather or network page alone.
+    std::function<void(RECT anchor, RECT bar)> onControl, onWifi, onBluetooth, onWeather, onNetSpeed, onClock, onTray, onNowPlaying;
     std::function<void()> onIme, onAtrium, onSettings, onFiles, onSpotlight;
     // The weather the entry shows, and when it changes (the weather page follows it).
     const Weather& CurrentWeather() const { return weather_; }
     std::function<void(const Weather& weather)> onWeatherChanged;
     std::function<void(bool btPresent, bool btOn)> onRadioChanged;
     std::function<void(const MenuBarNetSpeed& speed)> onNetSpeedChanged;
+    std::function<void()> onNetSampled;
     std::function<void(const MenuBarSysMon& usage)> onSysMonChanged;
     std::function<void(const PinnedApp& app)> onApp; // a kept app: to its window, or started
     // A kept app's program (lower case; empty for a packaged app) and package family (lower case).
@@ -207,6 +209,8 @@ private:
     void PaintGroup(Canvas& c, const InkField& field, size_t begin, size_t end, InkFade& fade);
     void PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink);
     void Layout();
+    void LayoutMonitors(float& r);
+    int FindItemIndex(const std::wstring& key) const;
     Label MeasureClock(float size) const;
     Label MeasureLabel(const std::wstring& text, float size) const;
     float ImeSize() const;

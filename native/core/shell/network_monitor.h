@@ -22,6 +22,16 @@ struct NetworkRate {
     float down = 0, up = 0;
 };
 
+// Value snapshot of the link's live rates, totals and last-minute history (used by the menu bar's network card).
+struct NetworkSnapshot {
+    bool linked = false;
+    std::wstring name;
+    double linkMbps = 0;
+    double downBps = 0, upBps = 0;
+    double downBytes = 0, upBytes = 0;
+    std::vector<NetworkRate> history;
+};
+
 class NetworkMonitor {
 public:
     // Read only while a widget shows the link; turning it off makes the next sample a new
@@ -44,6 +54,7 @@ public:
     double DownBytes() const { return downBytes_; } // since the widget first read the link
     double UpBytes() const { return upBytes_; }
     const std::vector<NetworkRate>& History() const { return history_; }
+    NetworkSnapshot Snapshot() const { return {linked_, name_, linkMbps_, down_, up_, downBytes_, upBytes_, history_}; }
 
 private:
     struct Traffic {

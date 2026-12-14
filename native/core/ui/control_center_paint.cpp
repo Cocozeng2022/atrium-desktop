@@ -123,6 +123,8 @@ void ControlCenter::PaintPage(Canvas& c, const Theme& t, Page page)
         PaintDisplays(c, t, card);
     else if (page == Page::Weather)
         PaintWeather(c, t, card);
+    else if (page == Page::Network)
+        PaintNetwork(c, t, card);
     else
         PaintCast(c, t, card);
 }

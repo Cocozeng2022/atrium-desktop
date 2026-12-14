@@ -627,17 +627,17 @@ void GraphLine(Canvas& c, const std::vector<NetworkRate>& h, bool out, float l, 
 
 // A rate: its arrow, then the value at `font` with the unit on the same baseline. MiSans' line
 // box is 1.326 em and its baseline 1.044 em down, so the unit is centred that much lower.
-void PaintRateLine(Canvas& c, const Pal& p, float fw, float pad, float top, float bottom, double bps, bool out, float arrow, float font, float unitSize,
-                   D2D1_COLOR_F seriesInk)
+void PaintRateLine(Canvas& c, D2D1_COLOR_F textInk, D2D1_COLOR_F subInk, float left, float right, float top, float bottom, double bps, bool out, float arrow,
+                   float font, float unitSize, D2D1_COLOR_F seriesInk)
 {
     std::wstring value, unit;
     RateParts(bps, value, unit);
-    const float cy = (top + bottom) / 2, x0 = pad + 2;
+    const float cy = (top + bottom) / 2, x0 = left + 2;
     RateArrow(c, x0 + arrow, cy, arrow, !out, seriesInk);
     const float x = x0 + 2 * arrow + 9;
-    c.Text(value, D2D1::RectF(x, top, fw - pad, bottom), font, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(value, D2D1::RectF(x, top, right, bottom), font, textInk, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     const float tw = c.TextWidth(value, font, DWRITE_FONT_WEIGHT_SEMI_BOLD), shift = 0.381f * (font - unitSize);
-    c.Text(unit, D2D1::RectF(x + tw + 4, top + shift, x + tw + 4 + unitSize * 5, bottom + shift), unitSize, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(unit, D2D1::RectF(x + tw + 4, top + shift, x + tw + 4 + unitSize * 5, bottom + shift), unitSize, subInk, DWRITE_FONT_WEIGHT_SEMI_BOLD);
 }
 
 // The link's traffic: what comes in and what goes out, each with its arrow, the last minute of both
@@ -662,24 +662,18 @@ void PaintNetworkFace(Canvas& c, WidgetSize size, const WidgetWorld& w, const Pa
         c.Text(speed.empty() ? n->Name() : n->Name() + L" · " + speed, D2D1::RectF(fw / 2 - 60, pad - 1, fw - pad - 1, pad + 16), 11, p.sub,
                DWRITE_FONT_WEIGHT_NORMAL, 2);
     }
-    const std::vector<NetworkRate>& history = n->History();
-    const float top = GraphTop(history);
     if (compact) {
-        PaintRateLine(c, p, fw, pad, 32, 60, n->DownBps(), false, 6.5f, 20, 10.5f, down);
-        PaintRateLine(c, p, fw, pad, 62, 84, n->UpBps(), true, 5, 14.5f, 9.5f, up);
+        const std::vector<NetworkRate>& history = n->History();
+        const float top = GraphTop(history);
+        PaintRateLine(c, p.text, p.sub, pad, fw - pad, 32, 60, n->DownBps(), false, 6.5f, 20, 10.5f, down);
+        PaintRateLine(c, p.text, p.sub, pad, fw - pad, 62, 84, n->UpBps(), true, 5, 14.5f, 9.5f, up);
         c.Line(pad, 126, fw - pad, 126, p.track);
         GraphLine(c, history, false, pad, 90, fw - pad, 126, top, down);
         GraphLine(c, history, true, pad, 90, fw - pad, 126, top, up);
         c.Text(n->Name(), D2D1::RectF(pad + 1, fh - pad - 14, fw - pad, fh - pad + 1), 10, p.sub);
         return;
     }
-    PaintRateLine(c, p, fw, pad, 34, 72, n->DownBps(), false, 8, 32, 12.5f, down);
-    PaintRateLine(c, p, fw, pad, 74, 96, n->UpBps(), true, 6, 18, 11, up);
-    c.Line(pad, 136, fw - pad, 136, p.track);
-    GraphLine(c, history, false, pad, 102, fw - pad, 136, top, down);
-    GraphLine(c, history, true, pad, 102, fw - pad, 136, top, up);
-    c.Text(TrFormat(L"Received %s · sent %s", BytesText(n->DownBytes()).c_str(), BytesText(n->UpBytes()).c_str()), D2D1::RectF(pad, 140, fw - pad, 154), 10,
-           p.sub);
+    PaintNetworkCardBody(c, n->Snapshot(), D2D1::RectF(pad, 34, fw - pad, 154), p.text, p.sub, p.track, down, up);
 }
 
 // A note: its title, then the text; while editing, the caret and the selection, and the text
@@ -852,6 +846,22 @@ bool WidgetSupports(WidgetKind kind, WidgetSize size)
     case WidgetKind::System: return size != WidgetSize::Large;
     default: return true;
     }
+}
+
+std::wstring FormatNetworkLink(double mbps) { return LinkText(mbps); }
+
+void PaintNetworkCardBody(Canvas& c, const NetworkSnapshot& net, D2D1_RECT_F box, D2D1_COLOR_F text, D2D1_COLOR_F sub, D2D1_COLOR_F track, D2D1_COLOR_F downInk,
+                          D2D1_COLOR_F upInk)
+{
+    const float y0 = box.top;
+    const float top = GraphTop(net.history);
+    PaintRateLine(c, text, sub, box.left, box.right, y0, y0 + 38, net.downBps, false, 8, 32, 12.5f, downInk);
+    PaintRateLine(c, text, sub, box.left, box.right, y0 + 40, y0 + 62, net.upBps, true, 6, 18, 11, upInk);
+    c.Line(box.left, y0 + 102, box.right, y0 + 102, track);
+    GraphLine(c, net.history, false, box.left, y0 + 68, box.right, y0 + 102, top, downInk);
+    GraphLine(c, net.history, true, box.left, y0 + 68, box.right, y0 + 102, top, upInk);
+    c.Text(TrFormat(L"Received %s · sent %s", BytesText(net.downBytes).c_str(), BytesText(net.upBytes).c_str()),
+           D2D1::RectF(box.left, y0 + 106, box.right, y0 + 120), 10, sub);
 }
 
 void PaintWidget(Canvas& c, WidgetKind kind, WidgetSize size, WidgetMaterial material, WidgetContent& content, const WidgetWorld& world,

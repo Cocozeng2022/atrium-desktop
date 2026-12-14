@@ -623,8 +623,8 @@ void ShowCatalogAppMenu(const AppMenuEnv& env, const CatalogApp& app, POINT pt, 
 
 void ShowOverflowAppsMenu(const AppMenuEnv& env, const std::vector<std::wstring>& keys, RECT anchor)
 {
-    static ULONGLONG s_overflowClosedAt = 0;
-    if (GetTickCount64() - s_overflowClosedAt < 400)
+    static ULONGLONG overflowClosedAt = 0;
+    if (GetTickCount64() - overflowClosedAt < 400)
         return;
     const std::vector<TaskItem> items = env.activeBar().Items();
     std::vector<MenuEntry> entries;
@@ -642,7 +642,7 @@ void ShowOverflowAppsMenu(const AppMenuEnv& env, const std::vector<std::wstring>
             if (cmd >= 1000 && cmd < 1000 + int(keys.size()))
                 env.tasks->Activate(keys[size_t(cmd - 1000)], env.activeBar().TaskMonitor());
         },
-        [] { s_overflowClosedAt = GetTickCount64(); });
+        [] { overflowClosedAt = GetTickCount64(); });
 }
 
 void ReorderBarTask(const AppMenuEnv& env, const std::wstring& key, int to)

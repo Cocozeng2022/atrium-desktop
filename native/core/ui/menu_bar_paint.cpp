@@ -225,7 +225,7 @@ int MenuBar::ItemAt(POINT px) const
     for (size_t i = 0; i < items_.size(); ++i)
         if (x >= items_[i].left && x < items_[i].right) {
             const auto& k = items_[i].key;
-            return (k == L"#battery" || k == L"#netspeed" || k == L"#sysmon") ? -1 : int(i); // display-only status entries
+            return (k == L"#battery" || k == L"#sysmon") ? -1 : int(i); // display-only status entries
         }
     return -1;
 }
@@ -329,6 +329,42 @@ MenuBar::Label MenuBar::MeasureClock(float size) const
     return MeasureLabel(sample, size);
 }
 
+int MenuBar::FindItemIndex(const std::wstring& key) const
+{
+    if (key.empty())
+        return -1;
+    for (size_t i = 0; i < items_.size(); ++i)
+        if (items_[i].key == key)
+            return int(i);
+    return -1;
+}
+
+void MenuBar::LayoutMonitors(float& r)
+{
+    auto place = [&](std::wstring key, float markWidth, Label label = {}) {
+        const float left = r - markWidth - kStatusGap;
+        items_.push_back({std::move(key), left, r, label});
+        r = left;
+    };
+    if (Shows(L"netspeed")) {
+        constexpr float kNetFont = 9.5f, kNetArrowW = 8.f;
+        const float textW = std::ceil(MeasureLabel(L"99.9 MB/s", kNetFont).width);
+        place(L"#netspeed", kNetArrowW + textW, {textW, kNetFont});
+    }
+    if (Shows(L"sysmon")) {
+        constexpr float kStatusTextSize = 12, kSysCapSize = 11.f, kSysPairGap = 3.5f, kSysItemGap = 6.f;
+        const Label val = MeasureLabel(L"100%", kStatusTextSize);
+        const float valW = std::ceil(val.width);
+        const float cpuW = std::ceil(MeasureLabel(L"CPU", kSysCapSize).width);
+        const float gpuW = std::ceil(MeasureLabel(L"GPU", kSysCapSize).width);
+        const float ramW = std::ceil(MeasureLabel(L"RAM", kSysCapSize).width);
+        float totalW = cpuW + kSysPairGap + valW + kSysItemGap + ramW + kSysPairGap + valW;
+        if (sysMon_.gpu >= 0)
+            totalW += gpuW + kSysPairGap + valW + kSysItemGap;
+        place(L"#sysmon", totalW, {valW, kStatusTextSize, val.dx, val.dy});
+    }
+}
+
 // The titles from the left, the entries from the right (DIP).
 void MenuBar::Layout()
 {
@@ -385,37 +421,13 @@ void MenuBar::Layout()
         place(L"#ime", kMarkH, {kMarkH, ImeSize()});
     if (Shows(L"tray"))
         place(L"#tray", kMarkH);
-    if (Shows(L"netspeed")) {
-        constexpr float kNetFont = 9.5f, kNetArrowW = 8.f;
-        const float textW = std::ceil(MeasureLabel(L"99.9 MB/s", kNetFont).width);
-        place(L"#netspeed", kNetArrowW + textW, {textW, kNetFont});
-    }
-    if (Shows(L"sysmon")) {
-        constexpr float kSysCapSize = 11.f, kSysPairGap = 3.5f, kSysItemGap = 6.f;
-        const Label val = MeasureLabel(L"100%", kStatusTextSize);
-        const float valW = std::ceil(val.width);
-        const float cpuW = std::ceil(MeasureLabel(L"CPU", kSysCapSize).width);
-        const float gpuW = std::ceil(MeasureLabel(L"GPU", kSysCapSize).width);
-        const float ramW = std::ceil(MeasureLabel(L"RAM", kSysCapSize).width);
-        float totalW = cpuW + kSysPairGap + valW + kSysItemGap + ramW + kSysPairGap + valW;
-        if (sysMon_.gpu >= 0)
-            totalW += gpuW + kSysPairGap + valW + kSysItemGap;
-        place(L"#sysmon", totalW, {valW, kStatusTextSize, val.dx, val.dy});
-    }
+    LayoutMonitors(r);
     for (size_t i = appSlots_.size(); i-- > 0;)
         place(L"#app:" + std::to_wstring(i), PrepareSlot(i));
 
-    auto findIndex = [&](const std::wstring& key) -> int {
-        if (key.empty())
-            return -1;
-        for (size_t i = 0; i < items_.size(); ++i)
-            if (items_[i].key == key)
-                return int(i);
-        return -1;
-    };
-    hover_ = findIndex(hoverKey);
-    pressed_ = findIndex(pressedKey);
-    hoverTipItem_ = findIndex(tipKey);
+    hover_ = FindItemIndex(hoverKey);
+    pressed_ = FindItemIndex(pressedKey);
+    hoverTipItem_ = FindItemIndex(tipKey);
     if (hoverTipItem_ < 0 && tooltip_ && tooltip_->Visible())
         HideHoverTip();
 }
@@ -635,7 +647,7 @@ float MenuBar::PrepareSlot(size_t slot)
     cache.source = *source;
     cache.version = version;
     const bool useMask = monochrome_ || IsPlainGlyph(*source);
-    const IconImage trimmed = useMask ? MenuBarMask(*source) : TrimColor(*source);
+    IconImage trimmed = useMask ? MenuBarMask(*source) : TrimColor(*source);
     if (!trimmed.Empty()) {
         const float fit = std::min(kAppH / trimmed.height, 1.5f * kAppH / trimmed.width);
         cache.width = trimmed.width * fit;
@@ -643,10 +655,10 @@ float MenuBar::PrepareSlot(size_t slot)
         if (useMask)
             cache.mask = ReduceMask(trimmed, std::max(cache.width, cache.height) * scale_);
         else
-            cache.color = trimmed;
+            cache.color = std::move(trimmed);
     }
     return cache.width;
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): MSVC std::make_shared _Rep false positive
 
 void MenuBar::PaintApp(Canvas& c, size_t slot, float cx, float mid, D2D1_COLOR_F ink)
 {
@@ -967,6 +979,8 @@ void MenuBar::Press(int index)
         onSpotlight();
     else if (key == L"#weather" && onWeather)
         onWeather(anchor, rect_);
+    else if (key == L"#netspeed" && onNetSpeed)
+        onNetSpeed(anchor, rect_);
     else if (key == L"#ime" && onIme)
         onIme();
 }

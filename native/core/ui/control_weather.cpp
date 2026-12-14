@@ -103,4 +103,31 @@ void ControlCenter::PaintWeatherDays(Canvas& c, const Theme& t, float y)
     }
 }
 
+void ControlCenter::PaintNetwork(Canvas& c, const Theme& t, D2D1_RECT_F card)
+{
+    PaintHeader(c, t, card, Tr(L"Network"), false, L"");
+    if (network_.linked) {
+        const std::wstring speed = FormatNetworkLink(network_.linkMbps);
+        const std::wstring meta = private_ ? speed : (speed.empty() ? network_.name : network_.name + L" · " + speed);
+        if (!meta.empty()) {
+            const float cy = card.top + kHeader / 2;
+            c.Text(meta, D2D1::RectF(kPad + 86, cy - 10, kW - kPad - 4, cy + 10), 11.5f, t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 2);
+        }
+    }
+    float y = card.top + kHeader;
+    if (!network_.linked) {
+        c.Glyph(L"\uE774", D2D1::RectF(0, y + 14, kW, y + 48), 24, t.subtext);
+        c.Text(Tr(L"No network available"), D2D1::RectF(kPad, y + 52, kW - kPad, y + 72), 12.5f, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        y += kNetEmptyH;
+    } else {
+        const D2D1_COLOR_F track = D2D1::ColorF(t.text.r, t.text.g, t.text.b, t.text.a * 0.18f);
+        const D2D1_COLOR_F downInk = D2D1::ColorF(0x0A84FF, 0.98f);
+        const D2D1_COLOR_F upInk = D2D1::ColorF(0xFF9F0A, 0.98f);
+        PaintNetworkCardBody(c, network_, D2D1::RectF(kPad + 2, y + 8, kW - kPad - 2, y + 128), t.text, t.subtext, track, downInk, upInk);
+        y += kNetBodyH;
+    }
+    c.Line(kPad + 4, y + 2, kW - kPad - 4, y + 2, t.divider);
+    Link(c, t, L"netstatus", Tr(L"Network & Internet settings"), kPad - 4, kW - kPad + 4, y, 0);
+}
+
 } // namespace atrium

@@ -384,33 +384,7 @@ LRESULT Bar::OnInput(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         return 0;
     case WM_LBUTTONDOWN:
-    case WM_MBUTTONDOWN: {
-        const POINT pt = mousePt();
-        pressed_ = HitTest(pt);
-        // A press drops the window picker — except on an app whose click presents it again (several
-        // windows, without Shift): the click that lands there keeps it up instead of blinking it away and back.
-        if (m == WM_LBUTTONDOWN && !(w & MK_SHIFT) && ClickShowsWindowPicker(pressed_)) {
-            KillTimer(h, kTooltipTimer);
-            tooltip_->Hide(false);
-        } else {
-            HideTooltip();
-            if (onPreviewClose)
-                onPreviewClose(); // a press on the bar: the preview gives way
-            if (m == WM_LBUTTONDOWN && pressed_.empty() && onBlankPress)
-                onBlankPress();
-        }
-        pressedLeft_ = m == WM_LBUTTONDOWN;
-        pressPt_ = pt;
-        scene_.pressedKey = pressed_;
-        if (m == WM_LBUTTONDOWN) { // the glass gives way under the press
-            scene_.rippleX = float(pt.x);
-            scene_.rippleY = float(pt.y);
-            scene_.rippleMs = ClockMs();
-        }
-        SetCapture(h);
-        Publish();
-        return 0;
-    }
+    case WM_MBUTTONDOWN: HandleButtonDown(h, m, w, mousePt()); return 0;
     case WM_LBUTTONUP:
     case WM_MBUTTONUP: HandleButtonUp(m, w, mousePt()); return 0;
     case WM_CAPTURECHANGED: HandleCaptureChanged(h, l); return 0;
@@ -419,6 +393,33 @@ LRESULT Bar::OnInput(HWND h, UINT m, WPARAM w, LPARAM l)
     default: break;
     }
     return DefWindowProcW(h, m, w, l);
+}
+
+void Bar::HandleButtonDown(HWND h, UINT m, WPARAM w, POINT pt)
+{
+    pressed_ = HitTest(pt);
+    // A press drops the window picker — except on an app whose click presents it again (several
+    // windows, without Shift): the click that lands there keeps it up instead of blinking it away and back.
+    if (m == WM_LBUTTONDOWN && !(w & MK_SHIFT) && ClickShowsWindowPicker(pressed_)) {
+        KillTimer(h, kTooltipTimer);
+        tooltip_->Hide(false);
+    } else {
+        HideTooltip();
+        if (onPreviewClose)
+            onPreviewClose(); // a press on the bar: the preview gives way
+        if (m == WM_LBUTTONDOWN && pressed_.empty() && onBlankPress)
+            onBlankPress();
+    }
+    pressedLeft_ = m == WM_LBUTTONDOWN;
+    pressPt_ = pt;
+    scene_.pressedKey = pressed_;
+    if (m == WM_LBUTTONDOWN) { // the glass gives way under the press
+        scene_.rippleX = float(pt.x);
+        scene_.rippleY = float(pt.y);
+        scene_.rippleMs = ClockMs();
+    }
+    SetCapture(h);
+    Publish();
 }
 
 void Bar::BeginDrag(POINT pt)

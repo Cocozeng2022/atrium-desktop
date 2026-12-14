@@ -247,6 +247,11 @@ void PaintWeatherSymbol(Canvas& c, int code, bool day, float cx, float cy, float
 void PaintWeatherIcon(Canvas& c, int code, bool day, float cx, float cy, float size, int event, bool darkInk);
 // A temperature's colour on a day's span: blue when cold, through green and yellow, to red.
 D2D1_COLOR_F WeatherTempColor(float celsius);
+// Network widget's link speed caption ("1.0 Gbps", "866 Mbps", or empty) and medium-card traffic body
+// (down/up rates, 60-second sparkline, session totals), shared with the menu bar's network card.
+std::wstring FormatNetworkLink(double mbps);
+void PaintNetworkCardBody(Canvas& c, const NetworkSnapshot& net, D2D1_RECT_F box, D2D1_COLOR_F text, D2D1_COLOR_F sub, D2D1_COLOR_F track, D2D1_COLOR_F downInk,
+                          D2D1_COLOR_F upInk);
 void PaintWidget(Canvas& c, WidgetKind kind, WidgetSize size, WidgetMaterial material, WidgetContent& content, const WidgetWorld& world,
                  std::vector<WidgetHit>& hits);
 

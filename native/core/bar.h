@@ -277,6 +277,7 @@ private:
     LRESULT HandleMouseActivate(HWND h, LPARAM l);
     void HandleMouseMove(HWND h, WPARAM w, POINT pt);
     bool HandleInputTimer(HWND h, WPARAM w);
+    void HandleButtonDown(HWND h, UINT m, WPARAM w, POINT pt);
     void HandleButtonUp(UINT m, WPARAM w, POINT pt);
     void HandleCaptureChanged(HWND h, LPARAM l);
     void HandleMouseWheel(HWND h, WPARAM w, LPARAM l);
