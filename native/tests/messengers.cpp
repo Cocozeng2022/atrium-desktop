@@ -543,6 +543,67 @@ TEST(MessengersTest, WpnToastSignaturePrecheck)
     EXPECT_EQ(*sig4, *sig1);
 }
 
+TEST(MessengersTest, WpnShmStampDetectsWalCommits)
+{
+    wchar_t tempDir[MAX_PATH] = {};
+    ASSERT_GT(GetTempPathW(MAX_PATH, tempDir), 0u);
+    const std::wstring dbPath = std::wstring(tempDir) + L"atrium_wpn_shm_" + std::to_wstring(GetCurrentProcessId()) + L".db";
+    const std::wstring shmPath = dbPath + L"-shm";
+    struct Cleanup {
+        std::wstring path;
+        explicit Cleanup(std::wstring p) : path(std::move(p)) {}
+        Cleanup(const Cleanup&) = delete;
+        Cleanup& operator=(const Cleanup&) = delete;
+        Cleanup(Cleanup&&) = delete;
+        Cleanup& operator=(Cleanup&&) = delete;
+        ~Cleanup()
+        {
+            DeleteFileW(path.c_str());
+            DeleteFileW((path + L"-wal").c_str());
+            DeleteFileW((path + L"-shm").c_str());
+        }
+    } cleanup{dbPath};
+    DeleteFileW(dbPath.c_str());
+    DeleteFileW((dbPath + L"-wal").c_str());
+    DeleteFileW(shmPath.c_str());
+
+    EXPECT_FALSE(ReadWpnShmStamp(L"").has_value());
+    EXPECT_FALSE(ReadWpnShmStamp(shmPath).has_value());
+
+    const int needed = WideCharToMultiByte(CP_UTF8, 0, dbPath.data(), int(dbPath.size()), nullptr, 0, nullptr, nullptr);
+    ASSERT_GT(needed, 0);
+    std::string utf8(size_t(needed), '\0');
+    ASSERT_GT(WideCharToMultiByte(CP_UTF8, 0, dbPath.data(), int(dbPath.size()), utf8.data(), needed, nullptr, nullptr), 0);
+
+    // Keep one SQLite connection open in WAL mode (like WpnUserService) so -shm persists across commits.
+    sqlite3* db = nullptr;
+    ASSERT_EQ(sqlite3_open(utf8.c_str(), &db), SQLITE_OK);
+    ASSERT_EQ(sqlite3_exec(db, "PRAGMA journal_mode=WAL; CREATE TABLE T (Id INTEGER PRIMARY KEY, V TEXT);", nullptr, nullptr, nullptr), SQLITE_OK);
+
+    const auto stamp1 = ReadWpnShmStamp(shmPath);
+    ASSERT_TRUE(stamp1.has_value());
+    EXPECT_EQ(ReadWpnShmStamp(shmPath), stamp1);
+
+    ASSERT_EQ(sqlite3_exec(db, "INSERT INTO T VALUES (1, 'toast-1');", nullptr, nullptr, nullptr), SQLITE_OK);
+    const auto stamp2 = ReadWpnShmStamp(shmPath);
+    ASSERT_TRUE(stamp2.has_value());
+    EXPECT_NE(*stamp2, *stamp1);
+    sqlite3_close(db);
+
+    // A torn WAL-index header (copy 1 != copy 2) must be ignored rather than treated as a valid stamp.
+    const std::wstring tornPath = dbPath + L"-torn";
+    HANDLE hf = CreateFileW(tornPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    ASSERT_NE(hf, INVALID_HANDLE_VALUE);
+    std::array<uint8_t, 96> torn{};
+    torn[0] = 1;
+    torn[48] = 2;
+    DWORD written = 0;
+    WriteFile(hf, torn.data(), DWORD(torn.size()), &written, nullptr);
+    CloseHandle(hf);
+    EXPECT_FALSE(ReadWpnShmStamp(tornPath).has_value());
+    DeleteFileW(tornPath.c_str());
+}
+
 TEST(MessengersTest, NoticeSourceGate)
 {
     const NoticeSourceSettings dingOnly{.notifyDingTalk = true};

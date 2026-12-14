@@ -15,6 +15,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +34,7 @@ inline constexpr ULONGLONG kWpnSelfEchoMs = 2000;
 inline constexpr ULONGLONG kWpnIdleFallbackMs = 300000;
 inline constexpr ULONGLONG kWpnRecentFallbackMs = 60000;
 inline constexpr ULONGLONG kWpnNoWatchPollMs = 15000;
+inline constexpr ULONGLONG kWpnShmCheckMs = 1000;
 inline constexpr ULONGLONG kWpnDeniedRetryMs = 30000;
 inline constexpr ULONGLONG kWpnWatchRetryMs = 60000;
 
@@ -68,6 +70,17 @@ struct WpnToastSignature {
 
 // Read-only fingerprint of toast rows in wpndatabase.db; returns nullopt if unavailable, locked, or schema differs.
 std::optional<WpnToastSignature> ReadWpnToastSignature(const std::wstring& dbPath);
+
+// Copy of the 48-byte SQLite WAL-index header (bytes 0..47 of wpndatabase.db-shm when hdr1 == hdr2).
+// WpnUserService keeps wpndatabase.db-wal open and reuses WAL frames in place without changing file size
+// or directory LastWriteTime, so ReadDirectoryChangesW can stay silent; checking this 96-byte header
+// catches every WAL commit in microseconds with zero disk writes or WpnUserService IPC.
+struct WpnShmStamp {
+    std::array<uint8_t, 48> header{};
+    bool operator==(const WpnShmStamp&) const = default;
+};
+
+std::optional<WpnShmStamp> ReadWpnShmStamp(const std::wstring& shmPath);
 
 // A second toast can arrive during the listener's own writes. Check once when the quiet period ends.
 inline ULONGLONG WpnChangeDeadline(ULONGLONG now, ULONGLONG suppressUntil, ULONGLONG pending)

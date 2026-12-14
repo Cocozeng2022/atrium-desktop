@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <cwctype>
 #include <map>
 #include <memory>
@@ -352,8 +353,10 @@ public:
             Log(L"listener: mirroring Windows notifications (watching WPN store)");
         else
             Log(L"listener: mirroring Windows notifications (WPN store watch unavailable, fallback polling)");
-        if (const std::wstring dir = WpnNotificationsDir(); !dir.empty())
+        if (const std::wstring dir = WpnNotificationsDir(); !dir.empty()) {
             dbPath_ = dir + L"\\wpndatabase.db";
+            shmPath_ = dbPath_ + L"-shm";
+        }
     }
 
     void Run()
@@ -381,13 +384,34 @@ private:
             WaitStep(DWORD(backoffMs - sinceRead));
             return;
         }
+        CheckShmHeader(nowTick);
         const bool dueFallback = first_ || (nowTick - lastPollAt_ >= fallbackMs);
         const bool dueDir = pendingPollAt_ != 0 && nowTick >= pendingPollAt_;
         if (dueFallback || dueDir) {
             ExecutePoll(dueDir && !dueFallback);
             return;
         }
-        WaitStep(NextWpnWaitMs(nowTick, watcher_.Active(), pendingPollAt_ != 0, pendingPollAt_, lastPollAt_, hasActiveToast_));
+        DWORD waitMs = NextWpnWaitMs(nowTick, watcher_.Active(), pendingPollAt_ != 0, pendingPollAt_, lastPollAt_, hasActiveToast_);
+        if (watcher_.Active() && pendingPollAt_ == 0 && !shmPath_.empty()) {
+            const ULONGLONG shmDue = lastShmCheckAt_ + kWpnShmCheckMs;
+            const DWORD shmWait = shmDue > nowTick ? DWORD(std::min<ULONGLONG>(shmDue - nowTick, INFINITE - 1)) : 0;
+            waitMs = std::min(waitMs, shmWait);
+        }
+        WaitStep(waitMs);
+    }
+
+    void CheckShmHeader(ULONGLONG nowTick)
+    {
+        if (!watcher_.Active() || first_ || pendingPollAt_ != 0 || shmPath_.empty())
+            return;
+        if (nowTick - lastShmCheckAt_ < kWpnShmCheckMs)
+            return;
+        lastShmCheckAt_ = nowTick;
+        if (ignoreEcho_ && nowTick < suppressDirUntil_)
+            return;
+        const auto cur = ReadWpnShmStamp(shmPath_);
+        if (cur && (!lastShmStamp_ || *cur != *lastShmStamp_))
+            pendingPollAt_ = WpnChangeDeadline(nowTick, suppressDirUntil_, pendingPollAt_);
     }
 
     void HandleDeniedAccess(ULONGLONG nowTick)
@@ -423,6 +447,7 @@ private:
         hasActiveToast_ = false;
         pendingPollAt_ = 0;
         lastToastSig_.reset();
+        lastShmStamp_.reset();
         first_ = true;
     }
 
@@ -430,6 +455,7 @@ private:
     {
         pendingPollAt_ = 0;
         try {
+            const auto preShm = ReadWpnShmStamp(shmPath_);
             const auto preSig = ReadWpnToastSignature(dbPath_);
             if (!first_ && preSig && lastToastSig_ && *preSig == *lastToastSig_) {
                 if (always_.load(std::memory_order_relaxed))
@@ -442,6 +468,9 @@ private:
                         return;
                     }
                 }
+                if (preShm)
+                    lastShmStamp_ = preShm;
+                lastShmCheckAt_ = nowTick;
                 lastPollAt_ = nowTick;
                 failures_ = 0;
                 return;
@@ -462,10 +491,13 @@ private:
             failures_ = 0;
             hasActiveToast_ = outcome.hasActiveToast;
             lastToastSig_ = preSig;
+            if (preShm)
+                lastShmStamp_ = preShm;
             // When the database cannot be read, stop self-triggered reads after one check with no new cards.
             ignoreEcho_ = !preSig && triggeredByDir && posted_ == before;
             const ULONGLONG afterPoll = GetTickCount64();
             lastPollAt_ = afterPoll;
+            lastShmCheckAt_ = afterPoll;
             lastAccessCheckAt_ = afterPoll;
             suppressDirUntil_ = afterPoll + kWpnSelfEchoMs;
         } catch (const winrt::hresult_error& e) {
@@ -528,7 +560,9 @@ private:
     wunm::UserNotificationListenerAccessStatus access_;
     WpnDirWatcher watcher_;
     std::wstring dbPath_;
+    std::wstring shmPath_;
     std::optional<WpnToastSignature> lastToastSig_;
+    std::optional<WpnShmStamp> lastShmStamp_;
     std::map<uint32_t, SeenToast> seen_;
     std::vector<ForegroundApp> recentForeground_;
     bool first_ = true;
@@ -537,6 +571,7 @@ private:
     int posted_ = 0;
     int failures_ = 0; // reads failed in a row: the next waits WpnFailureBackoffMs
     ULONGLONG lastPollAt_ = 0;
+    ULONGLONG lastShmCheckAt_ = 0;
     ULONGLONG suppressDirUntil_ = 0;
     bool ignoreEcho_ = false;
     ULONGLONG lastAccessCheckAt_ = GetTickCount64();
@@ -599,6 +634,25 @@ std::optional<WpnToastSignature> ReadWpnToastSignature(const std::wstring& dbPat
     if (rc != SQLITE_DONE)
         return std::nullopt;
     return sig;
+}
+
+std::optional<WpnShmStamp> ReadWpnShmStamp(const std::wstring& shmPath)
+{
+    if (shmPath.empty())
+        return std::nullopt;
+    const HANDLE h = CreateFileW(shmPath.c_str(), FILE_READ_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                 FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return std::nullopt;
+    std::array<uint8_t, 96> buf{};
+    DWORD got = 0;
+    const BOOL ok = ReadFile(h, buf.data(), DWORD(buf.size()), &got, nullptr);
+    CloseHandle(h);
+    if (!ok || got != buf.size() || std::memcmp(buf.data(), buf.data() + 48, 48) != 0)
+        return std::nullopt;
+    WpnShmStamp stamp;
+    std::memcpy(stamp.header.data(), buf.data(), stamp.header.size());
+    return stamp;
 }
 
 std::vector<Notice> DiffGoneToasts(const std::map<uint32_t, SeenToast>& seen, const std::map<uint32_t, SeenToast>& now, bool first, bool notifyAlways,
