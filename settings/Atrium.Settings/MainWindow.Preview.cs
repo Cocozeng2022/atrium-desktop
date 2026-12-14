@@ -55,7 +55,7 @@ public sealed partial class MainWindow
 
     // Notification previews follow the selected live layout and its existing motion curves.
 
-    private const double CardW = 384, CardH = 112, CardPeek = 10, CardInset = 12;
+    private const double CardW = 384, CardHText = 112, CardHIcon = 86, CardPeek = 10, CardInset = 12;
     private bool _notifyDark, _notifyBackDark, _notifyPreviewReady, _notifyPreviewRendered;
     private bool _notifyEntrancePending;
     private DispatcherQueueTimer? _buoyPreviewTimer;
@@ -67,9 +67,10 @@ public sealed partial class MainWindow
         StopBuoyPreview(restoreImmediate: true);
         if (ContinuousCorners.Original(NotifyStage) is not ImageBrush) NotifyStage.Background = PhotoBrush();
         var s = CurrentSettings;
-        double radius = Math.Min(Math.Clamp(s.CornerRadius, 8, Math.Max(8, s.Height / 2)), CardH / 2);
+        double cardH = s.NotifyShowIcon ? CardHIcon : CardHText;
+        double radius = Math.Min(Math.Clamp(s.CornerRadius, 8, Math.Max(8, s.Height / 2)), cardH / 2);
         double w = NotifyStage.ActualWidth, h = NotifyStage.ActualHeight;
-        if (w < CardW + 48 || h < CardH + 60) { w = Math.Max(w, CardW + 48); h = Math.Max(h, CardH + 60); }
+        if (w < CardW + 48 || h < cardH + 60) { w = Math.Max(w, CardW + 48); h = Math.Max(h, cardH + 60); }
         var (corner, left, bottom) = NotifyCorner(s.NotifyPlacement);
         // Over the bar, right-aligned with it (the bell's popup); or a corner of the screen, the
         // newest card at the corner and the one before it beside it in the column.
@@ -79,13 +80,13 @@ public sealed partial class MainWindow
         var bar = ShowNotifyBar(w, h, corner);
         double k = corner ? bar.S : 1;
         _notifyCardScale = k;
-        double cw = CardW * k, ch = CardH * k, peek = CardPeek * k, edge = 18;
+        double cw = CardW * k, ch = cardH * k, peek = CardPeek * k, edge = 18;
         double barRight = Math.Min(bar.BarX + bar.BarW, w - 16);
         double bottomY = bar.BarY - 12 * bar.S - ch;
         var front = corner ? new GlassTile(left ? edge : w - edge - cw, bottom ? bottomY : edge, cw, ch, radius * k)
-            : new GlassTile(barRight - CardW, bottomY, CardW, CardH, radius);
+            : new GlassTile(barRight - CardW, bottomY, CardW, cardH, radius);
         var back = corner ? new GlassTile(front.X, bottom ? front.Y - peek - ch : front.Y + ch + peek, cw, ch, radius * k)
-            : new GlassTile(front.X + CardInset, front.Y - CardPeek, CardW - 2 * CardInset, CardH, radius);
+            : new GlassTile(front.X + CardInset, front.Y - CardPeek, CardW - 2 * CardInset, cardH, radius);
         ScaleNotifyText(NotifyFrontText, k);
         ScaleNotifyText(NotifyBackText, k);
 
@@ -173,6 +174,11 @@ public sealed partial class MainWindow
             if (!double.IsNaN(at.Width)) child.Width = at.Width * k;
             if (!double.IsNaN(at.Height)) child.Height = at.Height * k;
             if (child is TextBlock block && at.Font > 0) block.FontSize = Math.Max(1.0, at.Font * k);
+            if (child is Border badge)
+            {
+                badge.CornerRadius = new CornerRadius(9 * k);
+                if (badge.Child is FontIcon glyph) glyph.FontSize = Math.Max(1.0, 17 * k);
+            }
         }
     }
 
@@ -236,6 +242,10 @@ public sealed partial class MainWindow
     private void UpdateNotifyText(BarSettings settings)
     {
         NotifyFrontText.Margin = NotifyBackText.Margin = new Thickness(GlassSpec.InsetDip);
+        ApplyNotifyCardIconLayout(settings.NotifyShowIcon, _notifyCardScale, NotifyFrontText, NotifyFrontIcon, NotifyFrontDot, NotifyFrontApp,
+            NotifyFrontTime, NotifyFrontTitle, NotifyFrontBody);
+        ApplyNotifyCardIconLayout(settings.NotifyShowIcon, _notifyCardScale, NotifyBackText, NotifyBackIcon, NotifyBackDot, NotifyBackApp,
+            NotifyBackTime, NotifyBackTitle, NotifyBackBody);
         NotifyFrontBody.Text = settings.NotifyHideBody ? Loc.T("Content hidden") : Loc.T("Is tomorrow's time set? I'm free all morning, or after 3 pm.");
         NotifyBackBody.Text = settings.NotifyHideBody ? Loc.T("Content hidden") : Loc.T("3 pm, project review.");
         SetNotifyInk(_notifyDark, settings.NotifyHideBody, NotifyFrontApp, NotifyFrontTime, NotifyFrontTitle, NotifyFrontBody);
@@ -507,7 +517,8 @@ public sealed partial class MainWindow
             visual.Scale = Vector3.One;
             visual.Opacity = 1;
             // The card before moves aside for the new one, which comes in from the screen's edge.
-            float k = (float)_notifyCardScale, step = (float)(CardH + CardPeek) * k;
+            double cardH = CurrentSettings.NotifyShowIcon ? CardHIcon : CardHText;
+            float k = (float)_notifyCardScale, step = (float)(cardH + CardPeek) * k;
             // The new one waits until the one before has left its place, else it would pass over it.
             AnimateNotifyCard(NotifyBackCard, new Vector3(0, bottom ? step : -step, 0), false);
             AnimateNotifyCard(NotifyFrontCard, new Vector3((left ? -1 : 1) * (float)CardW * k, 0, 0), true, MakeRoomSeconds);
@@ -1074,6 +1085,56 @@ public sealed partial class MainWindow
             catch (System.Text.Json.JsonException) { return false; }
         }
         return false;
+    }
+
+    private static void ApplyNotifyCardIconLayout(bool showIcon, double k, Canvas host, Border icon, Microsoft.UI.Xaml.Shapes.Ellipse dot, TextBlock app,
+        TextBlock time, TextBlock title, TextBlock body)
+    {
+        double cardH = showIcon ? CardHIcon : CardHText;
+        host.Width = CardW * k;
+        host.Height = cardH * k;
+        icon.Visibility = showIcon ? Visibility.Visible : Visibility.Collapsed;
+        app.Visibility = showIcon ? Visibility.Collapsed : Visibility.Visible;
+        if (showIcon)
+        {
+            Canvas.SetLeft(dot, 64 * k);
+            Canvas.SetTop(dot, 21 * k);
+            dot.Width = dot.Height = 6 * k;
+            Canvas.SetLeft(title, 75 * k);
+            Canvas.SetTop(title, 14 * k);
+            title.Width = 150 * k;
+            Canvas.SetLeft(time, 228 * k);
+            Canvas.SetTop(time, 16 * k);
+            time.Width = 114 * k;
+            Canvas.SetLeft(body, 64 * k);
+            Canvas.SetTop(body, 37 * k);
+            body.Width = 302 * k;
+        }
+        else
+        {
+            Canvas.SetLeft(dot, 20 * k);
+            Canvas.SetTop(dot, 20.5 * k);
+            dot.Width = dot.Height = 7 * k;
+            Canvas.SetLeft(app, 32 * k);
+            Canvas.SetTop(app, 15 * k);
+            app.Width = 182 * k;
+            Canvas.SetLeft(time, 214 * k);
+            Canvas.SetTop(time, 15 * k);
+            time.Width = 120 * k;
+            Canvas.SetLeft(title, 20 * k);
+            Canvas.SetTop(title, 37 * k);
+            title.Width = 344 * k;
+            Canvas.SetLeft(body, 20 * k);
+            Canvas.SetTop(body, 61 * k);
+            body.Width = 344 * k;
+        }
+    }
+
+    private void OnNotifyShowIconToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        CurrentSettings.NotifyShowIcon = NotifyShowIconSwitch.IsOn;
+        Changed();
     }
 
     private void OnHideBodyToggled(object sender, RoutedEventArgs e)

@@ -91,6 +91,7 @@
     "notifyAlways": {"type": "bool", "default": false},
     "notifyPlacement": {"type": "enum", "default": "dock", "values": ["dock", "topLeft", "topRight", "bottomLeft", "bottomRight"], "fallback": "dock"},
     "notifyHideBody": {"type": "bool", "default": false},
+    "notifyShowIcon": {"type": "bool", "default": true},
     "notifyFullscreen": {"type": "bool", "default": false},
     "notifyListener": {"type": "bool", "default": true},
     "notifyWeChat": {"type": "bool", "default": true},

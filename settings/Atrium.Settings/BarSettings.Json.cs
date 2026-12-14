@@ -90,6 +90,7 @@ internal sealed partial class BarSettings
             ["notifyAlways"] = NotifyAlways,
             ["notifyPlacement"] = NotifyPlacement,
             ["notifyHideBody"] = NotifyHideBody,
+            ["notifyShowIcon"] = NotifyShowIcon,
             ["notifyFullscreen"] = NotifyFullscreen,
             ["imeStatus"] = ImeStatus,
             ["imeBubble"] = ImeBubble,
@@ -303,6 +304,7 @@ internal sealed partial class BarSettings
         s.NotifyTimeout = Math.Clamp(Num("notifyTimeout", f.NotifyTimeout), 3, 30);
         s.NotifyAlways = Flag("notifyAlways", f.NotifyAlways);
         s.NotifyHideBody = Flag("notifyHideBody", f.NotifyHideBody);
+        s.NotifyShowIcon = Flag("notifyShowIcon", f.NotifyShowIcon);
         s.NotifyFullscreen = Flag("notifyFullscreen", f.NotifyFullscreen);
         s.ImeStatus = Flag("imeStatus", f.ImeStatus);
         s.ImeBubble = Flag("imeBubble", f.ImeBubble);

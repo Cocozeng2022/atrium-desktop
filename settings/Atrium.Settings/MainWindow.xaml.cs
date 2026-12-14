@@ -433,6 +433,7 @@ public sealed partial class MainWindow : Window, IDisposable
         GenieSpeedRow.Visibility = CurrentSettings.GenieMinimize ? Visibility.Visible : Visibility.Collapsed;
         (CurrentSettings.GenieSpeed switch
         { "fastest" => GenieSpeedFastest, "fast" => GenieSpeedFast, "slow" => GenieSpeedSlow, _ => GenieSpeedNormal }).IsChecked = true;
+        NotifyShowIconSwitch.IsOn = CurrentSettings.NotifyShowIcon;
         HideBodySwitch.IsOn = CurrentSettings.NotifyHideBody;
         NotifyFullscreenSwitch.IsOn = CurrentSettings.NotifyFullscreen;
         ImeStatusSwitch.IsOn = CurrentSettings.ImeStatus;
@@ -842,6 +843,7 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             CurrentSettings.NotifyTimeout = d.NotifyTimeout;
             CurrentSettings.NotifyAlways = d.NotifyAlways;
+            CurrentSettings.NotifyShowIcon = d.NotifyShowIcon;
             CurrentSettings.NotifyHideBody = d.NotifyHideBody;
             CurrentSettings.NotifyFullscreen = d.NotifyFullscreen;
             CurrentSettings.NotifyPlacement = d.NotifyPlacement;

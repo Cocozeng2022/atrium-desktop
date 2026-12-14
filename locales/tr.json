@@ -1333,6 +1333,8 @@
     "Network speed": "Ağ hızı",
     "Show live upload and download rates on the menu bar.": "Menü çubuğunda canlı yükleme ve indirme hızlarını gösterir.",
     "CPU, GPU and memory": "CPU, GPU ve bellek",
-    "Show live CPU, GPU and memory usage on the menu bar.": "Menü çubuğunda canlı CPU, GPU ve bellek kullanımını gösterir."
+    "Show live CPU, GPU and memory usage on the menu bar.": "Menü çubuğunda canlı CPU, GPU ve bellek kullanımını gösterir.",
+    "Show app icon": "Uygulama simgesini göster",
+    "Show the app's icon on the left side of notification cards.": "Bildirim kartlarının solunda uygulamanın simgesini gösterir."
  }
 }

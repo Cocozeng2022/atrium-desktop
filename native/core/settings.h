@@ -161,6 +161,7 @@ struct Settings {
     bool notifyAlways = false;       // popups stay until dismissed (ignores notifyTimeout)
     std::wstring notifyPlacement = L"dock"; // dock (default) | topLeft | topRight | bottomLeft | bottomRight (the main screen's)
     bool notifyHideBody = false;     // privacy: no message text; cards excluded from screen capture
+    bool notifyShowIcon = true;      // show the sender's app icon on the left of each notification card
     bool notifyFullscreen = false;   // popups also over full-screen apps (never games)
     bool imeStatus = true;           // the status icon shows the foreground window's input language (issue #56)
     bool imeBubble = true;           // with imeStatus: a change is announced by a bubble rising from the bottom while the bar is hidden

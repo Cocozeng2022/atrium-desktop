@@ -305,17 +305,22 @@
                                     <Border x:Name="NotifyBackCard">
                                         <Grid>
                                             <Image x:Name="NotifyBackImage" Stretch="Fill" />
-                                            <Canvas x:Name="NotifyBackText" Width="384" Height="112" IsHitTestVisible="False" Visibility="Collapsed">
-                                                <Ellipse Canvas.Left="20" Canvas.Top="20.5" Width="7" Height="7" Fill="#0A84FF" />
+                                            <Canvas x:Name="NotifyBackText" Width="384" Height="86" IsHitTestVisible="False" Visibility="Collapsed">
+                                                <Border x:Name="NotifyBackIcon" Canvas.Left="16" Canvas.Top="25" Width="36" Height="36"
+                                                        CornerRadius="9" Background="#FFFF3B30">
+                                                    <FontIcon Glyph="&#xE787;" FontSize="17" Foreground="#FFFFFFFF"
+                                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <Ellipse x:Name="NotifyBackDot" Canvas.Left="64" Canvas.Top="21" Width="6" Height="6" Fill="#0A84FF" />
                                                 <TextBlock x:Name="NotifyBackApp" Text="Calendar" Canvas.Left="32" Canvas.Top="15" Width="182" FontSize="12"
                                                            FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="NotifyBackTime" Text="Just now" Canvas.Left="214" Canvas.Top="15" Width="120" FontSize="12"
+                                                           TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                                                <TextBlock x:Name="NotifyBackTime" Text="Just now" Canvas.Left="228" Canvas.Top="16" Width="114" FontSize="12"
                                                            FontFamily="{StaticResource EmphasisFont}" IsTextScaleFactorEnabled="False" TextAlignment="Right" />
-                                                <TextBlock x:Name="NotifyBackTitle" Text="Calendar reminder" Canvas.Left="20" Canvas.Top="37" Width="344"
+                                                <TextBlock x:Name="NotifyBackTitle" Text="Calendar reminder" Canvas.Left="75" Canvas.Top="14" Width="150"
                                                            FontSize="14" FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
                                                            TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="NotifyBackBody" Canvas.Left="20" Canvas.Top="61" Width="344" FontSize="13"
+                                                <TextBlock x:Name="NotifyBackBody" Canvas.Left="64" Canvas.Top="37" Width="302" FontSize="13"
                                                            FontFamily="{StaticResource TextFont}" IsTextScaleFactorEnabled="False" TextWrapping="Wrap"
                                                            MaxLines="2" TextTrimming="CharacterEllipsis" />
                                             </Canvas>
@@ -324,17 +329,22 @@
                                     <Border x:Name="NotifyFrontCard">
                                         <Grid>
                                             <Image x:Name="NotifyFrontImage" Stretch="Fill" />
-                                            <Canvas x:Name="NotifyFrontText" Width="384" Height="112" IsHitTestVisible="False">
-                                                <Ellipse Canvas.Left="20" Canvas.Top="20.5" Width="7" Height="7" Fill="#0A84FF" />
+                                            <Canvas x:Name="NotifyFrontText" Width="384" Height="86" IsHitTestVisible="False">
+                                                <Border x:Name="NotifyFrontIcon" Canvas.Left="16" Canvas.Top="25" Width="36" Height="36"
+                                                        CornerRadius="9" Background="#FF07C160">
+                                                    <FontIcon Glyph="&#xE8BD;" FontSize="17" Foreground="#FFFFFFFF"
+                                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <Ellipse x:Name="NotifyFrontDot" Canvas.Left="64" Canvas.Top="21" Width="6" Height="6" Fill="#0A84FF" />
                                                 <TextBlock x:Name="NotifyFrontApp" Text="WeChat" Canvas.Left="32" Canvas.Top="15" Width="182" FontSize="12"
                                                            FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="NotifyFrontTime" Text="Just now" Canvas.Left="214" Canvas.Top="15" Width="120" FontSize="12"
+                                                           TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                                                <TextBlock x:Name="NotifyFrontTime" Text="Just now" Canvas.Left="228" Canvas.Top="16" Width="114" FontSize="12"
                                                            FontFamily="{StaticResource EmphasisFont}" IsTextScaleFactorEnabled="False" TextAlignment="Right" />
-                                                <TextBlock x:Name="NotifyFrontTitle" Text="Lin Chen" Canvas.Left="20" Canvas.Top="37" Width="344" FontSize="14"
+                                                <TextBlock x:Name="NotifyFrontTitle" Text="Lin Chen" Canvas.Left="75" Canvas.Top="14" Width="150" FontSize="14"
                                                            FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
                                                            TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="NotifyFrontBody" Canvas.Left="20" Canvas.Top="61" Width="344" FontSize="13"
+                                                <TextBlock x:Name="NotifyFrontBody" Canvas.Left="64" Canvas.Top="37" Width="302" FontSize="13"
                                                            FontFamily="{StaticResource TextFont}" IsTextScaleFactorEnabled="False" TextWrapping="Wrap"
                                                            MaxLines="2" TextTrimming="CharacterEllipsis" />
                                             </Canvas>
@@ -928,6 +938,9 @@
                                                          Style="{StaticResource SegmentStyle}" Checked="OnNotifyCornerChecked" />
                                         </local:SegmentTrack>
                                     </StackPanel>
+                                    <local:ToggleTile x:Name="NotifyShowIconSwitch" Title="Show app icon" SwitchName="Show app icon"
+                                                      Toggled="OnNotifyShowIconToggled" Flat="True"
+                                                      Note="Show the app's icon on the left side of notification cards." />
                                     <local:ToggleTile x:Name="HideBodySwitch" Title="Hide notification content" SwitchName="Hide notification content"
                                                       Toggled="OnHideBodyToggled" Flat="True"
                                                       Note="Cards show only the app and the title; the notification window is also excluded from screen capture and sharing." />

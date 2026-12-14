@@ -13,7 +13,7 @@
 namespace atrium {
 namespace {
 
-constexpr float kW = 384, kGap = 10, kPeek = 10, kPill = 44;
+constexpr float kW = 384, kHText = 112, kHIcon = 86, kGap = 10, kPeek = 10, kPill = 44;
 constexpr double kMakeRoomMs = 170; // a corner card waits this long for the others to move aside
 constexpr double kRippleMs = 520;
 // The stack under the wheel: a notch pushes it this fast (cards per second);
@@ -120,7 +120,9 @@ std::vector<size_t> StackDrawOrder(size_t count, bool stack, float stackPos)
 
 } // namespace
 
-float Notifications::CardHeight() const { return 16 + 16 + 6 + 20 + 4 + 36 + 14; }
+float Notifications::CardWidth() const { return kW; }
+
+float Notifications::CardHeight() const { return showIcon_ ? kHIcon : kHText; }
 
 float Notifications::CardRadius() const { return std::min(radius_, CardHeight() / 2); }
 
@@ -175,7 +177,8 @@ void Notifications::LayoutCorner(Mode mode, View& v, size_t shownCount)
     }
     const float scale = PopupScale(work);
     auto measure = [&] {
-        return notification::CornerLayout(work, scale, kW, CardHeight(), kGap, kPopupGapDip, shownCount, ShowControls(mode) ? kPill + kGap : 0, left_, bottom_);
+        return notification::CornerLayout(work, scale, CardWidth(), CardHeight(), kGap, kPopupGapDip, shownCount, ShowControls(mode) ? kPill + kGap : 0, left_,
+                                          bottom_);
     };
     auto layout = measure();
     RECT shortcut{};
@@ -234,7 +237,7 @@ void Notifications::LayoutAnchored(Mode mode, View& v, size_t shownCount)
     v.viewH = mode == Mode::Popup ? std::min(card + 2 * kPeek + kStackLift, std::max(card, maxContent)) : std::max(card, maxContent);
     v.scrollTarget = std::clamp(v.scrollTarget, 0.f, std::max(0.f, v.contentH - v.viewH));
     v.scroll = std::clamp(v.scroll, 0.f, std::max(0.f, v.contentH - v.viewH));
-    const int w = int(std::lround(kW * s)), h = int(std::lround((v.viewH + pill) * s));
+    const int w = int(std::lround(CardWidth() * s)), h = int(std::lround((v.viewH + pill) * s));
     int left = std::clamp(int(bar.right), int(wa.left) + margin + w, int(wa.right) - margin) - w;
     if (barEdge_ == BarEdge::Left)
         left = std::min(int(wa.right) - margin - w, int(bar.right) + gap);
@@ -358,6 +361,55 @@ void Notifications::ShiftStack(Mode mode, size_t index, int by)
     v.surface->Invalidate();
 }
 
+namespace {
+
+D2D1_RECT_F PaintCardIconContent(Canvas& c, const Theme& t, const Notice& n, D2D1_RECT_F r, const std::wstring& when, bool hideBody)
+{
+    const float x = r.left, y = r.top, w = r.right - r.left, h = r.bottom - r.top;
+    // True macOS banner (384 x 86): 36 DIP rounded app icon vertically centred alongside Title + Body.
+    constexpr float kIconSize = 36.f, kIconLeft = 16.f, kIconGap = 12.f;
+    const float iy = y + (h - kIconSize) / 2.f;
+    const D2D1_RECT_F iconRect = D2D1::RectF(x + kIconLeft, iy, x + kIconLeft + kIconSize, iy + kIconSize);
+    if (!n.icon.Empty()) {
+        c.Image(L"notice-icon|" + std::to_wstring(n.id), n.icon, iconRect);
+    } else {
+        c.Fill(iconRect, 9.f, Alpha(t.hover, 0.7f));
+        c.Glyph(L"\uEA8F", iconRect, 17.f, t.subtext);
+    }
+    const float tx = x + kIconLeft + kIconSize + kIconGap;
+    const float ty = y + 14.f;
+    if (n.unread)
+        c.Circle(tx + 3.f, ty + 10.f, 3.f, t.accent);
+    const float titleX = tx + (n.unread ? 11.f : 0.f);
+    const float timeLeft = x + w - 156.f;
+    const std::wstring heading = !n.title.empty() ? n.title : (!n.app.empty() ? n.app : std::wstring(L"Atrium"));
+    c.Text(heading, D2D1::RectF(titleX, ty, timeLeft - 6.f, ty + 20.f), 14, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(when, D2D1::RectF(timeLeft, ty + 2.f, x + w - 42.f, ty + 18.f), 12, t.faint, DWRITE_FONT_WEIGHT_NORMAL, 2);
+    const std::wstring body = hideBody ? Tr(L"Content hidden") : n.body;
+    c.Text(body, D2D1::RectF(tx, ty + 23.f, x + w - 18.f, ty + 23.f + 36.f), 13, hideBody ? t.faint : t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 0, true);
+    return D2D1::RectF(x + w - 38.f, y + 10.f, x + w - 12.f, y + 36.f);
+}
+
+D2D1_RECT_F PaintCardTextContent(Canvas& c, const Theme& t, const Notice& n, D2D1_RECT_F r, const std::wstring& when, bool hideBody)
+{
+    const float x = r.left, y = r.top, w = r.right - r.left;
+    const float tx = x + 20.f, ty = y + 16.f;
+    if (n.unread)
+        c.Circle(tx + 3, ty + 8, 3.5f, t.accent);
+    const float nameX = tx + (n.unread ? 12 : 0);
+    std::wstring app = n.app.empty() ? L"Atrium" : n.app;
+    if (n.count > 1)
+        app = TrFormat(L"%s  \u00B7  %d messages", app.c_str(), n.count);
+    c.Text(app, D2D1::RectF(nameX, ty, x + w - 170, ty + 16), 12, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(when, D2D1::RectF(x + w - 170, ty, x + w - 50, ty + 16), 12, t.faint, DWRITE_FONT_WEIGHT_NORMAL, 2);
+    c.Text(n.title, D2D1::RectF(tx, ty + 22, x + w - 20, ty + 42), 14, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    const std::wstring body = hideBody ? Tr(L"Content hidden") : n.body;
+    c.Text(body, D2D1::RectF(tx, ty + 46, x + w - 20, ty + 46 + 36), 13, hideBody ? t.faint : t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 0, true);
+    return D2D1::RectF(x + w - 44, y + 10, x + w - 16, y + 38);
+}
+
+} // namespace
+
 // A card's content over its own piece of glass. Cards behind the newest one
 // in the stack show only their glass's edge.
 void Notifications::PaintCard(Canvas& c, const Notice& n, D2D1_RECT_F r, int index, View& v, bool full, float alpha, bool hideBody)
@@ -381,26 +433,17 @@ void Notifications::PaintCard(Canvas& c, const Notice& n, D2D1_RECT_F r, int ind
         c.Ripple(r, cardR, v.rippleX, v.rippleY, float((c.now - v.rippleMs) / kRippleMs), t.light ? D2D1::ColorF(1, 1, 1, 0.6f) : D2D1::ColorF(1, 1, 1, 0.22f));
         c.Continue();
     }
-    const float x = r.left, y = r.top, w = r.right - r.left;
-    float tx = x + 20, ty = y + 16;
-    if (n.unread)
-        c.Circle(tx + 3, ty + 8, 3.5f, t.accent);
-    float nameX = tx + (n.unread ? 12 : 0);
-    std::wstring app = n.app.empty() ? L"Atrium" : n.app;
-    if (n.count > 1)
-        app = TrFormat(L"%s  ·  %d messages", app.c_str(), n.count);
-    c.Text(app, D2D1::RectF(nameX, ty, x + w - 170, ty + 16), 12, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     std::wstring when = Ago(n.time);
+    if (showIcon_ && n.count > 1)
+        when = std::to_wstring(n.count) + L"\u00D7  \u00B7  " + when;
     if (v.stacked && v.count > 1 && index == v.front) // which card of the stack is in front (the wheel turns it)
-        when = std::to_wstring(index + 1) + L"/" + std::to_wstring(v.count) + L"  ·  " + when;
-    c.Text(when, D2D1::RectF(x + w - 170, ty, x + w - 50, ty + 16), 12, t.faint, DWRITE_FONT_WEIGHT_NORMAL, 2);
-    c.Text(n.title, D2D1::RectF(tx, ty + 22, x + w - 20, ty + 42), 14, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    std::wstring body = hideBody ? Tr(L"Content hidden") : n.body;
-    c.Text(body, D2D1::RectF(tx, ty + 46, x + w - 20, ty + 46 + 36), 13, hideBody ? t.faint : t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 0, true);
+        when = std::to_wstring(index + 1) + L"/" + std::to_wstring(v.count) + L"  \u00B7  " + when;
+
+    const D2D1_RECT_F close = showIcon_ ? PaintCardIconContent(c, t, n, r, when, hideBody) : PaintCardTextContent(c, t, n, r, when, hideBody);
     // Dismiss: a round button in the top-right corner, shown with the pointer on the card.
-    D2D1_RECT_F close = D2D1::RectF(x + w - 44, y + 10, x + w - 16, y + 38);
     if (glow > 0.01f) {
-        c.Fill(close, 14, D2D1::ColorF(t.hover.r, t.hover.g, t.hover.b, (v.hover == closeId ? t.press.a * 1.6f : t.hover.a * 1.2f) * glow));
+        const float closeR = (close.right - close.left) / 2.f;
+        c.Fill(close, closeR, D2D1::ColorF(t.hover.r, t.hover.g, t.hover.b, (v.hover == closeId ? t.press.a * 1.6f : t.hover.a * 1.2f) * glow));
         c.Glyph(L"\uE711", close, 10, D2D1::ColorF(t.text.r, t.text.g, t.text.b, t.text.a * glow));
     }
     c.EndGroup();

@@ -1335,6 +1335,8 @@
     "Network speed": "实时网速",
     "Show live upload and download rates on the menu bar.": "在菜单栏显示实时上传和下载网速。",
     "CPU, GPU and memory": "CPU、GPU 与内存占用",
-    "Show live CPU, GPU and memory usage on the menu bar.": "在菜单栏显示实时 CPU、GPU 与内存占用。"
+    "Show live CPU, GPU and memory usage on the menu bar.": "在菜单栏显示实时 CPU、GPU 与内存占用。",
+    "Show app icon": "显示应用图标",
+    "Show the app's icon on the left side of notification cards.": "在通知卡片左侧显示来源应用图标。"
  }
 }

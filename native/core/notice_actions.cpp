@@ -3,6 +3,7 @@
 #include "desktop_helpers.h"
 #include "localization.h"
 #include "log.h"
+#include "shell/shell_icon.h"
 #include "shell/shell_launch.h"
 #include "shell/task_model.h"
 #include "shell/tray_model.h"
@@ -307,6 +308,106 @@ bool RunNoticeAction(const NoticeActionEnv& env, const Notice& n)
     case NoticeAppRoute::ShellOpen: return (trayIcon && ShowHiddenAppWindow(trayIcon->exe)) || LaunchNoticeApp(aumid);
     }
     return true;
+}
+
+namespace {
+
+IconImage ResolveSelfNoticeIcon(int iconPx)
+{
+    static IconImage selfIcon;
+    static bool selfLoaded = false;
+    if (!selfLoaded) {
+        selfLoaded = true;
+        wchar_t exe[MAX_PATH * 2]{};
+        if (GetModuleFileNameW(nullptr, exe, DWORD(std::size(exe))) > 0)
+            LoadAtriumIcon(exe, iconPx, selfIcon);
+    }
+    return selfIcon;
+}
+
+IconImage ResolveAumidNoticeIcon(const std::wstring& aumid, int iconPx)
+{
+    if (aumid.empty())
+        return {};
+    IconImage img;
+    if (aumid.size() > 2 && aumid[1] == L':' && LoadEmbeddedExeIconSafe(aumid, iconPx, img))
+        return ApplySquircleMaskIfFullBleed(img);
+    if (aumid.find(L'!') != std::wstring::npos && LoadUnplatedPackageIcon(aumid, iconPx, img))
+        return ApplySquircleMaskIfFullBleed(img);
+    return {};
+}
+
+const TaskItem* FindNoticeTaskItem(const std::vector<TaskItem>& snapshot, TaskModel& tasks, const std::wstring& foldedAumid, const std::wstring& foldedApp,
+                                   Messenger messenger)
+{
+    const TaskItem* best = nullptr;
+    for (const TaskItem& t : snapshot) {
+        if (SameAppItem(t, tasks.PinFor(t.key), foldedAumid, messenger, &tasks)) {
+            best = &t;
+            if (!t.windows.empty())
+                return best;
+        }
+    }
+    if (best || foldedApp.empty())
+        return best;
+    for (const TaskItem& t : snapshot) {
+        if (FoldCase(t.name) == foldedApp) {
+            best = &t;
+            if (!t.windows.empty())
+                return best;
+        }
+    }
+    return best;
+}
+
+IconImage ResolveTaskNoticeIcon(TaskModel& tasks, const std::wstring& foldedAumid, const std::wstring& foldedApp, Messenger messenger, int iconPx)
+{
+    const auto snapshot = tasks.Snapshot(true);
+    const TaskItem* matched = FindNoticeTaskItem(snapshot, tasks, foldedAumid, foldedApp, messenger);
+    if (!matched)
+        return {};
+    if (IconImage icon = tasks.Icon(matched->key, iconPx); !icon.Empty())
+        return ApplySquircleMaskIfFullBleed(icon);
+    if (const std::optional<PinnedApp> pin = tasks.PinFor(matched->key)) {
+        if (IconImage img = ResolveAumidNoticeIcon(pin->path, iconPx); !img.Empty())
+            return img;
+        if (IconImage img = ResolveAumidNoticeIcon(pin->aumid, iconPx); !img.Empty())
+            return img;
+    }
+    return {};
+}
+
+IconImage ResolveTrayNoticeIcon(const TrayModel* tray, const Notice& n, int iconPx)
+{
+    const std::optional<TrayIcon> trayIcon = TrayIconOf(tray, n);
+    if (!trayIcon)
+        return {};
+    IconImage img;
+    if (trayIcon->trustedIdentity && !trayIcon->exe.empty() && LoadEmbeddedExeIconSafe(trayIcon->exe, iconPx, img))
+        return ApplySquircleMaskIfFullBleed(img);
+    if (trayIcon->image && !trayIcon->image->Empty())
+        return ApplySquircleMaskIfFullBleed(FitToSquare(*trayIcon->image, iconPx));
+    return {};
+}
+
+} // namespace
+
+IconImage ResolveNoticeIcon(const NoticeActionEnv& env, const Notice& n)
+{
+    constexpr int kIconPx = 96;
+    if (n.source == L"atrium" || n.source == L"atrium-update" || n.source == L"test" ||
+        (n.appId.empty() && !n.app.empty() && _wcsicmp(n.app.c_str(), L"Atrium") == 0))
+        return ResolveSelfNoticeIcon(kIconPx);
+
+    const std::wstring aumid(NoticeAumidView(n));
+    if (env.tasks) {
+        const IconImage icon = ResolveTaskNoticeIcon(*env.tasks, FoldCase(aumid), FoldCase(n.app), MessengerOfNotice(n.source, n.app, n.appId), kIconPx);
+        if (!icon.Empty())
+            return icon;
+    }
+    if (IconImage icon = ResolveTrayNoticeIcon(env.tray, n, kIconPx); !icon.Empty())
+        return icon;
+    return ResolveAumidNoticeIcon(aumid, kIconPx);
 }
 
 bool IsMessengerTopWindowStyle(HWND h, Messenger m, bool requireVisibleNonIconic)

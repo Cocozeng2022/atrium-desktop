@@ -1333,6 +1333,8 @@
     "Network speed": "Скорость сети",
     "Show live upload and download rates on the menu bar.": "Показывать в строке меню текущую скорость отправки и загрузки.",
     "CPU, GPU and memory": "ЦП, ГП и память",
-    "Show live CPU, GPU and memory usage on the menu bar.": "Показывать в строке меню текущую загрузку ЦП, ГП и памяти."
+    "Show live CPU, GPU and memory usage on the menu bar.": "Показывать в строке меню текущую загрузку ЦП, ГП и памяти.",
+    "Show app icon": "Значок приложения",
+    "Show the app's icon on the left side of notification cards.": "Показывать значок приложения слева на карточках уведомлений."
  }
 }

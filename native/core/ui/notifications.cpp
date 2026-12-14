@@ -101,7 +101,7 @@ Notifications::Notifications(HINSTANCE instance)
     center_.surface->onDismiss = [this] { CloseCenter(); };
 }
 
-void Notifications::SetOptions(double timeoutSeconds, bool hideBody, const std::wstring& placement, bool notifyFullscreen, bool notifyAlways)
+void Notifications::SetOptions(double timeoutSeconds, bool hideBody, const std::wstring& placement, bool notifyFullscreen, bool notifyAlways, bool showIcon)
 {
     // A corner of the main screen (topLeft, topRight, bottomLeft, bottomRight), else over the bar.
     const bool corner = placement == L"topLeft" || placement == L"topRight" || placement == L"bottomLeft" || placement == L"bottomRight";
@@ -115,7 +115,9 @@ void Notifications::SetOptions(double timeoutSeconds, bool hideBody, const std::
     }
     timeout_ = std::clamp(timeoutSeconds, 3.0, 30.0);
     ApplyAlways(notifyAlways);
+    const bool iconChanged = showIcon != showIcon_;
     hideBody_ = hideBody;
+    showIcon_ = showIcon;
     notifyFullscreen_ = notifyFullscreen;
     // With their text hidden, the cards stay out of screenshots too.
     popup_.surface->SetPrivate(hideBody);
@@ -125,6 +127,11 @@ void Notifications::SetOptions(double timeoutSeconds, bool hideBody, const std::
         ResetView(center_);
         expanded_ = corner_ || notices_.size() <= 1;
         Layout(Mode::Center); // an open centre follows a changed placement immediately
+    } else if (iconChanged) {
+        if (popup_.surface->Visible())
+            Layout(Mode::Popup);
+        if (center_.surface->Visible())
+            Layout(Mode::Center);
     }
     popup_.surface->Invalidate();
     center_.surface->Invalidate();
@@ -233,6 +240,8 @@ bool Notifications::MergeOrIgnoreDuplicate(Notice& n)
             merged.trayHostKey = n.trayHostKey;
         if (!sameExternal && !n.action.empty())
             merged.action = n.action;
+        if (merged.icon.Empty() && !n.icon.Empty())
+            merged.icon = std::move(n.icon);
         ShiftStack(Mode::Center, size_t(it - notices_.begin()), -1);
         notices_.erase(it);
         n = std::move(merged);
@@ -256,10 +265,17 @@ bool Notifications::Post(Notice n, bool silent)
         return true;
     if (!n.id)
         n.id = nextId_++;
+    if (n.icon.Empty() && resolveIcon)
+        n.icon = resolveIcon(n);
     leaving_.erase(n.id); // a card closing just now that the new message continues stays
     notices_.insert(notices_.begin(), n);
     ShiftStack(Mode::Center, 0, +1);
     if (notices_.size() > kMaxNotices) {
+        for (size_t i = kMaxNotices; i < notices_.size(); ++i) {
+            const std::wstring key = L"notice-icon|" + std::to_wstring(notices_[i].id);
+            popup_.surface->ForgetImage(key);
+            center_.surface->ForgetImage(key);
+        }
         notices_.resize(kMaxNotices);
         // The oldest went: so do their places in a stack held back meanwhile.
         std::erase_if(popupIds_, [&](uint64_t id) { return std::ranges::none_of(notices_, [&](const Notice& o) { return o.id == id; }); });
@@ -327,6 +343,9 @@ void Notifications::HidePopup(const wchar_t* why)
         KillTimer(popup_.surface->Hwnd(), kSweepTimer);
         for (const auto& kv : leaving_) {
             const uint64_t id = kv.first;
+            const std::wstring key = L"notice-icon|" + std::to_wstring(id);
+            popup_.surface->ForgetImage(key);
+            center_.surface->ForgetImage(key);
             std::erase_if(notices_, [id](const Notice& n) { return n.id == id; });
             swept = true;
         }
@@ -413,6 +432,11 @@ void Notifications::Clear()
         SetTimer(center_.surface->Hwnd(), kSweepTimer, UINT(kLeaveMs + 30 * 8 + 20), nullptr);
         center_.surface->Invalidate();
     } else {
+        for (const auto& notice : notices_) {
+            const std::wstring key = L"notice-icon|" + std::to_wstring(notice.id);
+            popup_.surface->ForgetImage(key);
+            center_.surface->ForgetImage(key);
+        }
         notices_.clear();
         leaving_.clear();
     }
@@ -444,6 +468,9 @@ void Notifications::Remove(uint64_t id)
         startLeave(center_); // slides out; the others close up
         return;
     }
+    const std::wstring key = L"notice-icon|" + std::to_wstring(id);
+    popup_.surface->ForgetImage(key);
+    center_.surface->ForgetImage(key);
     std::erase_if(notices_, [&](const Notice& n) { return n.id == id; });
     Changed();
 }
@@ -460,6 +487,9 @@ void Notifications::Sweep()
                 if (auto at = std::ranges::find_if(shown, [&](const Notice* n) { return n->id == id; }); at != shown.end())
                     ShiftStack(mode, size_t(at - shown.begin()), -1);
             }
+            const std::wstring key = L"notice-icon|" + std::to_wstring(id);
+            popup_.surface->ForgetImage(key);
+            center_.surface->ForgetImage(key);
             std::erase_if(notices_, [&](const Notice& n) { return n.id == id; });
             std::erase(popupIds_, id);
             it = leaving_.erase(it);
