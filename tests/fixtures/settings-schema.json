@@ -141,6 +141,7 @@
     "genieMinimize": {"type": "bool", "default": false},
     "genieSpeed": {"type": "enum", "default": "normal", "values": ["fastest", "fast", "normal", "slow"], "fallback": "normal"},
     "windowPeek": {"type": "bool", "default": true},
+    "windowGlass": {"type": "bool", "default": false},
     "barDodge": {"type": "bool", "default": false},
     "barReserve": {"type": "bool", "default": true},
     "barFullscreenHide": {"type": "bool", "default": true},
