@@ -45,8 +45,6 @@ constexpr std::array<Icon, 3> kScopeIcons{Icon::LayoutGrid, Icon::Folder, Icon::
 constexpr std::array<const wchar_t*, 3> kScopeHints{L"Search Apps", L"Search Files", L"Search Settings"};
 constexpr size_t kMaxQuery = 200;
 
-using kit::Alpha;
-
 std::wstring FormatCount(uint64_t n)
 {
     std::wstring s = std::to_wstring(n);

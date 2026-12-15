@@ -22,7 +22,7 @@ constexpr double kLoadWaitMs = 4000; // the longest the spinner waits for the ic
 constexpr float kMinW = 680, kMaxW = 960, kMinH = 480, kMaxH = 656, kMinRadius = design::kRadiusXl, kClear = design::kSpaceXl;
 constexpr float kSearchW = 288, kSearchH = design::kControlFieldHeight, kSearchTop = design::kSpaceXxl;
 constexpr float kLabel = design::kTypeFootnote, kLabelH = design::kTypeFootnoteLine, kLabelGap = design::kSpaceS;
-constexpr float kDotsFromBottom = 40, kDotStep = design::kControlDotsStep;
+constexpr float kDotsFromBottom = 40;
 constexpr motion::Spring kPageSpring{0.42f, 0.9f};
 
 } // namespace launchpad
@@ -773,15 +773,15 @@ void Launchpad::PaintDragEdgeArrows(Canvas& c, const Theme& t)
     auto drawSide = [&](int dir, float vis, float cx) {
         if (vis <= 0.001f)
             return;
-        constexpr float d = design::kControlIconButtonStandard, r = d / 2;
+        constexpr float kD = design::kControlIconButtonStandard, kR = kD / 2;
         const Icon icon = dir < 0 ? Icon::ChevronLeft : Icon::ChevronRight;
         const bool active = hint.activeEdge == dir;
         const float act = states_.Hover(c, dir < 0 ? L"edge-act-l" : L"edge-act-r", active);
-        const D2D1_RECT_F disc = D2D1::RectF(cx - r, cy - r, cx + r, cy + r);
+        const D2D1_RECT_F disc = D2D1::RectF(cx - kR, cy - kR, cx + kR, cy + kR);
         c.BeginGroup(vis, 1.f + 0.06f * act, cx, cy);
-        kit::IconButton(c, t, D2D1::Point2F(cx, cy), d, icon, kit::Style::Tinted, kit::State{act});
+        kit::IconButton(c, t, D2D1::Point2F(cx, cy), kD, icon, kit::Style::Tinted, kit::State{act});
         if (act > 0.005f)
-            kit::DropTarget(c, t, disc, r, act);
+            kit::DropTarget(c, t, disc, kR, act);
         if (active && hint.progress < 1.f)
             c.Continue();
         c.EndGroup();

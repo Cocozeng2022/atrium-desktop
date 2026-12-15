@@ -87,7 +87,7 @@ struct SystemMonitor::Impl {
         }
         DWORD bytes = 0, count = 0;
         PDH_STATUS st = PdhGetFormattedCounterArrayW(gpuCounter, PDH_FMT_DOUBLE, &bytes, &count, nullptr);
-        if (st == PDH_MORE_DATA && bytes > 0) {
+        if (st == static_cast<PDH_STATUS>(PDH_MORE_DATA) && bytes > 0) {
             if (buffer.size() < bytes)
                 buffer.resize(bytes);
             st = PdhGetFormattedCounterArrayW(gpuCounter, PDH_FMT_DOUBLE, &bytes, &count, reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(buffer.data()));
@@ -116,6 +116,9 @@ struct SystemMonitor::Impl {
         return std::clamp(int(std::lround(peak)), 0, 100);
     }
 
+    Impl() = default;
+    Impl(const Impl&) = delete;
+    Impl& operator=(const Impl&) = delete;
     ~Impl() { CloseGpu(); }
 };
 

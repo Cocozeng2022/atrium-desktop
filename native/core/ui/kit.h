@@ -71,7 +71,7 @@ void Button(Canvas& c, const Theme& t, D2D1_RECT_F r, const std::wstring& label,
 float ButtonWidth(Canvas& c, const std::wstring& label, std::optional<Icon> icon, bool compact, Style style);
 
 // A disc with an icon: 24 or 32 (16 icon box), 40 (20).
-void IconButton(Canvas& c, const Theme& t, D2D1_POINT_2F centre, float diameter, Icon icon, Style style, const State& s);
+void IconButton(Canvas& c, const Theme& t, D2D1_POINT_2F o, float diameter, Icon icon, Style style, const State& s);
 
 // The 44 x 24 switch with its top left at `at`; `on` eases 0..1 as the knob travels.
 void Switch(Canvas& c, const Theme& t, D2D1_POINT_2F at, float on, const State& s);

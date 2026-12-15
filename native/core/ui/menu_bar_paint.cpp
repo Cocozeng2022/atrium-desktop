@@ -662,14 +662,74 @@ void MenuBar::PaintApp(Canvas& c, size_t slot, float cx, float mid, D2D1_COLOR_F
     }
 }
 
+// One line box for all text: its baseline is the bar's, whatever the string.
+void MenuBar::EntryText(Canvas& c, const std::wstring& s, float x, float width, D2D1_COLOR_F color, int align, DWRITE_FONT_WEIGHT weight)
+{
+    const float top = kMid - kHeight / 2 + kTextShift;
+    c.Text(s, D2D1::RectF(align == 2 ? x - kPad : x, top, align == 2 ? x + width : x + width + kPad, top + kHeight), kTextPx, color, weight, align);
+}
+
+// The bar's five bars (BarExtrasPainter::DrawMusic): sparse, so they fill the live area.
+void MenuBar::PaintMusicMark(Canvas& c, const MusicBars& bars, float cx, D2D1_COLOR_F ink)
+{
+    constexpr float kSide = kBarsInk, kBar = 1.75f, kGap = (kSide - float(MusicBars::kCount) * kBar) / float(MusicBars::kCount - 1);
+    float x = cx - kSide / 2;
+    for (size_t i = 0; i < MusicBars::kCount; ++i, x += kBar + kGap) {
+        const float h = std::max(kBar, kSide * bars.Height(i));
+        c.Fill(D2D1::RectF(x, kMid - h / 2, x + kBar, kMid + h / 2), kBar / 2, ink);
+    }
+}
+
+// The control centre's two switches: hollow, so they use the live area.
+void MenuBar::PaintControlMark(Canvas& c, float cx, D2D1_COLOR_F ink)
+{
+    // Two outlined capsules 5.5 tall a 1 DIP gap apart, each with a filled knob inside one end (the upper one
+    // left, the lower right), on the stroke's centre line so it never stands out of the outline: 14 x 12 of ink.
+    constexpr float kW = kControlInk, kH = kControlInkH, kStroke = design::kIconSmStroke, kPill = (kH - 1) / 2;
+    const float l = cx - kW / 2, top = kMid - kH / 2, bottom = kMid + kH / 2;
+    for (const bool upper : {true, false}) {
+        const float y0 = upper ? top : bottom - kPill;
+        c.Stroke(D2D1::RectF(l + kStroke / 2, y0 + kStroke / 2, l + kW - kStroke / 2, y0 + kPill - kStroke / 2), (kPill - kStroke) / 2, ink, kStroke);
+        c.Circle(upper ? l + kPill / 2 : l + kW - kPill / 2, y0 + kPill / 2, (kPill - kStroke) / 2, ink);
+    }
+}
+
+// Down, then up: each value beside its arrow, in the room of its widest form.
+void MenuBar::PaintNetSpeed(Canvas& c, const Item& it, D2D1_COLOR_F ink)
+{
+    const D2D1_COLOR_F color = netSpeed_.linked ? ink : c.theme.faint;
+    float x = it.left + kPad;
+    for (const bool down : {true, false}) {
+        c.Arrow(x + kArrowW / 2, kMid, design::kTypeBody, down, color);
+        x += kArrowW + kPairGap;
+        EntryText(c, FormatNetRate(netSpeed_.linked ? (down ? netSpeed_.downBps : netSpeed_.upBps) : 0.0), x, it.text, color);
+        x += it.text + kGroupGap;
+    }
+}
+
+// Each name in the secondary ink, its value right-aligned in "100%".
+void MenuBar::PaintSysMon(Canvas& c, const Item& it, D2D1_COLOR_F ink)
+{
+    float x = it.left + kPad;
+    auto metric = [&](const wchar_t* name, int pct) {
+        const float nameW = std::ceil(TextWidth(name, false));
+        EntryText(c, name, x, nameW, c.theme.subtext);
+        x += nameW + kPairGap;
+        EntryText(c, std::to_wstring(std::clamp(pct, 0, 100)) + L"%", x, it.text, ink, 2);
+        x += it.text + kGroupGap;
+    };
+    metric(L"CPU", sysMon_.cpu);
+    if (sysMon_.gpu >= 0)
+        metric(L"GPU", sysMon_.gpu);
+    metric(L"RAM", sysMon_.ram);
+}
+
 void MenuBar::PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink)
 {
     const float cx = (it.left + it.right) / 2, left = it.left + kPad, right = it.right - kPad;
     const D2D1_RECT_F box = D2D1::RectF(cx - kBox / 2, kMid - kBox / 2, cx + kBox / 2, kMid + kBox / 2);
-    // One line box for all text: its baseline is the bar's, whatever the string.
     auto text = [&](const std::wstring& s, float x, float width, D2D1_COLOR_F color, int align = 0, DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_MEDIUM) {
-        const float top = kMid - kHeight / 2 + kTextShift;
-        c.Text(s, D2D1::RectF(align == 2 ? x - kPad : x, top, align == 2 ? x + width : x + width + kPad, top + kHeight), kTextPx, color, weight, align);
+        EntryText(c, s, x, width, color, align, weight);
     };
     if (it.key.starts_with(L"#app:"))
         PaintApp(c, std::stoul(it.key.substr(5)), cx, kMid, ink);
@@ -702,47 +762,16 @@ void MenuBar::PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink)
         text(Percent(status_), left, it.text, ink);
     } else if (it.key == L"#tray") { // the bar's tray entry, pointing down to its panel
         PaintIcon(c, Icon::ChevronDown, cx, ink);
-    } else if (it.key == L"#netspeed") { // down, then up: each value beside its arrow, in the room of its widest form
-        const D2D1_COLOR_F color = netSpeed_.linked ? ink : c.theme.faint;
-        float x = left;
-        for (const bool down : {true, false}) {
-            c.Arrow(x + kArrowW / 2, kMid, design::kTypeBody, down, color);
-            x += kArrowW + kPairGap;
-            text(FormatNetRate(netSpeed_.linked ? (down ? netSpeed_.downBps : netSpeed_.upBps) : 0.0), x, it.text, color);
-            x += it.text + kGroupGap;
-        }
-    } else if (it.key == L"#sysmon") { // each name in the secondary ink, its value right-aligned in "100%"
-        float x = left;
-        auto metric = [&](const wchar_t* name, int pct) {
-            const float nameW = std::ceil(TextWidth(name, false));
-            text(name, x, nameW, c.theme.subtext);
-            x += nameW + kPairGap;
-            text(std::to_wstring(std::clamp(pct, 0, 100)) + L"%", x, it.text, ink, 2);
-            x += it.text + kGroupGap;
-        };
-        metric(L"CPU", sysMon_.cpu);
-        if (sysMon_.gpu >= 0)
-            metric(L"GPU", sysMon_.gpu);
-        metric(L"RAM", sysMon_.ram);
-    } else if (it.key == L"#nowplaying") { // the bar's five bars (BarExtrasPainter::DrawMusic): sparse, so they fill the live area
-        constexpr float side = kBarsInk, bar = 1.75f, gap = (side - float(MusicBars::kCount) * bar) / float(MusicBars::kCount - 1);
-        float x = cx - side / 2;
-        for (size_t i = 0; i < MusicBars::kCount; ++i, x += bar + gap) {
-            const float h = std::max(bar, side * musicBars_.Height(i));
-            c.Fill(D2D1::RectF(x, kMid - h / 2, x + bar, kMid + h / 2), bar / 2, ink);
-        }
+    } else if (it.key == L"#netspeed") {
+        PaintNetSpeed(c, it, ink);
+    } else if (it.key == L"#sysmon") {
+        PaintSysMon(c, it, ink);
+    } else if (it.key == L"#nowplaying") {
+        PaintMusicMark(c, musicBars_, cx, ink);
     } else if (it.key == L"#spotlight") { // a magnifier, as macOS's
         PaintIcon(c, Icon::Search, cx, ink);
-    } else if (it.key == L"#control") { // the control centre's two switches: hollow, so they use the live area
-        // Two outlined capsules 5.5 tall a 1 DIP gap apart, each with a filled knob inside one end (the upper one
-        // left, the lower right), on the stroke's centre line so it never stands out of the outline: 14 x 12 of ink.
-        constexpr float kW = kControlInk, kH = kControlInkH, kStroke = design::kIconSmStroke, kPill = (kH - 1) / 2;
-        const float l = cx - kW / 2, top = kMid - kH / 2, bottom = kMid + kH / 2;
-        for (const bool upper : {true, false}) {
-            const float y0 = upper ? top : bottom - kPill;
-            c.Stroke(D2D1::RectF(l + kStroke / 2, y0 + kStroke / 2, l + kW - kStroke / 2, y0 + kPill - kStroke / 2), (kPill - kStroke) / 2, ink, kStroke);
-            c.Circle(upper ? l + kPill / 2 : l + kW - kPill / 2, y0 + kPill / 2, (kPill - kStroke) / 2, ink);
-        }
+    } else if (it.key == L"#control") {
+        PaintControlMark(c, cx, ink);
     }
 }
 

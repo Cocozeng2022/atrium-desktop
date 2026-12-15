@@ -51,6 +51,8 @@ struct NoHalo {
     Canvas& c;
     bool was;
     NoHalo(Canvas& canvas, bool off) : c(canvas), was(canvas.halo) { c.halo = was && !off; }
+    NoHalo(const NoHalo&) = delete;
+    NoHalo& operator=(const NoHalo&) = delete;
     ~NoHalo() { c.halo = was; }
 };
 

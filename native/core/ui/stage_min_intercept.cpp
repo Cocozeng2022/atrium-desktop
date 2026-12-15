@@ -118,10 +118,7 @@ bool IsMinimizeLabel(std::wstring_view name, std::wstring_view autoId)
         if (EqualsIgnoreCaseAscii(autoId, id))
             return true;
     static constexpr std::array<std::wstring_view, 5> kNames = {L"最小化", L"Minimize", L"Minimize Window", L"Свернуть", L"Simge durumuna küçült"};
-    for (const auto n : kNames)
-        if (name == n || EqualsIgnoreCaseAscii(name, n))
-            return true;
-    return false;
+    return std::ranges::any_of(kNames, [&](std::wstring_view n) { return name == n || EqualsIgnoreCaseAscii(name, n); });
 }
 
 bool ExtractButtonRect(IUIAutomationElement* el, const RECT& win, bool checkLabel, RECT& outRect)

@@ -214,6 +214,13 @@ private:
     void Paint(Canvas& c);
     void PaintGroup(Canvas& c, const InkField& field, size_t begin, size_t end, InkFade& fade);
     void PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink);
+    void PaintNetSpeed(Canvas& c, const Item& it, D2D1_COLOR_F ink);
+    // One line box for all text: its baseline is the bar's, whatever the string.
+    static void EntryText(Canvas& c, const std::wstring& s, float x, float width, D2D1_COLOR_F color, int align = 0,
+                          DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_MEDIUM);
+    static void PaintMusicMark(Canvas& c, const MusicBars& bars, float cx, D2D1_COLOR_F ink);
+    static void PaintControlMark(Canvas& c, float cx, D2D1_COLOR_F ink);
+    void PaintSysMon(Canvas& c, const Item& it, D2D1_COLOR_F ink);
     void Layout();
     void LayoutMonitors(float& r);
     void PlaceEntry(float& r, std::wstring key, float content, float text = 0); // leftwards from r
