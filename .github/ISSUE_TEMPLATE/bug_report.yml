@@ -81,6 +81,14 @@ body:
     validations:
       required: true
   - type: textarea
+    id: crash_dump
+    attributes:
+      label: 崩溃报告（可选）/ Crash dump (optional)
+      description: |
+        仅在发生闪退或崩溃时填写：打开 `%LOCALAPPDATA%\Atrium\logs`，将对应的 `crash-*.dmp` 打包为 `.zip` 后拖进来（若无崩溃可留空）。转储文件可能包含少量周边内存数据，公开上传前请确认不含敏感信息。
+        Only needed for crashes/unexpected exits: open `%LOCALAPPDATA%\Atrium\logs`, zip the matching `crash-*.dmp` and drag it in (leave blank if no crash occurred). Minidumps may include nearby memory; review before posting publicly.
+      placeholder: 若发生闪退，请将 crash-*.dmp 压缩为 .zip 后拖入此处 / If Atrium crashed, zip crash-*.dmp and attach it here
+  - type: textarea
     id: config
     attributes:
       label: 相关设置文件（可选）/ Settings files (optional)
