@@ -73,11 +73,13 @@ body:
   - type: textarea
     id: results
     attributes:
-      label: 日志 / Log
+      label: 日志（core.log）/ Log (core.log)
       description: |
-        问题出现后尽快把 `%LOCALAPPDATA%\Atrium\logs\core.log` 拖进来（设置中心的问题再加 `settings.log`），并写上大概几点发生的。如果上传不了 .log 文件，把扩展名改成 .txt 再拖。
-        Soon after the problem happens, drag `%LOCALAPPDATA%\Atrium\logs\core.log` in (plus `settings.log` for settings app problems) and note roughly when it happened. If .log files are refused, rename it to .txt.
-      placeholder: 大约 21:35 出现 / Happened around 21:35
+        必填。问题出现后尽快把 `%LOCALAPPDATA%\Atrium\logs\core.log` 拖进来（设置中心的问题再加 `settings.log`），并写上大概几点发生的。如果上传不了 .log 文件，把扩展名改成 .txt 再拖；缺少日志通常无法定位，请勿留空或只填“无”。
+        Required. Soon after the problem happens, drag `%LOCALAPPDATA%\Atrium\logs\core.log` in (plus `settings.log` for settings app problems) and note roughly when it happened. If .log files are refused, rename it to .txt; issues without logs usually cannot be diagnosed.
+      placeholder: 请拖入 core.log（上传不了可改后缀为 .txt），并注明发生时间（例如：大约 21:35 出现） / Attach core.log (rename to .txt if needed) and note the time (e.g. around 21:35)
+    validations:
+      required: true
   - type: textarea
     id: config
     attributes:
