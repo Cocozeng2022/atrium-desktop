@@ -2,8 +2,6 @@ using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Windows.UI;
 
 namespace Atrium.Settings;
 
@@ -288,12 +286,9 @@ public sealed partial class MainWindow
         finally { _reconnecting = false; }
     }
 
-    private static readonly SolidColorBrush RunningBrush = new(Color.FromArgb(255, 76, 194, 106));
-    private static readonly SolidColorBrush IdleBrush = new(Color.FromArgb(255, 150, 150, 156));
-
     private void ShowStatus(bool connected)
     {
-        StatusDot.Fill = connected ? RunningBrush : IdleBrush;
+        StatusDot.Fill = connected ? Tokens.Brush("GreenBrush") : Tokens.Brush("InkTertiaryBrush");
         bool alive = CoreClient.IsProcessRunning(_coreProcessHandle);
         _updatingCoreSwitch = true;
         CoreSwitch.IsOn = connected || alive;

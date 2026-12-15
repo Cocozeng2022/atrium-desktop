@@ -189,7 +189,7 @@ int Notifications::QuietState() const
 void Notifications::ResetView(View& v)
 {
     v.cards.clear();
-    v.glow.clear();
+    v.states.Clear();
     v.lastPaint = 0;
     v.scroll = v.scrollTarget = 0;
     v.stackPos = v.stackVel = 0;

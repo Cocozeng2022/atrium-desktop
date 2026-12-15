@@ -397,8 +397,8 @@ function Get-NativeCodeLines([string[]]$lines) {
 }
 
 # Who may include whom. Root headers are either foundation (anyone) or composition (root only).
-$foundation = 'bar_edge.h', 'clock.h', 'icon_image.h', 'localization.h', 'localization_format.h', 'log.h', 'motion.h', 'notice.h', 'posted.h', 'resource.h',
-    'control_rows.h', 'pinned_app.h', 'settings.h', 'stage_excluded.h', 'status.h', 'win32_path.h'
+$foundation = 'bar_edge.h', 'clock.h', 'design_tokens.h', 'icon_image.h', 'localization.h', 'localization_format.h', 'log.h', 'motion.h',
+    'notice.h', 'posted.h', 'resource.h', 'control_rows.h', 'pinned_app.h', 'settings.h', 'stage_excluded.h', 'status.h', 'win32_path.h'
 $layers = @{ render = @(); shell = @(); ui = @('render', 'shell') }
 # Configuration macros set before the headers that read them; any other value is a constexpr.
 $configMacros = 'SECURITY_WIN32', 'WIN32_LEAN_AND_MEAN', 'NOMINMAX', 'IDI_ATRIUM'

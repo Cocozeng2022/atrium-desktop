@@ -1,4 +1,6 @@
 #include "ui/glass_menu.h"
+#include "design_tokens.h"
+#include "ui/kit.h"
 
 #include "log.h"
 #include "render/ui_font.h"
@@ -11,10 +13,11 @@ namespace atrium {
 
 namespace {
 
-// Rows inset from the glass by kPad; their plates concentric with its corners.
-constexpr float kRadius = 14, kPad = 6, kRowH = 32, kSepH = 11, kHeaderH = 28, kTextPx = 13.5f, kGutter = 24, kMinW = 200, kMaxW = 360;
-
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
+// The menu (CONTROLS.md): R20 round capsule rows 32 tall, 4 in from the glass (R16, concentric); an icon
+// before the text, a check after it; dividers in an 8 DIP band.
+constexpr float kRadius = design::kControlMenuRadius, kPad = design::kControlMenuPad, kRowH = design::kControlMenuItem, kSepH = design::kControlMenuSeparator,
+                kHeaderH = design::kControlMenuHeader, kItemPad = design::kControlMenuItemPadX, kTextPx = design::kTypeBody,
+                kMark = design::kIconSmBox + design::kSpaceS, kMinW = design::kControlMenuMinWidth, kMaxW = design::kControlMenuMaxWidth;
 
 bool Choosable(const MenuEntry& e) { return !e.text.empty() && !e.disabled && !e.header; }
 
@@ -36,10 +39,11 @@ D2D1_SIZE_F GlassMenu::Size(float scale) const
     for (const MenuEntry& e : entries_) {
         h += e.text.empty() ? kSepH : e.header ? kHeaderH : kRowH;
         if (!e.text.empty())
-            text =
-                std::max(text, MeasureUiText(dwrite_.get(), e.text, kTextPx * scale, e.header ? DWRITE_FONT_WEIGHT_MEDIUM : DWRITE_FONT_WEIGHT_NORMAL) / scale);
+            text = std::max(text, MeasureUiText(dwrite_.get(), e.text, (e.header ? design::kTypeFootnote : kTextPx) * scale,
+                                                e.header ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL) /
+                                      scale);
     }
-    float w = std::clamp(std::ceil(text) + 2 * kPad + 2 * 12 + (marks_ ? kGutter : 0), kMinW, kMaxW);
+    float w = std::clamp(std::ceil(text) + 2 * kPad + 2 * kItemPad + (icons_ ? kMark : 0) + (checks_ ? kMark : 0), kMinW, kMaxW);
     return D2D1::SizeF(w, h);
 }
 
@@ -117,8 +121,9 @@ void GlassMenu::Open(std::vector<MenuEntry> entries, POINT at, MenuPlace place, 
     anchor_ = at;
     place_ = place;
     hover_ = pressed_ = -1;
-    hoverAnim_.clear();
-    marks_ = std::ranges::any_of(entries_, [](const MenuEntry& e) { return e.checked || !e.icon.Empty(); });
+    states_.Clear();
+    icons_ = std::ranges::any_of(entries_, [](const MenuEntry& e) { return !e.icon.Empty(); });
+    checks_ = std::ranges::any_of(entries_, [](const MenuEntry& e) { return e.checked; });
 
     const RECT probe{at.x, at.y, at.x + 1, at.y + 1};
     const float s = PopupScale(probe);
@@ -139,8 +144,9 @@ bool GlassMenu::UpdateEntries(uint64_t expectedSessionGen, std::vector<MenuEntry
     entries_ = std::move(entries);
     scroll_ = 0;
     hover_ = -1;
-    hoverAnim_.clear();
-    marks_ = std::ranges::any_of(entries_, [](const MenuEntry& e) { return e.checked || !e.icon.Empty(); });
+    states_.Clear();
+    icons_ = std::ranges::any_of(entries_, [](const MenuEntry& e) { return !e.icon.Empty(); });
+    checks_ = std::ranges::any_of(entries_, [](const MenuEntry& e) { return e.checked; });
 
     const RECT probe{anchor_.x, anchor_.y, anchor_.x + 1, anchor_.y + 1};
     const float s = PopupScale(probe);
@@ -204,7 +210,7 @@ void GlassMenu::Paint(Canvas& c)
     for (size_t i = 0; i < entries_.size(); ++i) {
         const MenuEntry& e = entries_[i];
         if (e.text.empty()) {
-            c.Line(kPad + 12, y + kSepH / 2, w - kPad - 12, y + kSepH / 2, t.divider);
+            c.Line(kPad + kItemPad, y + kSepH / 2, w - kPad - kItemPad, y + kSepH / 2, t.divider);
             y += kSepH;
             continue;
         }
@@ -212,26 +218,22 @@ void GlassMenu::Paint(Canvas& c)
         D2D1_RECT_F row = D2D1::RectF(kPad, y, w - kPad, y + rowH);
         rows_[i] = row;
         y += rowH;
-        float textLeft = row.left + 12 + (marks_ ? kGutter : 0);
+        const float textLeft = row.left + kItemPad + (icons_ ? kMark : 0), textRight = row.right - kItemPad - (checks_ ? kMark : 0);
         if (e.header) {
-            c.Text(e.text, D2D1::RectF(textLeft, row.top, row.right - 12, row.bottom), 12, t.subtext, DWRITE_FONT_WEIGHT_MEDIUM);
+            kit::SectionHeader(c, t, D2D1::RectF(textLeft, row.top, textRight, row.bottom), e.text);
             continue;
         }
-        auto& f = hoverAnim_[int(i)];
-        float hv = f.Step(int(i) == hover_ && !e.disabled, c.now);
-        if (f.moving)
-            c.Continue();
-        if (hv > 0.001f)
-            c.Fill(row, plateR, Alpha(t.hover, hv));
-        if (int(i) == pressed_ && !e.disabled)
-            c.Fill(row, plateR, t.press);
+        kit::State s = states_.Of(c, std::to_wstring(i), int(i) == hover_ && !e.disabled, int(i) == pressed_ && !e.disabled);
+        s.disabled = e.disabled;
+        c.Fill(row, plateR, kit::Plate(t, s));
         const D2D1_COLOR_F ink = e.disabled ? t.faint : t.text;
-        float cy = (row.top + row.bottom) / 2;
+        const float cy = (row.top + row.bottom) / 2, box = design::kIconSmBox;
         if (!e.icon.Empty())
-            c.Image(L"menu|" + std::to_wstring(i), e.icon, D2D1::RectF(row.left + 10, cy - 8, row.left + 26, cy + 8), e.disabled ? 0.45f : 1);
-        else if (e.checked)
-            c.Glyph(L"\uE73E", D2D1::RectF(row.left + 8, cy - 9, row.left + 26, cy + 9), 12, ink);
-        c.Text(e.text, D2D1::RectF(textLeft, row.top, row.right - 12, row.bottom), kTextPx, ink);
+            c.Image(L"menu|" + std::to_wstring(i), e.icon, D2D1::RectF(row.left + kItemPad, cy - box / 2, row.left + kItemPad + box, cy + box / 2),
+                    kit::DisabledContent(e.disabled));
+        if (e.checked)
+            c.Icon(Icon::Check, D2D1::RectF(row.right - kItemPad - box, cy - box / 2, row.right - kItemPad, cy + box / 2), kIconSm, ink);
+        c.Text(e.text, D2D1::RectF(textLeft, row.top, textRight, row.bottom), kTextPx, ink);
     }
     c.Unclip();
 }

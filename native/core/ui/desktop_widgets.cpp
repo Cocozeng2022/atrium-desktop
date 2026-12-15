@@ -1137,11 +1137,17 @@ void DesktopWidgets::Paint(Widget& w, Canvas& c)
     }
     PaintWidget(c, w.kind, w.size, material_, w.content, world_, w.hits);
     w.content.scroll = scrollTo;
-    if ((w.hover || w.resizing) && !w.dragging && Resizable(w.kind)) {
+    if (Resizable(w.kind)) {
         // Both corners use the same quiet arc; either can be dragged to resize.
-        const float r = kWidgetRadius, h = height;
-        c.Arc(r, h - r, r - 6, 100.f, 170.f, c.theme.subtext, 3.5f);
-        c.Arc(width - r, h - r, r - 6, 10.f, 80.f, c.theme.subtext, 3.5f);
+        const float a = w.gripFade.Step((w.hover || w.resizing) && !w.dragging, c.now);
+        if (w.gripFade.moving)
+            c.Continue();
+        if (a > 0.005f) {
+            const float r = kWidgetRadius, h = height;
+            const D2D1_COLOR_F grip = kit::Alpha(c.theme.subtext, c.theme.subtext.a * a);
+            c.Arc(r, h - r, r - 6, 100.f, 170.f, grip, 3.5f);
+            c.Arc(width - r, h - r, r - 6, 10.f, 80.f, grip, 3.5f);
+        }
     }
     c.Unclip();
     c.MaskRounded(bounds, kWidgetRadius);

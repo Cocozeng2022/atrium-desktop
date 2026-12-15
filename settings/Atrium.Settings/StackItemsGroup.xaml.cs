@@ -22,7 +22,7 @@ public sealed partial class StackItemVm : INotifyPropertyChanged
     {
         FullPath = fullPath;
         Title = title;
-        EmojiGlyph = showAsFile ? "\U0001F4C4" : "\U0001F4C1";
+        FallbackIcon = showAsFile ? Atrium.Settings.Icon.File : Atrium.Settings.Icon.Folder;
         _move = move;
         _remove = remove;
         UpName = Loc.F("Move up {0}", title);
@@ -32,7 +32,7 @@ public sealed partial class StackItemVm : INotifyPropertyChanged
 
     public string FullPath { get; }
     public string Title { get; }
-    public string EmojiGlyph { get; }
+    public Atrium.Settings.Icon FallbackIcon { get; }
     public string UpName { get; }
     public string DownName { get; }
     public string RemoveName { get; }

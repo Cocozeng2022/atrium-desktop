@@ -4,8 +4,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Atrium.Settings"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls">
+    <!-- Type (DESIGN.md §2): MiSans, three files, one weight each (never synthesised). -->
+    <FontFamily x:Key="TextFont">ms-appx:///Fonts/MiSans-Medium.otf#MiSans, Segoe UI Variable Text, Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="EmphasisFont">ms-appx:///Fonts/MiSans-Demibold.otf#MiSans, Segoe UI Variable Text, Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="TitleFont">ms-appx:///Fonts/MiSans-Semibold.otf#MiSans, Segoe UI Variable Display, Microsoft YaHei UI</FontFamily>
+    <StaticResource x:Key="DisplayFont" ResourceKey="TitleFont" />
+    <StaticResource x:Key="ContentControlThemeFontFamily" ResourceKey="TextFont" />
     <!-- WinUI templates adapted from Microsoft.WindowsAppSDK.WinUI 2.6.4.
-         Original layout, states, resource colors and animation durations are retained.
          Only the rounded drawing properties are routed through ContinuousCorners. -->
     <ControlTemplate x:Key="G3ButtonTemplate" TargetType="Button" xmlns:controls="using:Microsoft.UI.Xaml.Controls">
         <local:ContinuousSurface x:Name="Surface" Control.IsTemplateFocusTarget="True"
@@ -13,7 +18,7 @@
                                  BackgroundSizing="{TemplateBinding BackgroundSizing}" BorderThickness="{TemplateBinding BorderThickness}"
                                  CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
             <local:ContinuousSurface.BackgroundTransition>
-                <BrushTransition Duration="0:0:0.083" />
+                <BrushTransition Duration="0:0:0.16" />
             </local:ContinuousSurface.BackgroundTransition>
             <ContentPresenter x:Name="ContentPresenter" Foreground="{TemplateBinding Foreground}"
                               Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -83,7 +88,7 @@
                                  BackgroundSizing="{TemplateBinding BackgroundSizing}" BorderThickness="{TemplateBinding BorderThickness}"
                                  CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
             <local:ContinuousSurface.BackgroundTransition>
-                <BrushTransition Duration="0:0:0.083" />
+                <BrushTransition Duration="0:0:0.16" />
             </local:ContinuousSurface.BackgroundTransition>
             <ContentPresenter x:Name="ContentPresenter" Foreground="{TemplateBinding Foreground}"
                               Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -139,14 +144,26 @@
     </ControlTemplate>
     <Style x:Key="G3SystemButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
         <Setter Property="UseSystemFocusVisuals" Value="True" />
-        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+        <Setter Property="local:ContinuousCorners.Enabled" Value="True" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Padding" Value="12,6,12,6" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
         <Setter Property="Template" Value="{StaticResource G3ButtonTemplate}" />
     </Style>
     <Style x:Key="G3SystemAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
         <Setter Property="UseSystemFocusVisuals" Value="True" />
-        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+        <Setter Property="local:ContinuousCorners.Enabled" Value="True" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Padding" Value="16,6,16,6" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource EmphasisFont}" />
         <Setter Property="Template" Value="{StaticResource G3AccentButtonTemplate}" />
     </Style>
+    <!-- Dialog (CONTROLS.md): 400-560 wide, R24, 24 pad, Title 20 (TitleFont), Body 13 Subtext,
+         right-aligned 32-tall buttons with 8 gap, 32% black smoke, Pop 0.92->1 entrance. -->
     <ControlTemplate TargetType="ContentDialog" x:Key="G3ContentDialogTemplate">
         <Border x:Name="Container">
             <VisualStateManager.VisualStateGroups>
@@ -160,20 +177,20 @@
                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="LayoutRoot" Storyboard.TargetProperty="IsHitTestVisible">
                                     <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="False" />
                                 </ObjectAnimationUsingKeyFrames>
-                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleX">
-                                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.0" />
-                                    <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFastAnimationDuration}"
-                                                          KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="1.05" />
-                                </DoubleAnimationUsingKeyFrames>
-                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleY">
-                                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.0" />
-                                    <SplineDoubleKeyFrame KeyTime="{StaticResource ControlFastAnimationDuration}"
-                                                          KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="1.05" />
-                                </DoubleAnimationUsingKeyFrames>
-                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="LayoutRoot" Storyboard.TargetProperty="Opacity">
-                                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.0" />
-                                    <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="0.0" />
-                                </DoubleAnimationUsingKeyFrames>
+                                <DoubleAnimation Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleX"
+                                                 From="1.0" To="0.95" Duration="0:0:0.16">
+                                    <DoubleAnimation.EasingFunction>
+                                        <CubicEase EasingMode="EaseOut" />
+                                    </DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
+                                <DoubleAnimation Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleY"
+                                                 From="1.0" To="0.95" Duration="0:0:0.16">
+                                    <DoubleAnimation.EasingFunction>
+                                        <CubicEase EasingMode="EaseOut" />
+                                    </DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
+                                <DoubleAnimation Storyboard.TargetName="LayoutRoot" Storyboard.TargetProperty="Opacity"
+                                                 From="1.0" To="0.0" Duration="0:0:0.16" />
                             </Storyboard>
                         </VisualTransition>
                         <VisualTransition To="DialogShowing">
@@ -181,20 +198,20 @@
                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="LayoutRoot" Storyboard.TargetProperty="Visibility">
                                     <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="Visible" />
                                 </ObjectAnimationUsingKeyFrames>
-                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleX">
-                                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.05" />
-                                    <SplineDoubleKeyFrame KeyTime="{StaticResource ControlNormalAnimationDuration}"
-                                                          KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="1.0" />
-                                </DoubleAnimationUsingKeyFrames>
-                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleY">
-                                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.05" />
-                                    <SplineDoubleKeyFrame KeyTime="{StaticResource ControlNormalAnimationDuration}"
-                                                          KeySpline="{StaticResource ControlFastOutSlowInKeySpline}" Value="1.0" />
-                                </DoubleAnimationUsingKeyFrames>
-                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="LayoutRoot" Storyboard.TargetProperty="Opacity">
-                                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0.0" />
-                                    <LinearDoubleKeyFrame KeyTime="{StaticResource ControlFasterAnimationDuration}" Value="1.0" />
-                                </DoubleAnimationUsingKeyFrames>
+                                <DoubleAnimation Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleX"
+                                                 From="0.92" To="1.0" Duration="0:0:0.36">
+                                    <DoubleAnimation.EasingFunction>
+                                        <BackEase EasingMode="EaseOut" Amplitude="0.32" />
+                                    </DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
+                                <DoubleAnimation Storyboard.TargetName="ScaleTransform" Storyboard.TargetProperty="ScaleY"
+                                                 From="0.92" To="1.0" Duration="0:0:0.36">
+                                    <DoubleAnimation.EasingFunction>
+                                        <BackEase EasingMode="EaseOut" Amplitude="0.32" />
+                                    </DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
+                                <DoubleAnimation Storyboard.TargetName="LayoutRoot" Storyboard.TargetProperty="Opacity"
+                                                 From="0.0" To="1.0" Duration="0:0:0.18" />
                             </Storyboard>
                         </VisualTransition>
                     </VisualStateGroup.Transitions>
@@ -214,7 +231,7 @@
                             <Setter Target="SecondaryButton.IsTabStop" Value="True" />
                             <Setter Target="CloseButton.IsTabStop" Value="True" />
                             <Setter Target="LayoutRoot.Visibility" Value="Visible" />
-                            <Setter Target="LayoutRoot.Background" Value="{x:Null}" />
+                            <Setter Target="SmokeLayerBackground.Visibility" Value="Collapsed" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
@@ -229,8 +246,8 @@
                 <VisualStateGroup x:Name="ButtonsVisibilityStates">
                     <VisualState x:Name="AllVisible">
                         <VisualState.Setters>
-                            <Setter Target="FirstSpacer.Width" Value="{ThemeResource ContentDialogButtonSpacing}" />
-                            <Setter Target="SecondaryColumn.Width" Value="*" />
+                            <Setter Target="FirstSpacer.Width" Value="8" />
+                            <Setter Target="SecondaryColumn.Width" Value="Auto" />
                             <Setter Target="SecondaryButton.(Grid.Column)" Value="2" />
                         </VisualState.Setters>
                     </VisualState>
@@ -242,6 +259,7 @@
                     <VisualState x:Name="PrimaryVisible">
                         <VisualState.Setters>
                             <Setter Target="PrimaryButton.(Grid.Column)" Value="4" />
+                            <Setter Target="SecondSpacer.Width" Value="0" />
                             <Setter Target="SecondaryButton.Visibility" Value="Collapsed" />
                             <Setter Target="CloseButton.Visibility" Value="Collapsed" />
                         </VisualState.Setters>
@@ -249,12 +267,14 @@
                     <VisualState x:Name="SecondaryVisible">
                         <VisualState.Setters>
                             <Setter Target="SecondaryButton.(Grid.Column)" Value="4" />
+                            <Setter Target="SecondSpacer.Width" Value="0" />
                             <Setter Target="PrimaryButton.Visibility" Value="Collapsed" />
                             <Setter Target="CloseButton.Visibility" Value="Collapsed" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="CloseVisible">
                         <VisualState.Setters>
+                            <Setter Target="SecondSpacer.Width" Value="0" />
                             <Setter Target="PrimaryButton.Visibility" Value="Collapsed" />
                             <Setter Target="SecondaryButton.Visibility" Value="Collapsed" />
                         </VisualState.Setters>
@@ -298,17 +318,19 @@
                     <VisualState x:Name="NoBorder" />
                     <VisualState x:Name="AccentColorBorder">
                         <VisualState.Setters>
-                            <Setter Target="BackgroundElement.BorderBrush" Value="{ThemeResource SystemControlForegroundAccentBrush}" />
+                            <Setter Target="BackgroundElement.BorderBrush" Value="{StaticResource AccentBrush}" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <Grid x:Name="LayoutRoot" Visibility="Collapsed">
-                <Rectangle x:Name="SmokeLayerBackground" Fill="{ThemeResource ContentDialogSmokeFill}" />
-                <Border x:Name="BackgroundElement" local:ContinuousCorners.Enabled="True" Background="{TemplateBinding Background}"
-                        FlowDirection="{TemplateBinding FlowDirection}" BorderThickness="{TemplateBinding BorderThickness}"
-                        BorderBrush="{TemplateBinding BorderBrush}" BackgroundSizing="InnerBorderEdge" CornerRadius="{TemplateBinding CornerRadius}"
-                        MinWidth="{ThemeResource ContentDialogMinWidth}" MaxWidth="{ThemeResource ContentDialogMaxWidth}"
+                <Rectangle x:Name="SmokeLayerBackground" Fill="#52000000" />
+                <Border x:Name="BackgroundElement" local:ContinuousCorners.Enabled="True" Background="{ThemeResource CardBrush}"
+                        local:ContinuousCorners.Paint="{ThemeResource CardBrush}"
+                        FlowDirection="{TemplateBinding FlowDirection}" BorderThickness="1"
+                        BorderBrush="{ThemeResource CardStrokeBrush}" local:ContinuousCorners.Edge="{ThemeResource CardStrokeBrush}"
+                        BackgroundSizing="InnerBorderEdge" CornerRadius="24"
+                        MinWidth="400" MaxWidth="560"
                         MinHeight="{ThemeResource ContentDialogMinHeight}" MaxHeight="{ThemeResource ContentDialogMaxHeight}" HorizontalAlignment="Center"
                         VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                     <Border.RenderTransform>
@@ -318,24 +340,22 @@
                          scaled, centred element moves its hit area off what is drawn (the dialog
                          stopped taking clicks). -->
                     <local:ContinuousSurface x:Name="DialogSpace" local:ContinuousCorners.ClipChildren="True"
-                                             CornerRadius="{ThemeResource OverlayCornerRadius}">
+                                             CornerRadius="24">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <ScrollViewer x:Name="ContentScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                        <ScrollViewer x:Name="ContentScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                       ZoomMode="Disabled" IsTabStop="False">
-                            <Grid Background="{ThemeResource ContentDialogTopOverlay}" Padding="{ThemeResource ContentDialogPadding}"
-                                  BorderThickness="{ThemeResource ContentDialogSeparatorThickness}"
-                                  BorderBrush="{ThemeResource ContentDialogSeparatorBorderBrush}">
+                            <Grid Padding="24,24,24,0">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <ContentControl x:Name="Title" Margin="{ThemeResource ContentDialogTitleMargin}" Content="{TemplateBinding Title}"
+                                <ContentControl x:Name="Title" Margin="0,0,0,12" Content="{TemplateBinding Title}"
                                                 ContentTemplate="{TemplateBinding TitleTemplate}" FontSize="20"
-                                                FontFamily="{StaticResource ContentControlThemeFontFamily}" FontWeight="SemiBold"
-                                                Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Left" VerticalAlignment="Top" IsTabStop="False">
+                                                FontFamily="{StaticResource TitleFont}" FontWeight="Normal"
+                                                Foreground="{ThemeResource InkBrush}" HorizontalAlignment="Left" VerticalAlignment="Top" IsTabStop="False">
                                     <ContentControl.Template>
                                         <ControlTemplate TargetType="ContentControl">
                                             <ContentPresenter Content="{TemplateBinding Content}" MaxLines="2" TextWrapping="Wrap"
@@ -347,28 +367,28 @@
                                     </ContentControl.Template>
                                 </ContentControl>
                                 <ContentPresenter x:Name="Content" ContentTemplate="{TemplateBinding ContentTemplate}" Content="{TemplateBinding Content}"
-                                                  FontSize="{StaticResource ControlContentThemeFontSize}"
-                                                  FontFamily="{StaticResource ContentControlThemeFontFamily}" Foreground="{TemplateBinding Foreground}"
+                                                  FontSize="13" FontFamily="{StaticResource TextFont}"
+                                                  Foreground="{ThemeResource InkSecondaryBrush}"
                                                   Grid.Row="1" TextWrapping="Wrap" />
                             </Grid>
                         </ScrollViewer>
-                        <Grid x:Name="CommandSpace" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" XYFocusKeyboardNavigation="Enabled"
-                              Padding="{ThemeResource ContentDialogPadding}" Background="{TemplateBinding Background}">
+                        <Grid x:Name="CommandSpace" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" XYFocusKeyboardNavigation="Enabled"
+                              Padding="24">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition x:Name="PrimaryColumn" Width="*" />
+                                <ColumnDefinition x:Name="PrimaryColumn" Width="Auto" />
                                 <ColumnDefinition x:Name="FirstSpacer" Width="0" />
                                 <ColumnDefinition x:Name="SecondaryColumn" Width="0" />
-                                <ColumnDefinition x:Name="SecondSpacer" Width="{ThemeResource ContentDialogButtonSpacing}" />
-                                <ColumnDefinition x:Name="CloseColumn" Width="*" />
+                                <ColumnDefinition x:Name="SecondSpacer" Width="8" />
+                                <ColumnDefinition x:Name="CloseColumn" Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Button x:Name="PrimaryButton" IsTabStop="False" Content="{TemplateBinding PrimaryButtonText}"
                                     IsEnabled="{TemplateBinding IsPrimaryButtonEnabled}" Style="{TemplateBinding PrimaryButtonStyle}"
-                                    ElementSoundMode="FocusOnly" HorizontalAlignment="Stretch" />
+                                    ElementSoundMode="FocusOnly" />
                             <Button x:Name="SecondaryButton" IsTabStop="False" Content="{TemplateBinding SecondaryButtonText}"
                                     IsEnabled="{TemplateBinding IsSecondaryButtonEnabled}" Style="{TemplateBinding SecondaryButtonStyle}"
-                                    ElementSoundMode="FocusOnly" HorizontalAlignment="Stretch" />
+                                    ElementSoundMode="FocusOnly" />
                             <Button x:Name="CloseButton" IsTabStop="False" Grid.Column="4" Content="{TemplateBinding CloseButtonText}"
-                                    Style="{TemplateBinding CloseButtonStyle}" ElementSoundMode="FocusOnly" HorizontalAlignment="Stretch" />
+                                    Style="{TemplateBinding CloseButtonStyle}" ElementSoundMode="FocusOnly" />
                         </Grid>
                     </local:ContinuousSurface>
                 </Border>
@@ -376,14 +396,352 @@
         </Border>
     </ControlTemplate>
     <Style x:Key="AtriumDialogStyle" TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}">
-        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="Background" Value="{ThemeResource CardBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Template" Value="{StaticResource G3ContentDialogTemplate}" />
         <Setter Property="local:ContinuousCorners.Enabled" Value="True" />
         <Setter Property="PrimaryButtonStyle" Value="{StaticResource G3SystemButtonStyle}" />
         <Setter Property="SecondaryButtonStyle" Value="{StaticResource G3SystemButtonStyle}" />
         <Setter Property="CloseButtonStyle" Value="{StaticResource G3SystemButtonStyle}" />
     </Style>
+    <!-- Text field (CONTROLS.md): 40-tall capsule, Fill + 1 Border, 1.5 Accent focus stroke, 24 clear button. -->
+    <Style x:Key="FieldStyle" TargetType="TextBox">
+        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{ThemeResource InkBrush}" />
+        <Setter Property="PlaceholderForeground" Value="{ThemeResource InkTertiaryBrush}" />
+        <Setter Property="Background" Value="{ThemeResource FillBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="12,0,8,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <local:ContinuousSurface x:Name="Surface" Control.IsTemplateFocusTarget="True"
+                                             Paint="{TemplateBinding Background}" Edge="{TemplateBinding BorderBrush}"
+                                             BorderThickness="{TemplateBinding BorderThickness}"
+                                             CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid.BackgroundTransition>
+                            <BrushTransition Duration="0:0:0.16" />
+                        </Grid.BackgroundTransition>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ScrollViewer x:Name="ContentElement" Grid.Column="0"
+                                          HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                          IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
+                                          IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
+                                          IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                          Padding="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          IsTabStop="False" ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="PlaceholderTextContentPresenter" Grid.Column="0"
+                                       Foreground="{TemplateBinding PlaceholderForeground}"
+                                       Padding="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                       Text="{TemplateBinding PlaceholderText}" TextAlignment="{TemplateBinding TextAlignment}"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+                            <Button x:Name="DeleteButton" Grid.Column="1" Width="24" Height="24" MinWidth="0" MinHeight="0"
+                                    CornerRadius="12" Padding="0" Margin="0,0,8,0" VerticalAlignment="Center"
+                                    Background="Transparent" BorderThickness="0" IsTabStop="False" Visibility="Collapsed"
+                                    Foreground="{ThemeResource InkSecondaryBrush}" Template="{StaticResource G3ButtonTemplate}"
+                                    AutomationProperties.AccessibilityView="Raw">
+                                <local:IconView Icon="X" Size="Sm" />
+                            </Button>
+                        </Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Paint" Value="{ThemeResource FillHoverBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Focused">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Paint" Value="{ThemeResource CardBrush}" />
+                                        <Setter Target="Surface.Edge" Value="{StaticResource AccentBrush}" />
+                                        <Setter Target="Surface.BorderThickness" Value="1.5" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Opacity" Value="0.5" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ButtonStates">
+                                <VisualState x:Name="ButtonVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="DeleteButton.Visibility" Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="ButtonCollapsed" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </local:ContinuousSurface>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SearchFieldStyle" TargetType="TextBox" BasedOn="{StaticResource FieldStyle}">
+        <Setter Property="Padding" Value="8,0,8,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <local:ContinuousSurface x:Name="Surface" Control.IsTemplateFocusTarget="True"
+                                             Paint="{TemplateBinding Background}" Edge="{TemplateBinding BorderBrush}"
+                                             BorderThickness="{TemplateBinding BorderThickness}"
+                                             CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid.BackgroundTransition>
+                            <BrushTransition Duration="0:0:0.16" />
+                        </Grid.BackgroundTransition>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <local:IconView Icon="Search" Size="Sm" Margin="12,0,0,0"
+                                            Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" IsHitTestVisible="False" />
+                            <ScrollViewer x:Name="ContentElement" Grid.Column="1"
+                                          HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                          IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
+                                          IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
+                                          IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                          Padding="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          IsTabStop="False" ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="PlaceholderTextContentPresenter" Grid.Column="1"
+                                       Foreground="{TemplateBinding PlaceholderForeground}"
+                                       Padding="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                       Text="{TemplateBinding PlaceholderText}" TextAlignment="{TemplateBinding TextAlignment}"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+                            <Button x:Name="DeleteButton" Grid.Column="2" Width="24" Height="24" MinWidth="0" MinHeight="0"
+                                    CornerRadius="12" Padding="0" Margin="0,0,8,0" VerticalAlignment="Center"
+                                    Background="Transparent" BorderThickness="0" IsTabStop="False" Visibility="Collapsed"
+                                    Foreground="{ThemeResource InkSecondaryBrush}" Template="{StaticResource G3ButtonTemplate}"
+                                    AutomationProperties.AccessibilityView="Raw">
+                                <local:IconView Icon="X" Size="Sm" />
+                            </Button>
+                        </Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Paint" Value="{ThemeResource FillHoverBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Focused">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Paint" Value="{ThemeResource CardBrush}" />
+                                        <Setter Target="Surface.Edge" Value="{StaticResource AccentBrush}" />
+                                        <Setter Target="Surface.BorderThickness" Value="1.5" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Opacity" Value="0.5" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="ButtonStates">
+                                <VisualState x:Name="ButtonVisible">
+                                    <VisualState.Setters>
+                                        <Setter Target="DeleteButton.Visibility" Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="ButtonCollapsed" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </local:ContinuousSurface>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Every flyout and menu (CONTROLS.md, Menu): R20 around rows 32 tall and R16, 4 from the edge
+         (a 1 DIP edge and 3 of padding), concentric. -->
     <Style x:Key="AtriumFlyoutStyle" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
         <Setter Property="local:ContinuousCorners.Enabled" Value="True" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="3" />
+    </Style>
+    <Style TargetType="MenuFlyoutPresenter">
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="3" />
+    </Style>
+    <Style TargetType="MenuFlyoutItem">
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="12,6,12,6" />
+    </Style>
+    <!-- A menu's row as a button (CONTROLS.md, Menu): 32 tall, R16, plain until hovered. -->
+    <Style x:Key="MenuRowStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="12,6,12,6" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <local:ContinuousSurface x:Name="Surface" Control.IsTemplateFocusTarget="True"
+                                             Paint="{TemplateBinding Background}"
+                                             CornerRadius="{TemplateBinding CornerRadius}"
+                                             Padding="{TemplateBinding Padding}">
+                        <Grid.BackgroundTransition>
+                            <BrushTransition Duration="0:0:0.16" />
+                        </Grid.BackgroundTransition>
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Foreground="{TemplateBinding Foreground}" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Paint" Value="{ThemeResource HoverBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Paint" Value="{ThemeResource PressedBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Surface.Opacity" Value="0.5" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </local:ContinuousSurface>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Tooltips (CONTROLS.md): Footnote in a 24-tall capsule. -->
+    <Style TargetType="ToolTip">
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Padding" Value="8,3,8,4" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <!-- Check boxes: a circle 20 across, as the radio button (CONTROLS.md): Faint ring when off,
+         the accent with the icon set's check when on; hover and press as the other controls. -->
+    <Style TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{ThemeResource InkBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="8,0,0,0" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="Box" Width="20" Height="20" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform>
+                                <ScaleTransform x:Name="BoxScale" />
+                            </Grid.RenderTransform>
+                            <Ellipse x:Name="Ring" Fill="{ThemeResource CardBrush}" Stroke="{ThemeResource InkTertiaryBrush}" StrokeThickness="1" />
+                            <Ellipse x:Name="Plate" Fill="{ThemeResource HoverBrush}" Opacity="0" />
+                            <Ellipse x:Name="Dot" Fill="{ThemeResource AccentBrush}" Opacity="0" />
+                            <local:IconView x:Name="Check" Icon="Check" Size="Xs" Foreground="{ThemeResource OnAccentBrush}" Opacity="0" />
+                        </Grid>
+                        <ContentPresenter x:Name="ContentPresenter" Grid.Column="1" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CombinedStates">
+                                <VisualState x:Name="UncheckedNormal" />
+                                <VisualState x:Name="UncheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Plate.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="UncheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Plate.Opacity" Value="1" />
+                                        <Setter Target="Plate.Fill" Value="{ThemeResource PressedBrush}" />
+                                        <Setter Target="BoxScale.ScaleX" Value="0.92" />
+                                        <Setter Target="BoxScale.ScaleY" Value="0.92" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="UncheckedDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Box.Opacity" Value="0.5" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource InkTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedNormal">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                        <Setter Target="Check.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                        <Setter Target="Dot.Fill" Value="{ThemeResource AccentHoverBrush}" />
+                                        <Setter Target="Check.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                        <Setter Target="Dot.Fill" Value="{ThemeResource AccentPressedBrush}" />
+                                        <Setter Target="Check.Opacity" Value="1" />
+                                        <Setter Target="BoxScale.ScaleX" Value="0.92" />
+                                        <Setter Target="BoxScale.ScaleY" Value="0.92" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Dot.Opacity" Value="1" />
+                                        <Setter Target="Check.Opacity" Value="1" />
+                                        <Setter Target="Box.Opacity" Value="0.5" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource InkTertiaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="IndeterminateNormal" />
+                                <VisualState x:Name="IndeterminatePointerOver" />
+                                <VisualState x:Name="IndeterminatePressed" />
+                                <VisualState x:Name="IndeterminateDisabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 </ResourceDictionary>

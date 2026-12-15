@@ -1,4 +1,6 @@
 #include "ui/notifications.h"
+#include "design_tokens.h"
+#include "ui/kit.h"
 
 #include "clock.h"
 #include "localization.h"
@@ -13,7 +15,7 @@
 namespace atrium {
 namespace {
 
-constexpr float kW = 384, kHText = 112, kHIcon = 86, kGap = 10, kPeek = 10, kPill = 44;
+constexpr float kW = 384, kHText = 112, kHIcon = 88, kGap = design::kPopupGap, kPeek = design::kSpaceS, kPill = design::kRowM;
 constexpr double kMakeRoomMs = 170; // a corner card waits this long for the others to move aside
 constexpr double kRippleMs = 520;
 // The stack under the wheel: a notch pushes it this fast (cards per second);
@@ -36,8 +38,6 @@ bool Glide(float& v, float target, float dt, float rate, float eps)
     }
     return true;
 }
-
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
 
 std::wstring Ago(ULONGLONG t)
 {
@@ -190,8 +190,8 @@ void Notifications::LayoutCorner(Mode mode, View& v, size_t shownCount)
             const float s = PopupScale(bar);
             const LONG gap = std::lround(kPopupGapDip * s);
             Canvas metrics(*quick_.surface, nullptr, s);
-            const float width = std::max(96.f, std::ceil(metrics.TextWidth(Tr(L"Clear All"), 12, DWRITE_FONT_WEIGHT_MEDIUM)) + 46);
-            const RECT box = PopupRect(bar, D2D1::SizeF(width, 32), PopupAlign::Center);
+            const float width = std::max(96.f, std::ceil(kit::ButtonWidth(metrics, Tr(L"Clear All"), Icon::Trash, false, kit::Style::Plain)));
+            const RECT box = PopupRect(bar, D2D1::SizeF(width, design::kControlButtonHeight), PopupAlign::Center);
             if (!IsRectEmpty(&box)) {
                 shortcut = notification::AtBell(box, bell, mi.rcWork, EdgeOf(bar), gap);
                 const LONG minimum = std::lround((CardHeight() + kPill + kGap) * scale);
@@ -247,14 +247,6 @@ void Notifications::LayoutAnchored(Mode mode, View& v, size_t shownCount)
     const RECT r{left, top, left + w, fromTop ? std::min(int(wa.bottom) - margin, anchorY + h) : anchorY};
     const bool handoff = mode == Mode::Center && handoffPending_;
     CommitSurfaceRect(mode, v, r, s, PopupOrigin(bar, r, bell), !handoff, handoff);
-}
-
-float Notifications::Ease(View& v, Canvas& c, const std::wstring& id, bool on, float dt)
-{
-    float& g = v.glow[id];
-    if (Glide(g, on ? 1.f : 0.f, dt, on ? 20.f : 11.f, 0.01f))
-        c.Continue();
-    return g;
 }
 
 void Notifications::PushStack(View& v, size_t n, int wheelDelta)
@@ -373,21 +365,21 @@ D2D1_RECT_F PaintCardIconContent(Canvas& c, const Theme& t, const Notice& n, D2D
     if (!n.icon.Empty()) {
         c.Image(L"notice-icon|" + std::to_wstring(n.id), n.icon, iconRect);
     } else {
-        c.Fill(iconRect, 9.f, Alpha(t.hover, 0.7f));
-        c.Glyph(L"\uEA8F", iconRect, 17.f, t.subtext);
+        kit::IconPlaceholder(c, t, iconRect, Icon::Bell);
     }
     const float tx = x + kIconLeft + kIconSize + kIconGap;
     const float ty = y + 14.f;
     if (n.unread)
-        c.Circle(tx + 3.f, ty + 10.f, 3.f, t.accent);
+        kit::BadgeDotAt(c, t, D2D1::Point2F(tx + 3.f, ty + 10.f), kit::BadgeTone::Accent);
     const float titleX = tx + (n.unread ? 11.f : 0.f);
     const float timeLeft = x + w - 156.f;
     const std::wstring heading = !n.title.empty() ? n.title : (!n.app.empty() ? n.app : std::wstring(L"Atrium"));
-    c.Text(heading, D2D1::RectF(titleX, ty, timeLeft - 6.f, ty + 20.f), 14, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(when, D2D1::RectF(timeLeft, ty + 2.f, x + w - 42.f, ty + 18.f), 12, t.faint, DWRITE_FONT_WEIGHT_NORMAL, 2);
+    c.Text(heading, D2D1::RectF(titleX, ty, timeLeft - 6.f, ty + 20.f), design::kTypeBody, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(when, D2D1::RectF(timeLeft, ty + 2.f, x + w - 42.f, ty + 18.f), design::kTypeFootnote, t.faint, DWRITE_FONT_WEIGHT_NORMAL, 2);
     const std::wstring body = hideBody ? Tr(L"Content hidden") : n.body;
-    c.Text(body, D2D1::RectF(tx, ty + 23.f, x + w - 18.f, ty + 23.f + 36.f), 13, hideBody ? t.faint : t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 0, true);
-    return D2D1::RectF(x + w - 38.f, y + 10.f, x + w - 12.f, y + 36.f);
+    c.Text(body, D2D1::RectF(tx, ty + 23.f, x + w - 18.f, ty + 23.f + 36.f), design::kTypeBody, hideBody ? t.faint : t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 0,
+           true);
+    return D2D1::RectF(x + w - 12.f - design::kControlIconButtonSmall, y + 10.f, x + w - 12.f, y + 10.f + design::kControlIconButtonSmall);
 }
 
 D2D1_RECT_F PaintCardTextContent(Canvas& c, const Theme& t, const Notice& n, D2D1_RECT_F r, const std::wstring& when, bool hideBody)
@@ -395,17 +387,17 @@ D2D1_RECT_F PaintCardTextContent(Canvas& c, const Theme& t, const Notice& n, D2D
     const float x = r.left, y = r.top, w = r.right - r.left;
     const float tx = x + 20.f, ty = y + 16.f;
     if (n.unread)
-        c.Circle(tx + 3, ty + 8, 3.5f, t.accent);
+        kit::BadgeDotAt(c, t, D2D1::Point2F(tx + 3.f, ty + 8.f), kit::BadgeTone::Accent);
     const float nameX = tx + (n.unread ? 12 : 0);
     std::wstring app = n.app.empty() ? L"Atrium" : n.app;
     if (n.count > 1)
         app = TrFormat(L"%s  \u00B7  %d messages", app.c_str(), n.count);
-    c.Text(app, D2D1::RectF(nameX, ty, x + w - 170, ty + 16), 12, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(when, D2D1::RectF(x + w - 170, ty, x + w - 50, ty + 16), 12, t.faint, DWRITE_FONT_WEIGHT_NORMAL, 2);
-    c.Text(n.title, D2D1::RectF(tx, ty + 22, x + w - 20, ty + 42), 14, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(app, D2D1::RectF(nameX, ty, x + w - 170, ty + 16), design::kTypeFootnote, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(when, D2D1::RectF(x + w - 170, ty, x + w - 50, ty + 16), design::kTypeFootnote, t.faint, DWRITE_FONT_WEIGHT_NORMAL, 2);
+    c.Text(n.title, D2D1::RectF(tx, ty + 22, x + w - 20, ty + 42), design::kTypeBody, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     const std::wstring body = hideBody ? Tr(L"Content hidden") : n.body;
-    c.Text(body, D2D1::RectF(tx, ty + 46, x + w - 20, ty + 46 + 36), 13, hideBody ? t.faint : t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 0, true);
-    return D2D1::RectF(x + w - 44, y + 10, x + w - 16, y + 38);
+    c.Text(body, D2D1::RectF(tx, ty + 46, x + w - 20, ty + 46 + 36), design::kTypeBody, hideBody ? t.faint : t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 0, true);
+    return D2D1::RectF(x + w - 16.f - design::kControlIconButtonSmall, y + 12.f, x + w - 16.f, y + 12.f + design::kControlIconButtonSmall);
 }
 
 } // namespace
@@ -421,16 +413,16 @@ void Notifications::PaintCard(Canvas& c, const Notice& n, D2D1_RECT_F r, int ind
     std::wstring cardId = L"card:" + std::to_wstring(index), closeId = L"close:" + std::to_wstring(index);
     bool hot = v.hover == cardId || v.hover == closeId;
     bool pressed = v.pressed == cardId || (index == v.front && v.pressed == L"stack");
-    float glow = Ease(v, c, cardId, hot, float(std::clamp(c.now - v.lastPaint, 0.0, 100.0)));
+    const kit::State cs = v.states.Of(c, cardId, hot, pressed);
     float cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
     // A pressed card gives way a little, like the glass under it.
-    c.BeginGroup(alpha, pressed ? 0.975f : 1 + 0.008f * glow, cx, cy);
+    c.BeginGroup(alpha, cs.press > 0.01f ? kit::PressScale(cs.press, true) : 1 + 0.008f * cs.hover, cx, cy);
     if (c.panel)
         c.Fill(r, cardR, t.panel);
-    if (glow > 0)
-        c.Fill(r, cardR, D2D1::ColorF(t.hover.r, t.hover.g, t.hover.b, t.hover.a * 0.6f * glow));
+    if (cs.hover > 0.001f || cs.press > 0.001f)
+        c.Fill(r, cardR, kit::Plate(t, cs));
     if (v.rippleId == cardId && c.now - v.rippleMs < kRippleMs) {
-        c.Ripple(r, cardR, v.rippleX, v.rippleY, float((c.now - v.rippleMs) / kRippleMs), t.light ? D2D1::ColorF(1, 1, 1, 0.6f) : D2D1::ColorF(1, 1, 1, 0.22f));
+        c.Ripple(r, cardR, v.rippleX, v.rippleY, float((c.now - v.rippleMs) / kRippleMs), kit::RippleColor(t));
         c.Continue();
     }
     std::wstring when = Ago(n.time);
@@ -441,10 +433,12 @@ void Notifications::PaintCard(Canvas& c, const Notice& n, D2D1_RECT_F r, int ind
 
     const D2D1_RECT_F close = showIcon_ ? PaintCardIconContent(c, t, n, r, when, hideBody) : PaintCardTextContent(c, t, n, r, when, hideBody);
     // Dismiss: a round button in the top-right corner, shown with the pointer on the card.
-    if (glow > 0.01f) {
-        const float closeR = (close.right - close.left) / 2.f;
-        c.Fill(close, closeR, D2D1::ColorF(t.hover.r, t.hover.g, t.hover.b, (v.hover == closeId ? t.press.a * 1.6f : t.hover.a * 1.2f) * glow));
-        c.Glyph(L"\uE711", close, 10, D2D1::ColorF(t.text.r, t.text.g, t.text.b, t.text.a * glow));
+    if (cs.hover > 0.01f) {
+        const D2D1_POINT_2F closeAt{(close.left + close.right) / 2, (close.top + close.bottom) / 2};
+        const kit::State xs = v.states.Of(c, closeId, v.hover == closeId, v.pressed == closeId);
+        c.BeginGroup(cs.hover, 1, closeAt.x, closeAt.y);
+        kit::IconButton(c, t, closeAt, design::kControlIconButtonSmall, Icon::X, kit::Style::Tinted, xs);
+        c.EndGroup();
     }
     c.EndGroup();
     v.hits.push_back({close, closeId});
@@ -562,12 +556,8 @@ void Notifications::PaintQuickClear(Canvas& c)
     const auto& t = c.theme;
     if (c.panel)
         c.Fill(pill, height / 2, t.panel);
-    const float dt = quick_.lastPaint > 0 ? float(std::clamp(c.now - quick_.lastPaint, 0.0, 100.0)) : 16.f;
-    quick_.lastPaint = c.now;
-    const float hover = Ease(quick_, c, L"clear", quick_.hover == L"clear", dt);
-    c.Fill(pill, height / 2, quick_.pressed == L"clear" ? t.press : Alpha(t.hover, hover));
-    c.Glyph(L"\uE74D", D2D1::RectF(10, 0, 30, height), 13, t.text);
-    c.Text(Tr(L"Clear All"), D2D1::RectF(32, 0, width - 11, height), 12, t.text, DWRITE_FONT_WEIGHT_MEDIUM, 1);
+    const kit::State s = quick_.states.Of(c, L"clear", quick_.hover == L"clear", quick_.pressed == L"clear");
+    kit::Button(c, t, pill, Tr(L"Clear All"), Icon::Trash, kit::Style::Plain, s);
     quick_.hits = {{pill, L"clear"}};
 }
 
@@ -583,23 +573,27 @@ void Notifications::PaintControlsPill(Mode mode, View& v, Canvas& c, size_t show
     if (c.panel)
         c.Fill(pill, kPill / 2, t.panel);
     const size_t live = LiveCount(mode, shownCount);
-    const std::wstring label = live ? TrFormat(L"Notifications  ·  %d", int(live)) : Tr(L"No new notifications");
-    c.Text(label, D2D1::RectF(pill.left + 20, pill.top, f.w / 2 + 40, pill.bottom), 13.5f, live ? t.text : t.subtext,
-           live ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL);
-    float x = pill.right - 6;
+    const float inset = (kPill - design::kControlButtonHeight) / 2;
+    float x = pill.right - inset;
     auto button = [&](const std::wstring& id, const std::wstring& text) {
-        const float bw = c.TextWidth(text, 12) + 28;
-        const D2D1_RECT_F b = D2D1::RectF(x - bw, pill.top + 6, x, pill.bottom - 6);
-        const float g = Ease(v, c, id, v.hover == id, f.dt);
-        c.Fill(b, (b.bottom - b.top) / 2, Alpha(v.pressed == id ? t.press : t.hover, 0.45f + 0.55f * g));
-        c.Text(text, b, 12, t.text, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        const float bw = kit::ButtonWidth(c, text, std::nullopt, false, kit::Style::Tinted);
+        const D2D1_RECT_F b = D2D1::RectF(x - bw, pill.top + inset, x, pill.bottom - inset);
+        const kit::State s = v.states.Of(c, id, v.hover == id, v.pressed == id);
+        kit::Button(c, t, b, text, std::nullopt, kit::Style::Tinted, s);
         v.hits.push_back({b, id});
-        x = b.left - 6;
+        x = b.left - inset;
     };
     if (live)
         button(L"clear", Tr(L"Clear All"));
     if (CanCollapse(mode, f.column) && expanded_ && shownCount > 1)
         button(L"collapse", Tr(L"Collapse"));
+    if (!live) {
+        kit::EmptyState(c, t, pill, {std::nullopt, Tr(L"No new notifications")});
+        return;
+    }
+    const std::wstring label = TrFormat(L"Notifications  ·  %d", int(live));
+    c.Text(label, D2D1::RectF(pill.left + 20, pill.top, std::max(pill.left + 20, x - design::kSpaceS), pill.bottom), design::kTypeBody, t.text,
+           DWRITE_FONT_WEIGHT_SEMI_BOLD);
 }
 
 void Notifications::Paint(Mode mode, Canvas& c)

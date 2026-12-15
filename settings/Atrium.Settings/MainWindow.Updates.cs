@@ -64,6 +64,7 @@ public sealed partial class MainWindow
             if (_preparedRelease != null)
             {
                 MainAbout.UpdateStatusText.Text = Loc.T("Update ready; restart to install");
+                MainAbout.SetDownloadProgress(null);
                 UpdateAvailableButton.Visibility = MainAbout.ReleaseLinksPanel.Visibility = Visibility.Visible;
                 MainAbout.ReleaseNotesLink.NavigateUri ??= new Uri("https://github.com/wynter-yaxley/atrium-desktop/releases/latest");
                 _downloadTimer?.Stop();
@@ -71,6 +72,7 @@ public sealed partial class MainWindow
             else if (_transferStatus != null)
             {
                 MainAbout.UpdateStatusText.Text = _transferStatus.Text;
+                MainAbout.SetDownloadProgress(_transferStatus.Progress);
                 UpdateAvailableButton.Visibility = MainAbout.ReleaseLinksPanel.Visibility = Visibility.Visible;
                 MainAbout.ReleaseNotesLink.NavigateUri ??= new Uri("https://github.com/wynter-yaxley/atrium-desktop/releases/latest");
                 if (_transferStatus.CanRetry) _downloadTimer?.Stop();
@@ -78,6 +80,7 @@ public sealed partial class MainWindow
             }
             else
             {
+                MainAbout.SetDownloadProgress(null);
                 _downloadTimer?.Stop();
             }
 
@@ -139,8 +142,7 @@ public sealed partial class MainWindow
         using var cancel = new CancellationTokenSource();
         _updateCheck = cancel;
         MainAbout.CheckButton.IsEnabled = false;
-        MainAbout.UpdateProgressRing.Visibility = Visibility.Visible;
-        MainAbout.UpdateProgressRing.IsActive = true;
+        MainAbout.SetActivity(true);
         MainAbout.ReleaseLinksPanel.Visibility = Visibility.Collapsed;
         MainAbout.UpdateStatusText.Text = Loc.T("Checking…");
         string? failText = null;
@@ -199,8 +201,7 @@ public sealed partial class MainWindow
             _updateCheck = null;
             if (!cancel.IsCancellationRequested)
             {
-                MainAbout.UpdateProgressRing.IsActive = false;
-                MainAbout.UpdateProgressRing.Visibility = Visibility.Collapsed;
+                MainAbout.SetActivity(false);
                 MainAbout.CheckButton.IsEnabled = true;
                 ShowInstallAction();
             }

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atrium's design tokens (docs/design-tokens.json via tools/generate-design-tokens.py; do not edit). -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <Color x:Key="PageColor">#FFF5F5F7</Color>
+            <SolidColorBrush x:Key="PageBrush" Color="#FFF5F5F7" />
+            <Color x:Key="CardColor">#FFFFFFFF</Color>
+            <SolidColorBrush x:Key="CardBrush" Color="#FFFFFFFF" />
+            <Color x:Key="CardStrokeColor">#0F000000</Color>
+            <SolidColorBrush x:Key="CardStrokeBrush" Color="#0F000000" />
+            <Color x:Key="TileActiveColor">#FFF3F7FF</Color>
+            <SolidColorBrush x:Key="TileActiveBrush" Color="#FFF3F7FF" />
+            <Color x:Key="SeparatorColor">#FFE8E8ED</Color>
+            <SolidColorBrush x:Key="SeparatorBrush" Color="#FFE8E8ED" />
+            <Color x:Key="InkColor">#FF1D1D1F</Color>
+            <SolidColorBrush x:Key="InkBrush" Color="#FF1D1D1F" />
+            <Color x:Key="InkSecondaryColor">#FF6E6E73</Color>
+            <SolidColorBrush x:Key="InkSecondaryBrush" Color="#FF6E6E73" />
+            <Color x:Key="InkTertiaryColor">#FFA1A1A6</Color>
+            <SolidColorBrush x:Key="InkTertiaryBrush" Color="#FFA1A1A6" />
+            <Color x:Key="FillColor">#FFE8E8ED</Color>
+            <SolidColorBrush x:Key="FillBrush" Color="#FFE8E8ED" />
+            <Color x:Key="FillHoverColor">#FFDDDDE3</Color>
+            <SolidColorBrush x:Key="FillHoverBrush" Color="#FFDDDDE3" />
+            <Color x:Key="FillPressedColor">#FFD2D2D8</Color>
+            <SolidColorBrush x:Key="FillPressedBrush" Color="#FFD2D2D8" />
+            <Color x:Key="HoverColor">#0A000000</Color>
+            <SolidColorBrush x:Key="HoverBrush" Color="#0A000000" />
+            <Color x:Key="PressedColor">#14000000</Color>
+            <SolidColorBrush x:Key="PressedBrush" Color="#14000000" />
+            <Color x:Key="KnobStrokeColor">#1F000000</Color>
+            <SolidColorBrush x:Key="KnobStrokeBrush" Color="#1F000000" />
+            <Color x:Key="SegmentSelectedColor">#FFFFFFFF</Color>
+            <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#FFFFFFFF" />
+            <Color x:Key="RedColor">#FFE0352B</Color>
+            <SolidColorBrush x:Key="RedBrush" Color="#FFE0352B" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <Color x:Key="PageColor">#FF1C1C1E</Color>
+            <SolidColorBrush x:Key="PageBrush" Color="#FF1C1C1E" />
+            <Color x:Key="CardColor">#FF2C2C2E</Color>
+            <SolidColorBrush x:Key="CardBrush" Color="#FF2C2C2E" />
+            <Color x:Key="CardStrokeColor">#14FFFFFF</Color>
+            <SolidColorBrush x:Key="CardStrokeBrush" Color="#14FFFFFF" />
+            <Color x:Key="TileActiveColor">#FF32363E</Color>
+            <SolidColorBrush x:Key="TileActiveBrush" Color="#FF32363E" />
+            <Color x:Key="SeparatorColor">#FF3A3A3C</Color>
+            <SolidColorBrush x:Key="SeparatorBrush" Color="#FF3A3A3C" />
+            <Color x:Key="InkColor">#FFF5F5F7</Color>
+            <SolidColorBrush x:Key="InkBrush" Color="#FFF5F5F7" />
+            <Color x:Key="InkSecondaryColor">#FFA1A1A6</Color>
+            <SolidColorBrush x:Key="InkSecondaryBrush" Color="#FFA1A1A6" />
+            <Color x:Key="InkTertiaryColor">#FF6E6E73</Color>
+            <SolidColorBrush x:Key="InkTertiaryBrush" Color="#FF6E6E73" />
+            <Color x:Key="FillColor">#FF3A3A3C</Color>
+            <SolidColorBrush x:Key="FillBrush" Color="#FF3A3A3C" />
+            <Color x:Key="FillHoverColor">#FF48484A</Color>
+            <SolidColorBrush x:Key="FillHoverBrush" Color="#FF48484A" />
+            <Color x:Key="FillPressedColor">#FF545456</Color>
+            <SolidColorBrush x:Key="FillPressedBrush" Color="#FF545456" />
+            <Color x:Key="HoverColor">#0FFFFFFF</Color>
+            <SolidColorBrush x:Key="HoverBrush" Color="#0FFFFFFF" />
+            <Color x:Key="PressedColor">#1AFFFFFF</Color>
+            <SolidColorBrush x:Key="PressedBrush" Color="#1AFFFFFF" />
+            <Color x:Key="KnobStrokeColor">#33000000</Color>
+            <SolidColorBrush x:Key="KnobStrokeBrush" Color="#33000000" />
+            <Color x:Key="SegmentSelectedColor">#FF636366</Color>
+            <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#FF636366" />
+            <Color x:Key="RedColor">#FFFF453A</Color>
+            <SolidColorBrush x:Key="RedBrush" Color="#FFFF453A" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <Color x:Key="AccentColor">#FF0A84FF</Color>
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF0A84FF" />
+    <Color x:Key="AccentHoverColor">#FF2490FF</Color>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF2490FF" />
+    <Color x:Key="AccentPressedColor">#FF0072E0</Color>
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF0072E0" />
+    <Color x:Key="OrangeColor">#FFFF9F0A</Color>
+    <SolidColorBrush x:Key="OrangeBrush" Color="#FFFF9F0A" />
+    <Color x:Key="GreenColor">#FF30D158</Color>
+    <SolidColorBrush x:Key="GreenBrush" Color="#FF30D158" />
+    <Color x:Key="IndigoColor">#FF5E5CE6</Color>
+    <SolidColorBrush x:Key="IndigoBrush" Color="#FF5E5CE6" />
+    <Color x:Key="PinkColor">#FFFF375F</Color>
+    <SolidColorBrush x:Key="PinkBrush" Color="#FFFF375F" />
+    <Color x:Key="StagePlaceholderColor">#FFCBD3DD</Color>
+    <SolidColorBrush x:Key="StagePlaceholderBrush" Color="#FFCBD3DD" />
+</ResourceDictionary>

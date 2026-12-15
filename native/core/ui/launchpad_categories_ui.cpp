@@ -1,5 +1,6 @@
 // Launchpad's category pill bar, inline category creation/renaming, and category membership actions.
 #include "ui/launchpad.h"
+#include "design_tokens.h"
 
 #include "clock.h"
 #include "localization.h"
@@ -15,17 +16,15 @@ namespace atrium {
 
 namespace {
 
-constexpr float kBarSidePad = 24.f;
-constexpr float kSearchTop = 34.f;
-constexpr float kSearchH = 34.f;
-constexpr float kPillH = 30.f;
-constexpr float kPillGap = 6.f;
-constexpr float kAddSize = 30.f;
+constexpr float kBarSidePad = design::kSpaceXl;
+constexpr float kSearchTop = design::kSpaceXxl;
+constexpr float kSearchH = design::kControlFieldHeight;
+constexpr float kPillH = design::kControlChipHeight;
+constexpr float kPillGap = design::kSpaceS;
+constexpr float kAddSize = design::kControlIconButtonStandard;
 constexpr double kOpenMs = 300.0;
 constexpr double kCatRevealMs = 200.0;
-constexpr float kLabel = 12.5f, kLabelH = 18.f, kLabelGap = 8.f; // as launchpad.cpp's tiles
-
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
+constexpr float kLabel = design::kTypeFootnote, kLabelH = design::kTypeFootnoteLine, kLabelGap = design::kSpaceS; // as launchpad.cpp's tiles
 
 void EraseAppFromCategoryFolders(LaunchpadCategory& cat, std::wstring_view appId)
 {
@@ -146,7 +145,7 @@ void Launchpad::ShowCategory(const std::wstring& id)
     hoverHit_ = kGlass;
     tipText_.clear();
     tipRect_ = {};
-    hoverAnim_.clear();
+    states_.Clear();
     ensureCatVisible_ = true;
     gridRevealMs_ = ClockMs();
     UpdatePageTargets(true);
@@ -173,30 +172,23 @@ void Launchpad::PaintOneCategoryPill(Canvas& c, const Theme& t, D2D1_RECT_F pill
     }
     if (editing) {
         catEditRect_ = pill;
-        c.Fill(pill, 15.f, Alpha(t.hover, 1.5f));
-        c.Stroke(pill, 15.f, Alpha(t.accent, 0.85f), 1.5f);
-        PaintInlineText(c, t, pill, 12.5f, Tr(L"Category name"), shown);
+        const UINT blink = GetCaretBlinkTime();
+        const bool caretOn = shown >= 1.f && (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0);
+        const kit::FieldParts parts = kit::Field(c, t, pill, {nameDraft_, composition_, Tr(L"Category name"), true, caretOn, false, true}, false, {});
+        caretX_ = parts.caretX;
         return;
     }
     const bool dragTarget = catIndex >= 0 && lifted_ >= 0 && Arranging() && catDragHover_ == catIndex;
-    const float hv = Hover(c, hitId, hoverHit_ == hitId && lifted_ < 0);
-    const float dt = catIndex >= 0 ? Hover(c, hitId - 1000, dragTarget) : 0.f;
+    kit::State s = states_.Of(c, std::to_wstring(hitId), hoverHit_ == hitId && lifted_ < 0, pressed_ == hitId);
+    s.selected = active;
+    const float dt = catIndex >= 0 ? states_.Hover(c, std::to_wstring(hitId - 1000), dragTarget) : 0.f;
     if (dt > 0.001f)
         c.BeginGroup(1.f, 1.f + 0.05f * dt, (pill.left + pill.right) * 0.5f, (pill.top + pill.bottom) * 0.5f);
-    if (active) {
-        c.Fill(pill, 15.f, Alpha(t.text, 0.14f * (1.f - dt)));
-        c.Stroke(pill, 15.f, Alpha(t.text, 0.16f * (1.f - dt)), 1.f);
-    } else if (hv > 0.001f) {
-        c.Fill(pill, 15.f, Alpha(t.hover, hv * (1.f - dt)));
-    }
+    kit::Chip(c, t, pill, label, std::nullopt, s);
     if (dt > 0.001f) {
-        c.Fill(pill, 15.f, Alpha(t.accent, 0.24f * dt));
-        c.Stroke(pill, 15.f, Alpha(t.accent, 0.90f * dt), 1.5f);
-    }
-    const D2D1_COLOR_F ink = (active || dragTarget || hv > 0.3f) ? t.text : t.subtext;
-    c.Text(label, pill, 12.5f, ink, active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, 1);
-    if (dt > 0.001f)
+        kit::DropTarget(c, t, pill, kPillH / 2, dt);
         c.EndGroup();
+    }
 }
 
 void Launchpad::PaintNewCategoryPill(Canvas& c, const Theme& t, D2D1_RECT_F editRect, D2D1_RECT_F barClip, float shown)
@@ -205,9 +197,10 @@ void Launchpad::PaintNewCategoryPill(Canvas& c, const Theme& t, D2D1_RECT_F edit
     const D2D1_RECT_F vis = D2D1::RectF(std::max(editRect.left, barClip.left), editRect.top, std::min(editRect.right, barClip.right), editRect.bottom);
     if (vis.right > vis.left)
         hits_.push_back({vis, kCatEditBox});
-    c.Fill(editRect, 15.f, Alpha(t.hover, 1.5f));
-    c.Stroke(editRect, 15.f, Alpha(t.accent, 0.85f), 1.5f);
-    PaintInlineText(c, t, editRect, 12.5f, Tr(L"New category"), shown);
+    const UINT blink = GetCaretBlinkTime();
+    const bool caretOn = shown >= 1.f && (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0);
+    const kit::FieldParts parts = kit::Field(c, t, editRect, {nameDraft_, composition_, Tr(L"New category"), true, caretOn, false, true}, false, {});
+    caretX_ = parts.caretX;
 }
 
 void Launchpad::PaintAddCategoryButton(Canvas& c, const Theme& t, D2D1_RECT_F addRect, D2D1_RECT_F barClip)
@@ -215,10 +208,9 @@ void Launchpad::PaintAddCategoryButton(Canvas& c, const Theme& t, D2D1_RECT_F ad
     const D2D1_RECT_F visAdd = D2D1::RectF(std::max(addRect.left, barClip.left), addRect.top, std::min(addRect.right, barClip.right), addRect.bottom);
     if (visAdd.right > visAdd.left)
         hits_.push_back({visAdd, kCatAdd});
-    const float hvAdd = Hover(c, kCatAdd, hoverHit_ == kCatAdd && lifted_ < 0);
-    c.Fill(addRect, 15.f, Alpha(t.hover, 0.9f + 0.6f * hvAdd));
-    c.Stroke(addRect, 15.f, Alpha(t.text, 0.12f + 0.10f * hvAdd), 1.f);
-    c.Glyph(L"\uE710", addRect, 12.f, hvAdd > 0.3f ? t.text : t.subtext);
+    const kit::State s = states_.Of(c, std::to_wstring(kCatAdd), hoverHit_ == kCatAdd && lifted_ < 0, pressed_ == kCatAdd);
+    kit::IconButton(c, t, D2D1::Point2F((addRect.left + addRect.right) / 2, (addRect.top + addRect.bottom) / 2), design::kControlIconButtonStandard, Icon::Plus,
+                    kit::Style::Plain, s);
 }
 
 void Launchpad::PaintCategoryBar(Canvas& c, const Theme& t, float shown)
@@ -231,7 +223,7 @@ void Launchpad::PaintCategoryBar(Canvas& c, const Theme& t, float shown)
 
     struct PillSpec {
         std::wstring label;
-        float width = 46.f;
+        float width = design::kControlChipHeight;
         int hitId = kGlass;
         int catIndex = -1;
         bool active = false;
@@ -242,12 +234,12 @@ void Launchpad::PaintCategoryBar(Canvas& c, const Theme& t, float shown)
 
     auto measureEditW = [&](const wchar_t* placeholder) {
         const std::wstring text = nameDraft_.empty() && composition_.empty() ? std::wstring(placeholder) : nameDraft_ + composition_;
-        return std::clamp(std::max(96.f, c.TextWidth(text, 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 28.f), 96.f, 200.f);
+        return std::clamp(std::max(96.f, c.TextWidth(text, design::kTypeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 28.f), 96.f, 200.f);
     };
 
     const bool allActive = activeCategory_ == kAllCategoryId;
     const std::wstring allLabel = Tr(L"All", L"launchpad");
-    const float allW = std::max(46.f, c.TextWidth(allLabel, 12.5f, allActive ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL) + 24.f);
+    const float allW = std::max(design::kControlChipHeight, kit::ChipWidth(c, allLabel, std::nullopt));
     pills.push_back({allLabel, allW, kCatBase, -1, allActive, false});
 
     for (size_t i = 0; i < layout_.categories.size(); ++i) {
@@ -255,8 +247,7 @@ void Launchpad::PaintCategoryBar(Canvas& c, const Theme& t, float shown)
         const bool active = activeCategory_ == cat.id;
         const bool editing = inlineEdit_ == InlineEdit::RenameCategory && editCatId_ == cat.id;
         const std::wstring label = CategoryTitle(cat);
-        const float width = editing ? measureEditW(Tr(L"Category name")) :
-                                      std::max(46.f, c.TextWidth(label, 12.5f, active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL) + 24.f);
+        const float width = editing ? measureEditW(Tr(L"Category name")) : std::max(design::kControlChipHeight, kit::ChipWidth(c, label, std::nullopt));
         pills.push_back({label, width, kCatBase - (1 + int(i)), int(i), active, editing});
     }
 
@@ -670,15 +661,11 @@ void Launchpad::TogglePicked(const std::wstring& appId)
 // After a category's apps: a plate with a plus, "Add apps" under it.
 void Launchpad::PaintAddAppsTile(Canvas& c, const Theme& t, D2D1_RECT_F cell)
 {
-    const float icon = grid_.iconDip, block = hideLabels_ ? icon : icon + kLabelGap + kLabelH;
+    const float icon = grid_.iconDip, iconR = icon * 0.24f, block = hideLabels_ ? icon : icon + kLabelGap + kLabelH;
     const float cx = (cell.left + cell.right) / 2, top = cell.top + (cell.bottom - cell.top - block) / 2;
     const D2D1_RECT_F ir = D2D1::RectF(cx - icon / 2, top, cx + icon / 2, top + icon);
-    const float hv = Hover(c, kAddApps, hoverHit_ == kAddApps);
-    c.BeginGroup(1, pressed_ == kAddApps ? 0.92f : 1 + 0.03f * hv, cx, top + icon / 2);
-    c.Fill(ir, icon * 0.24f, Alpha(t.hover, 1.2f + 0.6f * hv));
-    c.Stroke(ir, icon * 0.24f, Alpha(t.text, 0.14f + 0.10f * hv), 1.f);
-    c.Glyph(L"\uE710", ir, icon * 0.34f, hv > 0.3f ? t.text : t.subtext);
-    c.EndGroup();
+    const kit::State s = states_.Of(c, std::to_wstring(kAddApps), hoverHit_ == kAddApps, pressed_ == kAddApps);
+    kit::AddTile(c, t, ir, iconR, s);
     if (!hideLabels_)
         c.Text(Tr(L"Add apps"), D2D1::RectF(cell.left + 6, ir.bottom + kLabelGap, cell.right - 6, ir.bottom + kLabelGap + kLabelH), kLabel, t.subtext,
                DWRITE_FONT_WEIGHT_NORMAL, 1);
@@ -689,59 +676,39 @@ void Launchpad::PaintPickHeader(Canvas& c, const Theme& t)
 {
     const float y = kSearchTop + kSearchH + 12.f;
     auto button = [&](const wchar_t* label, float x, bool fromRight, int id, bool primary) {
-        const float bw = std::max(64.f, c.TextWidth(label, 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 28.f), left = fromRight ? x - bw : x;
-        const D2D1_RECT_F r = D2D1::RectF(left, y, left + bw, y + kPillH);
+        const kit::Style style = primary ? kit::Style::Accent : kit::Style::Tinted;
+        const float bw = std::max(64.f, kit::ButtonWidth(c, label, std::nullopt, false, style)), left = fromRight ? x - bw : x;
+        const D2D1_RECT_F r = D2D1::RectF(left, y, left + bw, y + design::kControlButtonHeight);
         hits_.push_back({r, id});
-        const float hv = Hover(c, id, hoverHit_ == id);
-        if (primary) {
-            c.Fill(r, 15.f, Alpha(t.accent, 0.82f + 0.18f * hv));
-            c.Text(label, r, 12.5f, D2D1::ColorF(1, 1, 1, 1), DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-        } else {
-            c.Fill(r, 15.f, Alpha(t.hover, 0.9f + 0.6f * hv));
-            c.Stroke(r, 15.f, Alpha(t.text, 0.12f + 0.10f * hv), 1.f);
-            c.Text(label, r, 12.5f, t.text, DWRITE_FONT_WEIGHT_NORMAL, 1);
-        }
+        const kit::State s = states_.Of(c, std::to_wstring(id), hoverHit_ == id, pressed_ == id);
+        kit::Button(c, t, r, label, std::nullopt, style, s);
         return bw;
     };
     const float cancelW = button(Tr(L"Cancel"), kBarSidePad, false, kPickCancel, false);
     const float doneW = button(Tr(L"Done"), w_ - kBarSidePad, true, kPickDone, true);
     const auto cat = std::ranges::find(layout_.categories, pickCategory_, &LaunchpadCategory::id);
     if (pickCategory_ == kExternalPick && openFolder_.empty() && query_.empty())
-        c.Text(pickTitle_, D2D1::RectF(kBarSidePad + cancelW + 12.f, y, w_ - kBarSidePad - doneW - 12.f, y + kPillH), 13.f, t.text,
+        c.Text(pickTitle_, D2D1::RectF(kBarSidePad + cancelW + 12.f, y, w_ - kBarSidePad - doneW - 12.f, y + kPillH), design::kTypeBody, t.text,
                DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     else if (openFolder_.empty() && query_.empty() && cat != layout_.categories.end())
         c.Text(TrFormat(L"Choose apps for %s", CategoryTitle(*cat).c_str()),
-               D2D1::RectF(kBarSidePad + cancelW + 12.f, y, w_ - kBarSidePad - doneW - 12.f, y + kPillH), 13.f, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+               D2D1::RectF(kBarSidePad + cancelW + 12.f, y, w_ - kBarSidePad - doneW - 12.f, y + kPillH), design::kTypeBody, t.text,
+               DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
 }
 
-// While picking: a circle at an app's top right, ticked when picked; a folder shows how many of its apps are.
+// While picking: a checkbox at an app's top right, ticked when picked; a folder shows how many of its apps are.
 void Launchpad::PaintPickMark(Canvas& c, const Theme& t, const CatalogApp& app, int index, D2D1_RECT_F icon)
 {
     if (!Picking() || index < 0)
         return;
-    const float r = std::max(8.f, (icon.right - icon.left) * 0.13f), cx = icon.right - r * 0.45f, cy = icon.top + r * 0.45f;
     if (const auto* folder = FolderApps(app.id)) {
         const auto n = std::ranges::count_if(*folder, [&](const CatalogApp& a) { return picked_.contains(a.id); });
-        if (n == 0)
-            return;
-        const std::wstring count = std::to_wstring(n);
-        const float half = std::max(r, c.TextWidth(count, r * 1.1f, DWRITE_FONT_WEIGHT_SEMI_BOLD) / 2 + r * 0.45f);
-        const D2D1_RECT_F badge = D2D1::RectF(cx - half, cy - r, cx + half, cy + r);
-        c.Fill(badge, r, t.accent);
-        c.Text(count, badge, r * 1.1f, D2D1::ColorF(1, 1, 1, 1), DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        if (n > 0)
+            kit::BadgeCount(c, t, icon, int(n), kit::BadgeTone::Accent);
         return;
     }
-    const D2D1_RECT_F dot = D2D1::RectF(cx - r, cy - r, cx + r, cy + r);
-    c.Fill(D2D1::RectF(dot.left, dot.top + 1, dot.right, dot.bottom + 1), r, D2D1::ColorF(0, 0, 0, 0.18f));
-    c.Fill(dot, r, D2D1::ColorF(1, 1, 1, 0.92f));
-    c.Stroke(dot, r, D2D1::ColorF(0, 0, 0, 0.28f), 1.25f);
-    const float on = Hover(c, -30000 - index, picked_.contains(app.id));
-    if (on <= 0.001f)
-        return;
-    c.BeginGroup(on, 0.6f + 0.4f * on, cx, cy);
-    c.Fill(dot, r, t.accent);
-    c.Glyph(L"\uE73E", dot, r * 1.05f, D2D1::ColorF(1, 1, 1, 1));
-    c.EndGroup();
+    const D2D1_RECT_F box = kit::BadgeRect(icon, design::kControlCheckboxSize, design::kControlCheckboxSize);
+    kit::Checkbox(c, t, D2D1::Point2F(box.left, box.top), picked_.contains(app.id), {});
 }
 
 void Launchpad::PaintHoverTip(Canvas& c, const Theme& /*t*/)
@@ -750,26 +717,13 @@ void Launchpad::PaintHoverTip(Canvas& c, const Theme& /*t*/)
         std::fabs(pageShown_ - float(page_)) > 0.01f || OpenAmount(c.now) < 1.f || (revealedMs_ > openedMs_ && (c.now - revealedMs_) < kOpenMs) ||
         (gridRevealMs_ > 0 && (c.now - gridRevealMs_) < kCatRevealMs))
         return;
-    constexpr float kTipFontSize = 12.5f;
-    const D2D1_RECT_F bounds = D2D1::RectF(12.f, grid_.gridTop, w_ - 12.f, h_ - 12.f);
-    const float capH = (c.Caret(L"A", bounds, kTipFontSize, DWRITE_FONT_WEIGHT_NORMAL, 0).bottom - bounds.top) + 8.f;
-    const float capW = std::min(std::max(40.f, w_ - 24.f), c.TextWidth(tipText_, kTipFontSize) + 20.f);
+    const float maxW = std::min(320.f, std::max(40.f, w_ - 24.f));
+    const D2D1_SIZE_F sz = kit::TooltipSize(c, tipText_, maxW);
+    const float capW = std::max(40.f, sz.width), capH = sz.height;
     const float left = std::clamp((tipRect_.left + tipRect_.right - capW) * 0.5f, 12.f, std::max(12.f, w_ - 12.f - capW));
     const float top = std::clamp(tipRect_.top, grid_.gridTop, std::max(grid_.gridTop, h_ - 12.f - capH));
     const D2D1_RECT_F cap = D2D1::RectF(left, top, left + capW, top + capH);
-    const bool lightTip = c.DarkAt(cap) >= 0.5f;
-    const D2D1_COLOR_F back = lightTip ? D2D1::ColorF(0xF7F7FA, 0.97f) : D2D1::ColorF(0x1D1E23, 0.97f);
-    const D2D1_COLOR_F edge = lightTip ? D2D1::ColorF(0x000000, 0.14f) : D2D1::ColorF(0xFFFFFF, 0.22f);
-    const D2D1_COLOR_F shadow = D2D1::ColorF(0x000000, lightTip ? 0.14f : 0.36f);
-    const D2D1_COLOR_F ink = lightTip ? D2D1::ColorF(0x111317, 0.98f) : D2D1::ColorF(0xFFFFFF, 0.98f);
-    const float r = capH * 0.5f;
-    c.Fill(D2D1::RectF(cap.left, cap.top + 1.5f, cap.right, cap.bottom + 2.5f), r, shadow);
-    c.Fill(cap, r, back);
-    c.Stroke(cap, r, edge, 1.f);
-    const bool halo = c.halo;
-    c.halo = false;
-    c.Text(tipText_, D2D1::RectF(cap.left + 10.f, cap.top, cap.right - 10.f, cap.bottom), kTipFontSize, ink, DWRITE_FONT_WEIGHT_NORMAL, 1);
-    c.halo = halo;
+    kit::Tooltip(c, Theme::For(c.DarkAt(cap) >= 0.5f), cap, tipText_);
 }
 
 } // namespace atrium

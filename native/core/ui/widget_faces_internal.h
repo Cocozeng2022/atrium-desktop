@@ -1,6 +1,7 @@
 // Shared internal palette and weather face entry points between widget_faces.cpp and widget_weather_face.cpp.
 #pragma once
 
+#include "ui/kit.h"
 #include "ui/widget_faces.h"
 
 #include <utility>
@@ -21,6 +22,18 @@ struct WidgetPal {
 
 inline D2D1_COLOR_F WidgetRgba(uint32_t rgb, float a) { return D2D1::ColorF(rgb, a); }
 inline D2D1_COLOR_F WidgetAlpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
+
+inline Theme WidgetTheme(const WidgetPal& p)
+{
+    Theme t = Theme::For(p.icon == WidgetInk::Dark);
+    t.text = p.text;
+    t.subtext = p.sub;
+    t.faint = p.faint;
+    t.track = p.track;
+    t.accent = p.blue;
+    t.accentText = p.onAccent;
+    return t;
+}
 
 void PaintWeatherFace(Canvas& c, WidgetSize size, const WidgetWorld& world, const WidgetPal& p, float fw, float fh);
 void PaintMusicFace(Canvas& c, WidgetSize size, const WidgetWorld& world, const WidgetPal& p, float fw, float fh, std::vector<WidgetHit>& hits);

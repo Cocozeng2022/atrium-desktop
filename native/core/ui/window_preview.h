@@ -7,8 +7,8 @@
 #pragma once
 
 #include "bar_edge.h"
-#include "motion.h"
 #include "shell/task_model.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 #include "ui/window_peek.h"
 
@@ -53,7 +53,6 @@ private:
         D2D1_RECT_F rect{};   // the card, content DIP
         D2D1_RECT_F image{};  // where the window's picture goes, content DIP
         D2D1_RECT_F close{};  // its close button, content DIP
-        motion::Follow hover;
     };
 
     void Paint(Canvas& c);
@@ -83,6 +82,7 @@ private:
     bool peekOn_ = true;
     float thumbAlpha_ = 0; // the pictures fade in once the glass has popped out
     double fadeStart_ = 0;
+    kit::States states_;
     std::unordered_set<HWND> loggedFailures_;
 };
 

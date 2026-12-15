@@ -18,7 +18,9 @@ namespace atrium {
 namespace {
 
 constexpr UINT_PTR kTipTimer = 0x4D33;
-constexpr UINT kTipDelayMs = 350;
+constexpr UINT kTipDelayMs = UINT(design::kControlTooltipDelay);
+
+constexpr DWORD ArgbToAbgr(unsigned c) { return (c & 0xFF00FF00u) | ((c & 0x00FF0000u) >> 16) | ((c & 0x000000FFu) << 16); }
 
 D2D1_COLOR_F Rgba(uint32_t rgb, float a) { return D2D1::ColorF(rgb, a); }
 
@@ -52,14 +54,45 @@ std::wstring FormatNetRate(double bps)
     return b;
 }
 
-void PaintMiniArrow(Canvas& c, float cx, float cy, float r, bool down, D2D1_COLOR_F ink)
+// The network speed's arrows (Canvas::Arrow) beside the Body text.
+constexpr float kArrowW = Canvas::ArrowWidth(design::kTypeBody);
+
+// `icon` at the small size with its ink centred on (cx, the datum): the entries are spaced by ink, not by the grid.
+void PaintIcon(Canvas& c, Icon icon, float cx, D2D1_COLOR_F ink)
 {
-    const float w = 1.1f;
-    const float tip = down ? cy + r : cy - r, tail = down ? cy - r : cy + r;
-    const float head = down ? tip - r * 0.65f : tip + r * 0.65f;
-    c.Capsule(cx, tail, cx, tip, ink, w);
-    c.Capsule(cx, tip, cx - r * 0.65f, head, ink, w);
-    c.Capsule(cx, tip, cx + r * 0.65f, head, ink, w);
+    constexpr float kHalf = design::kIconSmBox / 2;
+    const D2D1_RECT_F r = IconInk(icon, kIconSm);
+    const float x = cx - (r.left + r.right) / 2, y = design::kMenuBarDatum - (r.top + r.bottom) / 2;
+    c.Icon(icon, D2D1::RectF(x - kHalf, y - kHalf, x + kHalf, y + kHalf), kIconSm, ink);
+}
+
+// 中 spans 0.92 em (ime_glyph_data.h): every input method's letter at the em that fills the square.
+constexpr float kImeEm = design::kIconSmSquare / 0.92f;
+
+// The marks' ink widths, by which the entries are spaced (DESIGN.md §11: the visible gap is 16 everywhere).
+// The icons' come from their paths (IconInk); the Wi-Fi fan is 1.33 radii; the bars and the control centre's
+// hollow switches take the live area's width and the square's height.
+constexpr float InkWidth(Icon icon)
+{
+    const D2D1_RECT_F r = IconInk(icon, kIconSm);
+    return r.right - r.left;
+}
+constexpr float kFanInk = 1.33f * design::kIconSmShort;
+constexpr float kBarsInk = design::kIconSmLive, kControlInk = design::kIconSmLive, kControlInkH = design::kIconSmSquare, kWeatherInk = design::kIconSmCircle;
+
+// The widest input method letter: the entry keeps its width whichever is shown.
+float ImeInk()
+{
+    float widest = 0;
+    for (const wchar_t* letter : {L"\u4E2D", L"\u3042", L"\uAC00", L"A", L"a"})
+        if (const auto* g = ime_glyph::Find(letter)) {
+            float lo = 0, hi = 0;
+            for (const auto& p : g->cmds)
+                for (const float x : {p.x1, p.x2, p.x3})
+                    lo = std::min(lo, x), hi = std::max(hi, x);
+            widest = std::max(widest, hi - lo);
+        }
+    return widest * kImeEm;
 }
 
 std::wstring SlotKey(size_t slot) { return L"menubar-mask|" + std::to_wstring(slot); }
@@ -177,17 +210,18 @@ void MenuBar::ApplyBackdrop()
     }
     switch (look) {
     case MenuBarStyle::Light:
-    case MenuBarStyle::System: SetAccent(surface_.Hwnd(), kAccentAcrylic, 0x80F0F0F0); break;
-    case MenuBarStyle::Dark: SetAccent(surface_.Hwnd(), kAccentAcrylic, 0x70201E1E); break;
+    case MenuBarStyle::System: SetAccent(surface_.Hwnd(), kAccentAcrylic, ArgbToAbgr(design::kColorAcrylic.light)); break;
+    case MenuBarStyle::Dark: SetAccent(surface_.Hwnd(), kAccentAcrylic, ArgbToAbgr(design::kColorAcrylic.dark)); break;
     case MenuBarStyle::Transparent: SetAccent(surface_.Hwnd(), kAccentDisabled, 0); break;
     }
 }
 
+// The advance, as the entries are spaced by: tabular digits keep a changing number's width.
 float MenuBar::TextWidth(const std::wstring& s, bool bold) const
 {
     if (!dwrite_ || s.empty())
         return 0;
-    return MeasureUiText(dwrite_.get(), s, kTextPx * scale_, bold ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL) / scale_;
+    return MeasureUiText(dwrite_.get(), s, kTextPx * scale_, bold ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_MEDIUM) / scale_;
 }
 
 std::wstring MenuBar::Clock() const
@@ -219,7 +253,9 @@ RECT MenuBar::EntryRect(const std::wstring& key) const
 
 int MenuBar::ItemAt(POINT px) const
 {
-    const float x = float(px.x) / scale_, y = float(px.y) / scale_;
+    // The outermost entries reach the screen's edges (Fitts): kEdge counts as theirs.
+    const float w = float(rect_.right - rect_.left) / scale_;
+    const float x = std::clamp(float(px.x) / scale_, kEdge, w - kEdge - 0.01f), y = float(px.y) / scale_;
     if (y < 0 || y > kHeight)
         return -1;
     for (size_t i = 0; i < items_.size(); ++i)
@@ -284,51 +320,6 @@ void MenuBar::TrayChanged()
     surface_.Invalidate();
 }
 
-// DirectWrite includes side bearings in the advance and extra leading in the line box.
-// Measure the same tabular text and weight as Canvas::Text, once per layout.
-MenuBar::Label MenuBar::MeasureLabel(const std::wstring& text, float size) const
-{
-    if (text.empty())
-        return {};
-    winrt::com_ptr<IDWriteTextFormat> format;
-    winrt::com_ptr<IDWriteTextLayout> layout;
-    DWRITE_OVERHANG_METRICS over{};
-    constexpr float kWidth = 2048;
-    if (SUCCEEDED(UiTextFormat(dwrite_.get(), size * scale_, DWRITE_FONT_WEIGHT_MEDIUM, format.put()))) {
-        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        if (SUCCEEDED(UiTextLayout(dwrite_.get(), text, format.get(), kWidth, kHeight * scale_, layout.put())) &&
-            SUCCEEDED(layout->GetOverhangMetrics(&over)) && kWidth + over.left + over.right > 0) {
-            return {(kWidth + over.left + over.right) / scale_, size, over.left / scale_, (over.top - over.bottom) / (2 * scale_)};
-        }
-    }
-    return {MeasureUiText(dwrite_.get(), text, size * scale_, DWRITE_FONT_WEIGHT_MEDIUM) / scale_, size};
-}
-
-float MenuBar::ImeSize() const
-{
-    // The generated IME paths are centred in em units. Lowercase a has a much smaller
-    // x-height than the other marks. Size by the path while preserving its case and aspect.
-    if (const auto* glyph = ime_glyph::Find(ime_)) {
-        float y = 0;
-        for (const auto& p : glyph->cmds)
-            y = std::max({y, std::abs(p.y1), std::abs(p.y2), std::abs(p.y3)});
-        if (y > 0)
-            return kMarkH / (2 * y);
-    }
-    return 13;
-}
-
-MenuBar::Label MenuBar::MeasureClock(float size) const
-{
-        // Tabular digits advance equally, but the trailing ink of 1 and 0 differs.
-        // Keep the whole row stationary when the minute changes.
-    auto sample = clock_;
-    if (!sample.empty() && sample.back() >= L'0' && sample.back() <= L'9')
-        sample.back() = L'0';
-    return MeasureLabel(sample, size);
-}
-
 int MenuBar::FindItemIndex(const std::wstring& key) const
 {
     if (key.empty())
@@ -339,29 +330,29 @@ int MenuBar::FindItemIndex(const std::wstring& key) const
     return -1;
 }
 
+void MenuBar::PlaceEntry(float& r, std::wstring key, float content, float text)
+{
+    const float left = r - content - 2 * kPad;
+    items_.push_back({std::move(key), left, r, text});
+    r = left;
+}
+
+// The monitors' numbers change every second: each value holds the width of its widest form.
 void MenuBar::LayoutMonitors(float& r)
 {
-    auto place = [&](std::wstring key, float markWidth, Label label = {}) {
-        const float left = r - markWidth - kStatusGap;
-        items_.push_back({std::move(key), left, r, label});
-        r = left;
-    };
     if (Shows(L"netspeed")) {
-        constexpr float kNetFont = 9.5f, kNetArrowW = 8.f;
-        const float textW = std::ceil(MeasureLabel(L"99.9 MB/s", kNetFont).width);
-        place(L"#netspeed", kNetArrowW + textW, {textW, kNetFont});
+        float value = 0;
+        for (const wchar_t* widest : {L"1023 KB/s", L"99.9 MB/s", L"999 MB/s", L"1023 B/s"})
+            value = std::max(value, std::ceil(TextWidth(widest, false)));
+        PlaceEntry(r, L"#netspeed", 2 * (kArrowW + kPairGap + value) + kGroupGap, value);
     }
     if (Shows(L"sysmon")) {
-        constexpr float kStatusTextSize = 12, kSysCapSize = 11.f, kSysPairGap = 3.5f, kSysItemGap = 6.f;
-        const Label val = MeasureLabel(L"100%", kStatusTextSize);
-        const float valW = std::ceil(val.width);
-        const float cpuW = std::ceil(MeasureLabel(L"CPU", kSysCapSize).width);
-        const float gpuW = std::ceil(MeasureLabel(L"GPU", kSysCapSize).width);
-        const float ramW = std::ceil(MeasureLabel(L"RAM", kSysCapSize).width);
-        float totalW = cpuW + kSysPairGap + valW + kSysItemGap + ramW + kSysPairGap + valW;
-        if (sysMon_.gpu >= 0)
-            totalW += gpuW + kSysPairGap + valW + kSysItemGap;
-        place(L"#sysmon", totalW, {valW, kStatusTextSize, val.dx, val.dy});
+        const float value = std::ceil(TextWidth(L"100%", false));
+        float content = 0;
+        for (const wchar_t* name : {L"CPU", L"GPU", L"RAM"})
+            if (name[0] != L'G' || sysMon_.gpu >= 0)
+                content += (content > 0 ? kGroupGap : 0) + std::ceil(TextWidth(name, false)) + kPairGap + value;
+        PlaceEntry(r, L"#sysmon", content, value);
     }
 }
 
@@ -378,9 +369,9 @@ void MenuBar::Layout()
     auto title = [&](const wchar_t* id, const std::wstring& text, bool bold) {
         if (!Shows(id))
             return;
-        const float tw = std::ceil(TextWidth(text, bold)) + 2 * kTitlePad;
-        items_.push_back({std::wstring(L"#") + id, x, x + tw});
-        x += tw;
+        const float tw = TextWidth(text, bold);
+        items_.push_back({std::wstring(L"#") + id, x, x + tw + 2 * kPad, tw});
+        x += tw + 2 * kPad;
     };
     title(L"atrium", L"Atrium", true);
     title(L"settings", Tr(L"Settings"), false);
@@ -388,42 +379,38 @@ void MenuBar::Layout()
     titleCount_ = items_.size();
     // The entries from the right end leftwards: the reverse of kMenuBarItems' order, then the kept apps.
     float r = w - kEdge;
-    auto place = [&](std::wstring key, float markWidth, Label label = {}) {
-        const float left = r - markWidth - kStatusGap;
-        items_.push_back({std::move(key), left, r, label});
-        r = left;
-    };
-    constexpr float kStatusTextSize = 12; // Weather, battery and clock share a single text style.
-    if (Shows(L"clock")) {
-        const Label time = MeasureClock(kStatusTextSize);
-        place(L"#clock", time.width, time);
+    if (Shows(L"clock")) { // measured with zeros: the minutes' digits never move the row
+        std::wstring sample = clock_;
+        std::ranges::replace_if(sample, [](wchar_t ch) { return ch >= L'1' && ch <= L'9'; }, L'0');
+        const float tw = TextWidth(sample, false);
+        PlaceEntry(r, L"#clock", tw, tw);
     }
     if (musicShown_ && Shows(L"nowplaying"))
-        place(L"#nowplaying", 13);
+        PlaceEntry(r, L"#nowplaying", kBarsInk);
     if (Shows(L"control"))
-        place(L"#control", kControlW);
+        PlaceEntry(r, L"#control", kControlInk);
     if (Shows(L"spotlight"))
-        place(L"#spotlight", kMarkH);
+        PlaceEntry(r, L"#spotlight", InkWidth(Icon::Search));
     if (Shows(L"network"))
-        place(L"#network", !status_.airplane && (!status_.connected || status_.wifi) ? kFanR * 1.33f : kMarkH);
-    if (status_.battery && Shows(L"battery")) {
-        const Label level = MeasureLabel(Percent(status_), kStatusTextSize);
-        place(L"#battery", kBatteryW + (level.width > 0 ? kPairGap + level.width : 0), level);
+        PlaceEntry(r, L"#network", status_.airplane ? InkWidth(Icon::Plane) : status_.connected && !status_.wifi ? InkWidth(Icon::Ethernet) : kFanInk);
+    if (status_.battery && Shows(L"battery")) { // the charge, then the symbol
+        const float level = TextWidth(Percent(status_), false);
+        PlaceEntry(r, L"#battery", (level > 0 ? level + kPairGap : 0) + design::kIconWideWidth, level);
     }
     if (btPresent_ && Shows(L"bluetooth"))
-        place(L"#bluetooth", 7);
+        PlaceEntry(r, L"#bluetooth", InkWidth(Icon::Bluetooth));
     if (weather_.ok && Shows(L"weather")) {
-        const Label temp = MeasureLabel(Degrees(weather_.temp), kStatusTextSize);
-        place(L"#weather", kMarkH + kPairGap + temp.width, temp);
+        const float temp = TextWidth(Degrees(weather_.temp), false);
+        PlaceEntry(r, L"#weather", kWeatherInk + kPairGap + temp, temp);
     }
-    // The IME glyph is centred in a fixed cell so changing case or language never moves the tray.
+    // Every input method's letter takes the widest one's width, so switching never moves the row.
     if (!ime_.empty() && Shows(L"ime"))
-        place(L"#ime", kMarkH, {kMarkH, ImeSize()});
+        PlaceEntry(r, L"#ime", ImeInk());
     if (Shows(L"tray"))
-        place(L"#tray", kMarkH);
+        PlaceEntry(r, L"#tray", InkWidth(Icon::ChevronDown));
     LayoutMonitors(r);
     for (size_t i = appSlots_.size(); i-- > 0;)
-        place(L"#app:" + std::to_wstring(i), PrepareSlot(i));
+        PlaceEntry(r, L"#app:" + std::to_wstring(i), PrepareSlot(i));
 
     hover_ = FindItemIndex(hoverKey);
     pressed_ = FindItemIndex(pressedKey);
@@ -539,7 +526,8 @@ void MenuBar::Paint(Canvas& c)
     }
     const float w = float(rect_.right - rect_.left) / scale_;
     if (look != MenuBarStyle::Transparent) // a hairline under the bar, as macOS draws it
-        c.Fill(D2D1::RectF(0, kHeight - 0.5f, w, kHeight), 0, look == MenuBarStyle::Light ? Rgba(0x000000, 0.08f) : Rgba(0x000000, 0.35f));
+        c.Fill(D2D1::RectF(0, kHeight - 0.5f, w, kHeight), 0,
+               Rgba(0x000000, look == MenuBarStyle::Light ? design::kInkDivider.dark : design::kInkBorder.light));
     // Use the grid for voting and background correction only. Primitives and one-colour tray
     // bitmaps must both see the same group colour, including during a transition.
     InkField field;
@@ -611,20 +599,14 @@ void MenuBar::PaintGroup(Canvas& c, const InkField& field, size_t begin, size_t 
         BalanceStrip(c, field, left, right, kHeight);
     }
     c.theme = Theme::Mix(c.inkDark);
-    const bool light = c.inkDark > 0.5f;
-    const D2D1_COLOR_F ink = adaptive ? c.theme.text : light ? Rgba(0x000000, 0.86f) : Rgba(0xFFFFFF, 0.94f);
-    D2D1_COLOR_F plate = adaptive ? c.theme.hover : light ? Rgba(0x000000, 0.14f) : Rgba(0xFFFFFF, 0.40f);
-    if (adaptive)
-        plate.a = std::min(1.f, plate.a * 2.f);
+    // The plate's inset in whole pixels, the same above and below at every scale.
+    const float inset = std::floor(kPlateInset * c.scale) / c.scale;
     for (size_t i = begin; i < end; ++i) {
         const Item& it = items_[i];
-        const float hot = int(i) == pressed_ ? 1.f : int(i) == hover_ ? 0.6f : 0.f;
-        if (hot > 0) { // grey under the pointer, deeper while pressed
-            D2D1_COLOR_F p = plate;
-            p.a *= hot;
-            c.Fill(D2D1::RectF(it.left, kPlateInset, it.right, kHeight - kPlateInset), kPlateR, p);
-        }
-        PaintEntry(c, it, ink);
+        const kit::State st = states_.Of(c, it.key, int(i) == hover_, int(i) == pressed_);
+        if (const D2D1_COLOR_F plate = kit::Plate(c.theme, st); plate.a > 0)
+            c.Fill(D2D1::RectF(it.left, inset, it.right, kHeight - inset), design::kRadiusXs, plate);
+        PaintEntry(c, it, c.theme.text);
     }
 }
 
@@ -649,7 +631,7 @@ float MenuBar::PrepareSlot(size_t slot)
     const bool useMask = monochrome_ || IsPlainGlyph(*source);
     IconImage trimmed = useMask ? MenuBarMask(*source) : TrimColor(*source);
     if (!trimmed.Empty()) {
-        const float fit = std::min(kAppH / trimmed.height, 1.5f * kAppH / trimmed.width);
+        const float fit = std::min(kAppH / float(trimmed.height), kAppMaxW / float(trimmed.width));
         cache.width = trimmed.width * fit;
         cache.height = trimmed.height * fit;
         if (useMask)
@@ -675,103 +657,92 @@ void MenuBar::PaintApp(Canvas& c, size_t slot, float cx, float mid, D2D1_COLOR_F
         c.Image(SlotKey(slot), cache.color, rect);
     if (tray && trayAttention && trayAttention(*tray)) {
         const float pulse = 0.72f + 0.28f * float(std::sin(c.now * 0.006));
-        c.Circle(cx + x, mid - y, 2.5f, D2D1::ColorF(0.96f, 0.22f, 0.25f, pulse));
+        kit::BadgeDot(c, c.theme, rect, kit::BadgeTone::Red, pulse);
         c.Continue();
     }
 }
 
 void MenuBar::PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink)
 {
-    const float mid = kHeight / 2, cx = (it.left + it.right) / 2;
-    const D2D1_RECT_F all = D2D1::RectF(it.left, 0, it.right, kHeight), glyph = D2D1::RectF(cx - 9, mid - 9, cx + 9, mid + 9);
-    const float left = it.left + kStatusGap / 2;
-    auto label = [&](const std::wstring& text, float x) {
-        const auto& m = it.label;
-        if (m.width > 0)
-            c.Text(text, D2D1::RectF(x + m.dx, m.dy, x + m.width + kStatusGap / 2, kHeight + m.dy), m.size, ink, DWRITE_FONT_WEIGHT_MEDIUM);
+    const float cx = (it.left + it.right) / 2, left = it.left + kPad, right = it.right - kPad;
+    const D2D1_RECT_F box = D2D1::RectF(cx - kBox / 2, kMid - kBox / 2, cx + kBox / 2, kMid + kBox / 2);
+    // One line box for all text: its baseline is the bar's, whatever the string.
+    auto text = [&](const std::wstring& s, float x, float width, D2D1_COLOR_F color, int align = 0, DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_MEDIUM) {
+        const float top = kMid - kHeight / 2 + kTextShift;
+        c.Text(s, D2D1::RectF(align == 2 ? x - kPad : x, top, align == 2 ? x + width : x + width + kPad, top + kHeight), kTextPx, color, weight, align);
     };
-    D2D1_COLOR_F faint = ink;
-    faint.a *= 0.45f;
     if (it.key.starts_with(L"#app:"))
-        PaintApp(c, std::stoul(it.key.substr(5)), cx, mid, ink);
+        PaintApp(c, std::stoul(it.key.substr(5)), cx, kMid, ink);
     else if (it.key == L"#atrium") // where macOS has its apple: the name, in bold
-        c.Text(L"Atrium", all, kTextPx, ink, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        text(L"Atrium", left, it.text, ink, 0, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     else if (it.key == L"#settings")
-        c.Text(Tr(L"Settings"), all, kTextPx, ink, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        text(Tr(L"Settings"), left, it.text, ink);
     else if (it.key == L"#files")
-        c.Text(Tr(L"Files"), all, kTextPx, ink, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        text(Tr(L"Files"), left, it.text, ink);
     else if (it.key == L"#clock")
-        label(clock_, left);
+        text(clock_, left, it.text, ink);
     else if (it.key == L"#ime")
-        c.ImeGlyph(ime_, all, it.label.size, ink, DWRITE_FONT_WEIGHT_MEDIUM);
+        c.ImeGlyph(ime_, box, kImeEm, ink, DWRITE_FONT_WEIGHT_MEDIUM);
     else if (it.key == L"#bluetooth")
-        c.Glyph(L"\uE702", glyph, kMarkH, btOn_ ? ink : faint);
+        PaintIcon(c, Icon::Bluetooth, cx, btOn_ ? ink : c.theme.faint);
     else if (it.key == L"#weather") {
-        PaintWeatherSymbol(c, weather_.code, weather_.day, left + kMarkH / 2, mid, kMarkH, ink);
-        label(Degrees(weather_.temp), left + kMarkH + kPairGap);
+        PaintWeatherSymbol(c, weather_.code, weather_.day, left + kWeatherInk / 2, kMid, kWeatherInk, ink);
+        text(Degrees(weather_.temp), left + kWeatherInk + kPairGap, it.text, ink);
     } else if (it.key == L"#network") {
         if (status_.airplane)
-            c.Glyph(L"\uE709", glyph, kMarkH, ink);
+            PaintIcon(c, Icon::Plane, cx, ink);
         else if (status_.connected && !status_.wifi)
-            c.Glyph(L"\uE839", glyph, kMarkH, ink);
-        else
-            c.WifiFan(cx, mid - 0.01425f * kFanR, kFanR, status_.connected ? WifiSteps(status_.signal) : 0, ink);
+            PaintIcon(c, Icon::Ethernet, cx, ink);
+        else // the fan is as tall as its radius: the landscape keyline's height
+            c.WifiFan(cx, kMid - 0.01425f * design::kIconSmShort, design::kIconSmShort, status_.connected ? WifiSteps(status_.signal) : 0, ink);
     } else if (it.key == L"#battery") {
-        // As macOS with its percentage shown: "68%", then the symbol.
-        const float right = it.right - kStatusGap / 2;
-        c.Battery(D2D1::RectF(right - kBatteryW, mid - kMarkH / 2, right, mid + kMarkH / 2), status_.batteryPercent, status_.charging, ink);
-        label(Percent(status_), left);
+        // As macOS with its percentage shown: "68%", then the symbol filling the wide keyline.
+        const float h = design::kIconWideHeight;
+        c.Battery(D2D1::RectF(right - design::kIconWideWidth, kMid - h / 2, right, kMid + h / 2), status_.batteryPercent, status_.charging, ink);
+        text(Percent(status_), left, it.text, ink);
     } else if (it.key == L"#tray") { // the bar's tray entry, pointing down to its panel
-        c.Glyph(L"\uE70D", glyph, kMarkH, ink);
-    } else if (it.key == L"#netspeed") {
-        const float right = it.right - kStatusGap / 2;
-        const D2D1_COLOR_F rowInk = netSpeed_.linked ? ink : faint;
-        D2D1_COLOR_F upInk = rowInk;
-        upInk.a *= 0.72f;
-        PaintMiniArrow(c, left + 2.5f, 6.75f, 2.4f, false, upInk);
-        PaintMiniArrow(c, left + 2.5f, 17.25f, 2.4f, true, rowInk);
-        c.Text(FormatNetRate(netSpeed_.linked ? netSpeed_.upBps : 0.0), D2D1::RectF(left + 7.f, 1.0f, right, 12.2f), it.label.size, upInk,
-               DWRITE_FONT_WEIGHT_MEDIUM, 2);
-        c.Text(FormatNetRate(netSpeed_.linked ? netSpeed_.downBps : 0.0), D2D1::RectF(left + 7.f, 11.8f, right, 23.0f), it.label.size, rowInk,
-               DWRITE_FONT_WEIGHT_MEDIUM, 2);
-    } else if (it.key == L"#sysmon") {
-        constexpr float kSysCapSize = 11.f, kSysPairGap = 3.5f, kSysItemGap = 6.f;
-        const float valW = it.label.width;
-        D2D1_COLOR_F capInk = ink;
-        capInk.a *= 0.62f;
+        PaintIcon(c, Icon::ChevronDown, cx, ink);
+    } else if (it.key == L"#netspeed") { // down, then up: each value beside its arrow, in the room of its widest form
+        const D2D1_COLOR_F color = netSpeed_.linked ? ink : c.theme.faint;
+        float x = left;
+        for (const bool down : {true, false}) {
+            c.Arrow(x + kArrowW / 2, kMid, design::kTypeBody, down, color);
+            x += kArrowW + kPairGap;
+            text(FormatNetRate(netSpeed_.linked ? (down ? netSpeed_.downBps : netSpeed_.upBps) : 0.0), x, it.text, color);
+            x += it.text + kGroupGap;
+        }
+    } else if (it.key == L"#sysmon") { // each name in the secondary ink, its value right-aligned in "100%"
         float x = left;
         auto metric = [&](const wchar_t* name, int pct) {
-            const Label cap = MeasureLabel(name, kSysCapSize);
-            const float capW = std::ceil(cap.width);
-            const float capDy = it.label.dy + 0.35f;
-            c.Text(name, D2D1::RectF(x + cap.dx, capDy, x + capW + kStatusGap / 2, kHeight + capDy), kSysCapSize, capInk, DWRITE_FONT_WEIGHT_MEDIUM);
-            x += capW + kSysPairGap;
-            label(std::to_wstring(std::clamp(pct, 0, 100)) + L"%", x);
-            x += valW + kSysItemGap;
+            const float nameW = std::ceil(TextWidth(name, false));
+            text(name, x, nameW, c.theme.subtext);
+            x += nameW + kPairGap;
+            text(std::to_wstring(std::clamp(pct, 0, 100)) + L"%", x, it.text, ink, 2);
+            x += it.text + kGroupGap;
         };
         metric(L"CPU", sysMon_.cpu);
         if (sysMon_.gpu >= 0)
             metric(L"GPU", sysMon_.gpu);
         metric(L"RAM", sysMon_.ram);
-    } else if (it.key == L"#nowplaying") { // the bar's five bars (BarExtrasPainter::DrawMusic), in the menu bar's ink
-        const float side = kMarkH, bar = side * 0.11f, gap = side * 0.0925f;
-        float x = cx - (float(MusicBars::kCount) * bar + float(MusicBars::kCount - 1) * gap) / 2;
+    } else if (it.key == L"#nowplaying") { // the bar's five bars (BarExtrasPainter::DrawMusic): sparse, so they fill the live area
+        constexpr float side = kBarsInk, bar = 1.75f, gap = (side - float(MusicBars::kCount) * bar) / float(MusicBars::kCount - 1);
+        float x = cx - side / 2;
         for (size_t i = 0; i < MusicBars::kCount; ++i, x += bar + gap) {
             const float h = std::max(bar, side * musicBars_.Height(i));
-            c.Fill(D2D1::RectF(x, mid - h / 2, x + bar, mid + h / 2), bar / 2, ink);
+            c.Fill(D2D1::RectF(x, kMid - h / 2, x + bar, kMid + h / 2), bar / 2, ink);
         }
     } else if (it.key == L"#spotlight") { // a magnifier, as macOS's
-        c.Glyph(L"\uE721", glyph, kMarkH, ink);
-    } else if (it.key == L"#control") { // the control centre's two switches: light outlines, as macOS's
-        // Scale the original 14 x 11.2 glyph as a unit, matching ControlGlyph in Settings.
-        constexpr float kScale = kControlW / 14;
-        constexpr float kRadius = 2.35f * kScale, kKnob = 1.5f * kScale, kStroke = 1.1f * kScale;
-        const float l = cx - kControlW / 2, r = cx + kControlW / 2;
-        const float top = mid - 5.6f * kScale, bottom = mid + 5.6f * kScale;
-        c.Stroke(D2D1::RectF(l, top, r, top + 2 * kRadius), kRadius, ink, kStroke);
-        c.Stroke(D2D1::RectF(l, bottom - 2 * kRadius, r, bottom), kRadius, ink, kStroke);
-        c.Circle(l + kRadius, top + kRadius, kKnob, ink);
-        c.Circle(r - kRadius, bottom - kRadius, kKnob, ink);
+        PaintIcon(c, Icon::Search, cx, ink);
+    } else if (it.key == L"#control") { // the control centre's two switches: hollow, so they use the live area
+        // Two outlined capsules 5.5 tall a 1 DIP gap apart, each with a filled knob inside one end (the upper one
+        // left, the lower right), on the stroke's centre line so it never stands out of the outline: 14 x 12 of ink.
+        constexpr float kW = kControlInk, kH = kControlInkH, kStroke = design::kIconSmStroke, kPill = (kH - 1) / 2;
+        const float l = cx - kW / 2, top = kMid - kH / 2, bottom = kMid + kH / 2;
+        for (const bool upper : {true, false}) {
+            const float y0 = upper ? top : bottom - kPill;
+            c.Stroke(D2D1::RectF(l + kStroke / 2, y0 + kStroke / 2, l + kW - kStroke / 2, y0 + kPill - kStroke / 2), (kPill - kStroke) / 2, ink, kStroke);
+            c.Circle(upper ? l + kPill / 2 : l + kW - kPill / 2, y0 + kPill / 2, (kPill - kStroke) / 2, ink);
+        }
     }
 }
 
@@ -817,18 +788,27 @@ void MenuBar::ShowHoverTip()
     }
     hoverTipText_ = text;
     hoverTipItem_ = hover_;
-    const float wDip =
-        dwrite_ ?
-            std::clamp(std::ceil(MeasureUiText(dwrite_.get(), text, kTipFontPx * scale_, DWRITE_FONT_WEIGHT_NORMAL) / scale_) + 2 * kTipPadX, 40.f, 340.f) :
-            120.f;
-    const float hDip = std::max(kTipMinH, std::ceil(kTipFontPx * 1.4f) + 2 * kTipPadY);
+    constexpr float kMaxW = 320.f;
+    float wDip = 120.f, hDip = kTipMinH;
+    winrt::com_ptr<IDWriteTextFormat> fmt;
+    winrt::com_ptr<IDWriteTextLayout> layout;
+    if (dwrite_ && SUCCEEDED(UiTextFormat(dwrite_.get(), kTipFontPx * scale_, DWRITE_FONT_WEIGHT_NORMAL, fmt.put()))) {
+        fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+        if (SUCCEEDED(UiTextLayout(dwrite_.get(), text, fmt.get(), (kMaxW - 2 * kTipPadX) * scale_, 10000 * scale_, layout.put()))) {
+            DWRITE_TEXT_METRICS tm{};
+            if (SUCCEEDED(layout->GetMetrics(&tm))) {
+                wDip = std::clamp(std::ceil(tm.widthIncludingTrailingWhitespace / scale_) + 2 * kTipPadX, 40.f, kMaxW);
+                hDip = std::max(kTipMinH, std::ceil(tm.height / scale_) + 2 * design::kSpaceXs);
+            }
+        }
+    }
     hoverTipSize_ = D2D1::SizeF(wDip, hDip);
     const RECT anchor = EntryRect(items_[size_t(hover_)].key);
     const int tipW = std::max(1, int(std::lround(wDip * scale_)));
     const int tipH = std::max(1, int(std::lround(hDip * scale_)));
     const int cx = (anchor.left + anchor.right) / 2;
-    const int gap = std::max(4, int(std::lround(4 * scale_)));
-    const int left = std::clamp(cx - tipW / 2, int(rect_.left + 4), std::max(int(rect_.left + 4), int(rect_.right - tipW - 4)));
+    const int gap = int(std::lround(design::kSpaceXs * scale_));
+    const int left = std::clamp(cx - tipW / 2, int(rect_.left) + gap, std::max(int(rect_.left) + gap, int(rect_.right) - tipW - gap));
     const int top = rect_.bottom + gap;
     tooltip_->Show(RECT{left, top, left + tipW, top + tipH}, false, POINT{cx, anchor.bottom}, false, true);
     tooltip_->Invalidate();

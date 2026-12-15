@@ -11,6 +11,7 @@
 #include "render/capture.h"
 #include "render/glass_renderer.h"
 #include "render/shutdown_wait.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 
 #include <shellapi.h>
@@ -201,12 +202,8 @@ Bar::Bar(HINSTANCE instance, bool debugCapturable, std::wstring display)
     tooltip_ = std::make_unique<Surface>(instance, L"Atrium Hover Label", false);
     tooltip_->message = [](UINT m, WPARAM, LPARAM, LRESULT& result) { return m == WM_NCHITTEST ? (result = HTTRANSPARENT, true) : false; };
     tooltip_->paint = [this](Canvas& c) {
-        auto bounds = D2D1::RectF(0, 0, tooltipSize_.width, tooltipSize_.height);
-        if (c.panel)
-            c.Callout(bounds, std::min(16.f, tooltipSize_.height / 2), tooltipTailX_, kTooltipTailHalfW, edge_ == BarEdge::Bottom ? kTooltipTailH : 0,
-                      kTooltipTailInset, c.theme.panel);
-        c.Text(tooltipText_, D2D1::RectF(kTooltipPadX, kTooltipPadY, bounds.right - kTooltipPadX, bounds.bottom - kTooltipPadY), kTooltipFont, c.theme.text,
-               DWRITE_FONT_WEIGHT_MEDIUM, 1);
+        const auto bounds = D2D1::RectF(0, 0, tooltipSize_.width, tooltipSize_.height);
+        kit::Tooltip(c, c.theme, bounds, tooltipText_, edge_ == BarEdge::Bottom ? kTooltipTailH : 0, tooltipTailX_);
     };
 
     // Drag and drop needs OLE on this (STA) thread; balanced in the destructor.

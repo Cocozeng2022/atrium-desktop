@@ -12,7 +12,8 @@ public sealed partial class MainWindow
 
     private sealed class ClockScene : ModuleScene
     {
-        private const double CW = 336, Pad = 14, MonthH = 48, WeekH = 26, CellH = 46, Footer = 40, CapGap = 10;
+        private const double CW = Design.PopupWidth, Pad = Design.PopupPadContent, MonthH = 48, WeekH = 24,
+            CellH = Design.RowM, Footer = Design.RowM, CapGap = Design.PopupGap;
         private static readonly string[] WeekNames = ["一", "二", "三", "四", "五", "六", "日"];
         // Weekday and month names as the core writes them in English ("Tue, March 10").
         private static readonly string[] WeekShort = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -22,34 +23,44 @@ public sealed partial class MainWindow
             "July", "August", "September", "October", "November", "December",
         ];
         private readonly PanelInk _card = new(), _cap = new();
-        private readonly TextBlock _title, _prev, _next, _settings, _time, _date, _lunar;
+        private readonly FrameworkElement _prev, _next, _settings;
+        private readonly TextBlock _title, _time, _date, _lunar;
         private readonly TextBlock[] _week = new TextBlock[7], _days = new TextBlock[42], _labels = new TextBlock[42];
-        private readonly Border _today = Plate(AccentBrush, 12);
+        private readonly Border _today;
         private readonly Rectangle _line = new() { IsHitTestVisible = false };
 
         private sealed record Frame(double Left, double Top);
 
         public ClockScene(MainWindow m) : base(m, m.ClockStage, m.ClockCanvas)
         {
-            _title = Words(16, _card.Text, true);
-            _prev = Symbol("\uE76B", 11, _card.Text);
-            _next = Symbol("\uE76C", 11, _card.Text);
-            _settings = Words(12.5, _card.Sub, false, TextAlignment.Center);
-            _settings.Text = Loc.T("Date & time settings");
+            _today = Plate(_card.Accent, Design.RadiusM);
+            _title = Words(Design.TypeHeadline, _card.Text, true);
+            _prev = SceneKit.IconButton(_card, Icon.ChevronLeft, Design.ControlIconButtonStandard, KitStyle.Plain);
+            _next = SceneKit.IconButton(_card, Icon.ChevronRight, Design.ControlIconButtonStandard, KitStyle.Plain);
+            _settings = SceneKit.Button(_card, Loc.T("Date & time settings"), style: KitStyle.Plain);
             _line.Fill = _card.Divider;
             Marks.Children.Add(_today);
-            foreach (var e in new UIElement[] { _title, _prev, _next, _line, _settings }) Marks.Children.Add(e);
-            for (int i = 0; i < 7; i++) Marks.Children.Add(_week[i] = Words(12, _card.Faint, false, TextAlignment.Center));
+            foreach (var e in new UIElement[] { _title, _prev, _next, _line, _settings })
+            {
+                Marks.Children.Add(e);
+            }
+            for (int i = 0; i < 7; i++)
+            {
+                Marks.Children.Add(_week[i] = Words(Design.TypeFootnote, _card.Faint, false, TextAlignment.Center));
+            }
             for (int i = 0; i < 42; i++)
             {
-                Marks.Children.Add(_days[i] = Words(14.5, _card.Text, false, TextAlignment.Center));
-                Marks.Children.Add(_labels[i] = Words(9.5, _card.Sub, false, TextAlignment.Center));
+                Marks.Children.Add(_days[i] = Words(Design.TypeHeadline, _card.Text, false, TextAlignment.Center));
+                Marks.Children.Add(_labels[i] = Words(Design.TypeCaption, _card.Sub, false, TextAlignment.Center));
             }
-            _time = Words(20, _cap.Text, true);
-            _date = Words(13, _cap.Text, false, TextAlignment.Right);
-            _lunar = Words(11.5, _cap.Sub, false, TextAlignment.Right);
+            _time = Words(Design.TypeTitle, _cap.Text, true);
+            _date = Words(Design.TypeBody, _cap.Text, false, TextAlignment.Right);
+            _lunar = Words(Design.TypeFootnote, _cap.Sub, false, TextAlignment.Right);
             Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
-            foreach (var e in new UIElement[] { _time, _date, _lunar }) Marks.Children.Add(e);
+            foreach (var e in new UIElement[] { _time, _date, _lunar })
+            {
+                Marks.Children.Add(e);
+            }
         }
 
         private static double CardH => MonthH + WeekH + 6 * CellH + 8 + Footer;
@@ -76,10 +87,11 @@ public sealed partial class MainWindow
             var now = PreviewClock.Now;
             // The month and its buttons (PaintMonth).
             _title.Text = Loc.English ? $"{Loc.T(Months[now.Month - 1])} {now.Year}" : $"{now.Year}年{now.Month}月";
-            Box(_title, Pad + 6, 0, CW / 2 + 20 - Pad - 6, MonthH);
+            Box(_title, Pad, 0, CW / 2 + 20 - Pad, MonthH);
             double by = MonthH / 2;
-            Box(_next, CW - Pad - 34, by - 17, 34, 34);
-            Box(_prev, CW - Pad - 34 - 38, by - 17, 34, 34);
+            const double NavD = Design.ControlIconButtonStandard;
+            Put(_next, CW - Pad - NavD, by - NavD / 2, NavD, NavD);
+            Put(_prev, CW - Pad - NavD - Design.SpaceXs - NavD, by - NavD / 2, NavD, NavD);
 
             // The weekdays from the user's first one, then six weeks from the week holding the 1st.
             int first = ((int)System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek + 6) % 7; // 0 = Monday
@@ -100,14 +112,12 @@ public sealed partial class MainWindow
                 double x = Pad + i % 7 * cellW, y = gridTop + i / 7 * CellH;
                 var cell = new Rect(x + 2, y + 2, cellW - 4, CellH - 4);
                 bool inMonth = day.Month == now.Month, today = day.Date == now.Date;
-                double fade = inMonth || today ? 1 : 0.38;
                 string label = WidgetFaces.DayLabel(day, out bool festival);
                 _days[i].Text = day.Day.ToString();
-                _days[i].FontWeight = today ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-                _days[i].Foreground = today ? WhiteInk : _card.Text;
+                _days[i].FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources[today ? "TitleFont" : "TextFont"];
+                _days[i].Foreground = today ? _card.AccentText : inMonth ? _card.Text : _card.Faint;
                 _labels[i].Text = label;
-                _labels[i].Foreground = today ? WhiteInk : festival ? AccentBrush : _card.Sub;
-                _days[i].Opacity = _labels[i].Opacity = fade;
+                _labels[i].Foreground = today ? _card.AccentText : !inMonth ? _card.Faint : festival ? _card.Accent : _card.Sub;
                 Box(_days[i], cell.X, cell.Y + 3, cell.Width, 21);
                 Box(_labels[i], cell.X - 2, cell.Y + 23, cell.Width + 4, cell.Height - 25);
                 if (today)
@@ -120,7 +130,9 @@ public sealed partial class MainWindow
             // The system's settings.
             double fy = gridTop + 6 * CellH + 8;
             Put(_line, Pad + 8, fy, CW - 2 * Pad - 16, 1);
-            Box(_settings, Pad, fy + 5, TextWidth(Loc.T("Date & time settings"), 12.5) + 28, Footer - 10);
+            double settingsW = SceneKit.ButtonWidth(Loc.T("Date & time settings"), style: KitStyle.Plain);
+            const double BtnH = Design.ControlButtonHeight;
+            Put(_settings, Pad, fy + (Footer - BtnH) / 2, settingsW, BtnH);
 
             // The capsule (PaintCapsule): the time with its seconds, the day and its lunar date.
             double bh = BarHeight, top = CardH + CapGap, edge = Math.Max(16, bh / 2 - 4);

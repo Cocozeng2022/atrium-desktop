@@ -123,20 +123,20 @@ float ControlCenter::PageHeight(Page page) const
 {
     if (page == Page::Weather) {
         if (!weather_.ok)
-            return kHeader + kRowH + kFooter + 6;
+            return kHeader + kRowH + kFooter + design::kSpaceS;
         const int days = std::min(int(weather_.days.size()), kDays);
-        return kHeader + kNowH + (weather_.hours.empty() ? 0 : kSection + kHoursH) + (days ? kSection + float(days) * kDayH : 0) + kFooter + 6;
+        return kHeader + kNowH + (weather_.hours.empty() ? 0 : kSection + kHoursH) + (days ? kSection + float(days) * kDayH : 0) + kFooter + design::kSpaceS;
     }
     if (page == Page::Network)
-        return kHeader + (network_.linked ? kNetBodyH : kNetEmptyH) + kFooter + 6;
+        return kHeader + (network_.linked ? kNetBodyH : kNetEmptyH) + kFooter + design::kSpaceS;
     if (page == Page::Sound) {
         int outs = std::clamp(int(outputs_.size()), 1, kListRows), apps = std::clamp(int(apps_.size()), 1, kListRows);
-        return kHeader + float(outs) * kRowH + kSection + float(apps) * kAppRowH + kFooter + 6;
+        return kHeader + float(outs) * kRowH + kSection + float(apps) * kAppRowH + kFooter + design::kSpaceS;
     }
     if (page == Page::Cast)
-        return kHeader + float(std::clamp(int(displays_.size()), 1, kListRows)) * kRowH + kSection + kModeH + kFooter + 6;
+        return kHeader + float(std::clamp(int(displays_.size()), 1, kListRows)) * kRowH + kSection + kModeH + kFooter + design::kSpaceS;
     if (page == Page::Displays)
-        return kHeader + float(std::clamp(int(brightDisplays_.size()), 1, kListRows)) * kAppRowH + kFooter + 6;
+        return kHeader + float(std::clamp(int(brightDisplays_.size()), 1, kListRows)) * kAppRowH + kFooter + design::kSpaceS;
     size_t n = page == Page::Wifi ? networks_.size() : devices_.size();
     bool off = page == Page::Wifi ? radiosRead_ && !radios_.wifiOn : !radios_.btOn;
     int rows = off ? 1 : std::clamp(int(n), 1, kListRows);
@@ -146,13 +146,13 @@ float ControlCenter::PageHeight(Page page) const
         else if (!networks_.empty() && wifiListAccessDenied_)
             rows = std::min(int(n), kListRows) + 2; // the location prompt under the list
     }
-    return kHeader + float(rows) * kRowH + (page == Page::Wifi && !off ? WifiOpenH() : 0) + kFooter + 6;
+    return kHeader + float(rows) * kRowH + (page == Page::Wifi && !off ? WifiOpenH() : 0) + kFooter + design::kSpaceS;
 }
 
 float ControlCenter::MaxHeight() const
 {
     constexpr float kWifiOpenMax = 2 * kRowH + 20; // the password, the reason it failed, the buttons (WifiOpenH)
-    constexpr float kWeatherMax = kHeader + kNowH + kSection + kHoursH + kSection + float(kDays) * kDayH + kFooter + 6;
+    constexpr float kWeatherMax = kHeader + kNowH + kSection + kHoursH + kSection + float(kDays) * kDayH + kFooter + design::kSpaceS;
     return std::max({MainHeight(), kHeader + float(kListRows + 2) * kRowH + kFooter + 6, kHeader + float(kListRows) * kRowH + kWifiOpenMax + kFooter + 6,
                      kWeatherMax, kHeader + float(kListRows) * kRowH + kSection + float(kListRows) * kAppRowH + kFooter + 6,
                      kHeader + float(kListRows) * kRowH + kSection + kModeH + kFooter + 6});
@@ -162,7 +162,7 @@ D2D1_SIZE_F ControlCenter::Size() const { return D2D1::SizeF(kW, MaxHeight()); }
 
 std::vector<ShapeDip> ControlCenter::MainShapes() const
 {
-    const float modR = std::min(radius_, 22.f), colW = (kW - kGap) / 2;
+    const float modR = std::min(radius_, design::kRadiusXl), colW = (kW - kGap) / 2;
     std::vector<ShapeDip> s;
     s.push_back({D2D1::RectF(0, 0, colW, kTopH), modR});
     s.push_back({D2D1::RectF(colW + kGap, 0, kW, (kTopH - kGap) / 2), modR});
@@ -193,7 +193,7 @@ void ControlCenter::Open(RECT anchor, RECT bar, Panel panel)
     hover_.clear();
     pressed_.clear();
     dragging_.clear();
-    hoverAnim_.clear();
+    states_.Clear();
     ResetLists(Page::Main);
     alone_ = panel != Panel::All;
     page_ = fromPage_ = panel == Panel::Wifi      ? Page::Wifi :

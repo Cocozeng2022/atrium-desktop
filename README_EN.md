@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wynter-yaxley/atrium-desktop/releases/latest"><b>Download</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#features"><b>Features</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#getting-started"><b>Getting started</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README.md"><b>简体中文</b></a>
+  <a href="https://github.com/wynter-yaxley/atrium-desktop/releases/latest"><b>Download</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#features"><b>Features</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#getting-started"><b>Getting started</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README.md"><b>简体中文</b></a><br>
+  <a href="docs/DESIGN_EN.md">Design Guidelines</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="docs/DESIGN.md">设计规范</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="docs/CONTROLS_EN.md">Control Library</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="docs/CONTROLS.md">控件库</a>
 </p>
 
 <p align="center">
@@ -259,7 +260,18 @@ Needs the .NET 10 SDK and Visual Studio or the Build Tools with the C++ workload
 ./tools/build.ps1          # writes dist/Atrium; add -Zip for a package too
 ```
 
-The core is C++20 (Win32, Direct3D 11, DirectComposition); the settings app is WinUI 3. The design specification is in [docs/DESIGN.md](docs/DESIGN.md).
+The core is C++20 (Win32, Direct3D 11, DirectComposition); the settings app is WinUI 3.
+
+## Design
+
+Every surface shares one design language, and every value has one source:
+
+- **Design guidelines**: [docs/DESIGN_EN.md](docs/DESIGN_EN.md). Grid, type, colour, material, layers, shape, icons, motion, states and the rules for each component.
+- **Control library**: [docs/CONTROLS_EN.md](docs/CONTROLS_EN.md). The structure, sizes and states of each control; the native interface and the settings app implement the same definitions.
+- **Icons**: [assets/icons](assets/icons). SVG masters maintained by Atrium, with no icon fonts; the grid, strokes and icon boxes are in [the guidelines, §7](docs/DESIGN_EN.md#7-icons).
+- **Design tokens**: [docs/design-tokens.json](docs/design-tokens.json). The constants of both the native core and the settings app are generated from it.
+
+The Design language page in the settings app shows these rules live.
 
 ## Contributing
 

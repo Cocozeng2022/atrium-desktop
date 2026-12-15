@@ -9,6 +9,7 @@
 #include "motion.h"
 #include "shell/folder_stacks.h"
 #include "ui/folder_stack_layout.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 
 #include <windows.h>
@@ -56,7 +57,6 @@ private:
     bool Key(WPARAM key);
     void Activate(size_t i, bool newWindow);
     int HitAt(POINT pt) const; // the folder under a content point (px); -1 none, -2 the empty stack's button
-    float Hover(Canvas& c, int id, bool on);
     // The fan's progress for folder i: 0 in the entry .. 1 in its place (past 1 while overshooting).
     float Unfold(size_t i, double now, float& opacity) const;
     void PublishFanGlass(double now);
@@ -75,7 +75,8 @@ private:
     bool closing_ = false;
     double openedMs_ = 0, closedMs_ = 0;
     ULONGLONG lastClosed_ = 0;
-    std::map<int, motion::Follow> hoverAnim_;
+    kit::States states_;
+    D2D1_RECT_F emptyButton_{};
 };
 
 } // namespace atrium

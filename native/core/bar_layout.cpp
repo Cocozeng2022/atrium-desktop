@@ -383,7 +383,7 @@ void Bar::PlaceRight(BarScene& scene, const std::array<RightEntry, 8>& right, co
         }
         SceneItem it;
         it.key = e.key;
-        it.glyph = e.glyph;
+        it.symbol = e.symbol;
         it.plate = plate;
         // The icon's square centred on the plate; a wider entry draws across its slot.
         const bool square = e.width == m.plate;
@@ -410,13 +410,13 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
     const int hitTop = 0, hitBottom = m.insetTop + m.barH;
     const float plateTop = float(m.insetTop + m.v);
     const float iconTop = float(m.insetTop) + float(m.barH - m.icon) / 2;
-    auto entry = [&](const wchar_t* key, int left, const wchar_t* glyph) {
+    auto entry = [&](const wchar_t* key, int left, std::optional<Icon> symbol) {
         SceneItem it;
         it.key = key;
         it.plate = D2D1::RectF(float(left), plateTop, float(left + m.plate), plateTop + float(m.plate));
         float il = float(left) + float(m.plate - m.icon) / 2;
         it.icon = D2D1::RectF(il, iconTop, il + float(m.icon), iconTop + float(m.icon));
-        it.glyph = glyph;
+        it.symbol = symbol;
         return it;
     };
     const int startLeft = m.insetX + m.pad;
@@ -429,14 +429,14 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
         cursor -= m.gap;
         return left;
     };
-    std::array<RightEntry, 8> right{{{kDesktopKey, m.deskW, L"", m.showDesktop},
-                                     {kNotifyKey, m.plate, dnd_ ? L"\uE7ED" : L"\uEA8F", m.showNotifications},
-                                     {kClockKey, m.clockW, L"", m.clockW != 0},
-                                     {kMusicKey, m.plate, L"", m.showMusic},
-                                     {kStatusKey, m.statusW, L"", m.showStatus},
-                                     {kImeKey, m.plate, L"", m.showIme},
-                                     {kTrayKey, m.plate, L"\uE70E", m.showTray},
-                                     {kStacksKey, m.plate, L"", m.showStacks}}};
+    std::array<RightEntry, 8> right{{{kDesktopKey, m.deskW, std::nullopt, m.showDesktop},
+                                     {kNotifyKey, m.plate, dnd_ ? Icon::BellOff : Icon::Bell, m.showNotifications},
+                                     {kClockKey, m.clockW, std::nullopt, m.clockW != 0},
+                                     {kMusicKey, m.plate, std::nullopt, m.showMusic},
+                                     {kStatusKey, m.statusW, std::nullopt, m.showStatus},
+                                     {kImeKey, m.plate, std::nullopt, m.showIme},
+                                     {kTrayKey, m.plate, Icon::ChevronUp, m.showTray},
+                                     {kStacksKey, m.plate, std::nullopt, m.showStacks}}};
     for (auto& e : right)
         e.left = rightSlot(e.width, e.shown);
     const int rightLeft = m.rightCount ? cursor + m.gap : m.insetX + m.barW - m.pad;
@@ -452,7 +452,7 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
         if (!enabled)
             continue;
         const int left = startLeft + leftIdx * (m.plate + m.gap);
-        scene.extras.push_back(entry(key, left, L""));
+        scene.extras.push_back(entry(key, left, std::nullopt));
         const int hitL = leftIdx == 0 ? m.insetX : left - m.gap / 2;
         const int hitR = (leftIdx + 1 == leftCount) ? appsMin - m.gap / 2 : left + m.plate + m.gap - m.gap / 2;
         hits_.push_back({key, RECT{hitL, hitTop, hitR, hitBottom}});
@@ -486,7 +486,7 @@ void Bar::BuildLayoutScene(const RelayoutTarget& target, const LayoutMetrics& m)
     }
     if (m.overflow) {
         int left = appsLeft + m.shownApps * m.pitch;
-        scene.extras.push_back(entry(kMoreKey, left, L"\uE712"));
+        scene.extras.push_back(entry(kMoreKey, left, Icon::Dots));
         hits_.push_back({kMoreKey, RECT{left - m.gap / 2, hitTop, left + m.plate + m.gap / 2, hitBottom}});
     }
     icons_ = std::move(keep);

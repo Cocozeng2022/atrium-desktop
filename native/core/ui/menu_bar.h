@@ -19,6 +19,8 @@
 #include "shell/network_monitor.h"
 #include "shell/weather.h"
 #include "status.h"
+#include "design_tokens.h"
+#include "ui/kit.h"
 #include "ui/menu_bar_appbar.h"
 #include "ui/surface.h"
 
@@ -167,20 +169,17 @@ public:
 
 private:
     friend struct MenuBarTestAccess;
-    struct Label {
-        float width = 0, size = 0, dx = 0, dy = 0; // visible width, em size and offset to centre the ink
-    };
     struct Item {
         std::wstring key; // left: "#atrium", "#settings", "#files"; right: "#ime", "#weather", "#bluetooth", ...
-        float left = 0, right = 0; // DIP, including half of each neighbouring gap
-        Label label{};
+        float left = 0, right = 0; // DIP: its content and kPad either side; neighbours abut
+        float text = 0;            // the advance of its text (of one value, for the monitors)
     };
     struct AppSlot {
         size_t appIndex = 0;
         std::shared_ptr<const TrayIcon> tray;
     };
-    // Detailed application marks need slightly more room than the simple system symbols.
-    static constexpr float kAppH = 13.5f;
+    // An app's mark: the circle keyline's height, at most the wide container's width.
+    static constexpr float kAppH = design::kIconSmCircle, kAppMaxW = design::kIconWideWidth;
     struct SlotBitmapCache {
         IconImage source, mask, color;
         float width = kAppH, height = kAppH;
@@ -191,11 +190,18 @@ private:
     static constexpr UINT kMsgIcons = WM_APP + 2;
     static constexpr UINT kMsgRadio = WM_APP + 3;
     static constexpr UINT kMsgSysMon = WM_APP + 4;
-    static constexpr float kHeight = 24, kTextPx = 13, kTitlePad = 9, kEdge = 10, kPlateInset = 2.5f, kPlateR = 5;
-    // Status entries share an ink height and edge-to-edge gap, not a centre-to-centre pitch.
-    static constexpr float kMarkH = 12, kStatusGap = 16, kPairGap = 5;
-    static constexpr float kBatteryW = kMarkH * 1.8f, kFanR = kMarkH / 1.0285f, kControlW = 15;
-    static constexpr float kTipFontPx = 12, kTipPadX = 10, kTipPadY = 5, kTipMinH = 24, kTipRadius = 7;
+    // DESIGN.md §11: every entry is its content (a mark's ink, a text's advance) with kPad either side,
+    // the entries abut (16 between what shows, hover plates touching), kEdge from the screen's edges. Marks
+    // are centred on the datum line in the 16 icon box; all text is Body on one baseline, its cap height
+    // centred on the same line (kTextShift moves DirectWrite's centred line box there).
+    static constexpr float kHeight = design::kMenuBarHeight, kMid = design::kMenuBarDatum, kTextPx = design::kTypeBody;
+    static constexpr float kPad = design::kMenuBarItemPad, kEdge = design::kMenuBarEdge, kPairGap = design::kMenuBarPairGap,
+                           kGroupGap = design::kMenuBarGroupGap;
+    static constexpr float kBox = design::kIconSmBox, kPlateInset = design::kMenuBarPlateInset;
+    static constexpr float kTextShift = kTextPx * (design::kFontCap - design::kFontAscent + design::kFontDescent) / 2;
+    static constexpr float kTipFontPx = design::kTypeFootnote, kTipPadX = design::kControlTooltipPadX,
+                           kTipPadY = (design::kControlTooltipHeight - design::kTypeFootnoteLine) / 2, kTipMinH = design::kControlTooltipHeight,
+                           kTipRadius = design::kControlTooltipHeight / 2;
 
     static void CALLBACK ForegroundEvent(HWINEVENTHOOK, DWORD, HWND, LONG idObject, LONG, DWORD, DWORD);
     static void SyncForegroundHooks();
@@ -210,10 +216,8 @@ private:
     void PaintEntry(Canvas& c, const Item& it, D2D1_COLOR_F ink);
     void Layout();
     void LayoutMonitors(float& r);
+    void PlaceEntry(float& r, std::wstring key, float content, float text = 0); // leftwards from r
     int FindItemIndex(const std::wstring& key) const;
-    Label MeasureClock(float size) const;
-    Label MeasureLabel(const std::wstring& text, float size) const;
-    float ImeSize() const;
     float PrepareSlot(size_t slot);
     HMONITOR ResolveMonitor(MONITORINFO& mi) const;
     void Place(bool reRegister = false);
@@ -275,6 +279,7 @@ private:
     InkFade titleInk_{.durationMs = kStatusInkFadeMs}, statusInk_{.durationMs = kStatusInkFadeMs};
     int pressed_ = -1; // the entry held down
     int hover_ = -1;   // the entry under the pointer (a grey plate answers it)
+    kit::States states_; // the plates' eased hover and press, by entry key
     bool tracking_ = false;
     SystemStatus status_;
     std::wstring ime_;

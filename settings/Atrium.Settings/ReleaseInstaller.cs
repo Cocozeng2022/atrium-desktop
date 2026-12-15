@@ -23,7 +23,7 @@ internal static class ReleaseInstaller
     private static string WorkDirectory => Path.Combine(CacheDirectory, "package-background");
     internal static string ResultPath => Path.Combine(CacheDirectory, "result.json");
     private sealed record Download(ReleaseInfo Release, Guid Job, string? Error = null);
-    internal sealed record TransferStatus(string Text, bool CanRetry = false);
+    internal sealed record TransferStatus(string Text, bool CanRetry = false, double? Progress = null);
 
     internal static Prepared? ReadPrepared(Version current) =>
         ReadPrepared(current, CacheDirectory, StatePath);
@@ -98,8 +98,11 @@ internal static class ReleaseInstaller
         if (job.CurrentState == BitsTransfer.State.Transferred) return new(Loc.T("Preparing the update…"));
         if (job.CurrentState == BitsTransfer.State.TransientError) return new(Loc.T("Waiting to resume the background download…"));
         var progress = job.CurrentProgress;
-        return new(progress.Total is > 0 and < ulong.MaxValue
-            ? Loc.F("Downloading in background… {0}%", Math.Min(100, progress.Transferred * 100 / progress.Total)) : Loc.T("Downloading in background…"));
+        bool known = progress.Total is > 0 and < ulong.MaxValue;
+        double? ratio = known ? Math.Clamp((double)progress.Transferred / progress.Total, 0, 1) : null;
+        return new(known
+            ? Loc.F("Downloading in background… {0}%", Math.Min(100, progress.Transferred * 100 / progress.Total)) : Loc.T("Downloading in background…"),
+            Progress: ratio);
     }
 
     private static Version CurrentVersion => typeof(ReleaseInstaller).Assembly.GetName().Version!;

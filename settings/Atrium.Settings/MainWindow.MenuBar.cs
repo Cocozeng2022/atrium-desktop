@@ -3,6 +3,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.UI;
@@ -326,60 +327,48 @@ public sealed partial class MainWindow
         RefreshMenuBarPreview();
     }
 
-    private static string MenuBarGlyph(string id) => id switch
+    private static Icon MenuBarIcon(string id) => id switch
     {
-        "bluetooth" => "\uE702",
-        "spotlight" => "\uE721",
-        "tray" => "\uE70D",
-        _ => "",
+        "bluetooth" => Icon.Bluetooth,
+        "spotlight" => Icon.Search,
+        _ => Icon.ChevronDown,
     };
 
+    // The menu bar as MenuBar::Layout and PaintEntry draw it (DESIGN.md §11): contents two item paddings
+    // apart, marks in the 16 icon box (the battery in the 24 wide one), Body text on one baseline.
     private void RefreshMenuBarPreview()
     {
         if (ContinuousCorners.Original(MainMenuBar.MenuBarStage) is not ImageBrush) MainMenuBar.MenuBarStage.Background = PhotoBrush();
         string style = CurrentSettings.MenuBarStyle;
         if (style == "system") style = SystemUsesLight() ? "light" : "dark";
-        var ink = style == "light" ? Color.FromArgb(220, 0, 0, 0) : Color.FromArgb(240, 255, 255, 255);
+        bool light = style == "light";
         MainMenuBar.MenuBarPreviewStrip.Background = new SolidColorBrush(style switch
         {
-            "light" => Color.FromArgb(0xB8, 0xF0, 0xF0, 0xF0),
-            "dark" => Color.FromArgb(0x99, 0x20, 0x1E, 0x1E),
+            "light" => PanelInk.WithAlpha(Design.ColorAcrylic.Light, 0xB8 / 255.0),
+            "dark" => PanelInk.WithAlpha(Design.ColorAcrylic.Dark, 0x99 / 255.0),
             _ => Colors.Transparent,
         });
-        var brush = new SolidColorBrush(ink);
-        TextBlock Label(string text) => new() { Text = text, FontSize = 13, Foreground = brush, VerticalAlignment = VerticalAlignment.Center };
+        var ink = MenuBarInk(light, Design.InkText);
         MainMenuBar.MenuBarPreviewLeft.Children.Clear();
         if (CurrentSettings.MenuBarItems.Contains("atrium"))
-        {
-            var atrium = Label("Atrium");
-            atrium.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-            MainMenuBar.MenuBarPreviewLeft.Children.Add(atrium);
-        }
+            MainMenuBar.MenuBarPreviewLeft.Children.Add(MenuBarText("Atrium", ink, "TitleFont"));
         foreach (string id in MenuBarLeftButtons.Where(CurrentSettings.MenuBarItems.Contains))
-            MainMenuBar.MenuBarPreviewLeft.Children.Add(Label(Loc.T(id == "settings" ? "Settings" : "Files")));
+            MainMenuBar.MenuBarPreviewLeft.Children.Add(MenuBarText(Loc.T(id == "settings" ? "Settings" : "Files"), ink));
         MainMenuBar.MenuBarPreviewRight.Children.Clear();
         foreach (var vm in _menuBarApps.Where(v => v.Icon != null)) // the kept apps, left of the entries
         {
             MainMenuBar.MenuBarPreviewRight.Children.Add(new Image
             {
                 Source = vm.PreviewIcon(ink, CurrentSettings.MenuBarMonochrome),
-                Width = 13.5,
-                Height = 13.5,
-                VerticalAlignment = VerticalAlignment.Center
+                Height = Design.IconSmCircle,
+                MaxWidth = Design.IconWideWidth,
+                VerticalAlignment = VerticalAlignment.Center,
             });
-        }
-        // The entries drawn as the menu bar draws them (MenuBar::PaintEntry), at its sizes.
-        TextBlock StatusLabel(string text)
-        {
-            var label = Label(text);
-            label.FontSize = 12;
-            label.FontWeight = Microsoft.UI.Text.FontWeights.Medium;
-            return label;
         }
         foreach (string id in CurrentSettings.MenuBarItems.Where(id => id is not ("atrium" or "settings" or "files")))
         {
             if (id != "spotlight" || CurrentSettings.Spotlight)
-                MainMenuBar.MenuBarPreviewRight.Children.Add(MenuBarEntry(id, ink, StatusLabel));
+                MainMenuBar.MenuBarPreviewRight.Children.Add(MenuBarEntry(id, light));
         }
     }
 
@@ -388,104 +377,112 @@ public sealed partial class MainWindow
         Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 1)
             is not int v || v != 0;
 
-    private static FrameworkElement MenuBarEntry(string id, Color ink, Func<string, TextBlock> label)
+    // An ink of the menu bar (Theme::For): dark ink on the light look, light ink otherwise.
+    private static Color MenuBarInk(bool light, (double Light, double Dark) alpha) =>
+        PanelInk.WithAlpha(light ? Design.ColorInk.Light : Design.ColorInk.Dark, light ? alpha.Dark : alpha.Light);
+
+    // Body text, Demibold (MiSans 450), its cap height on the bar's datum line (MenuBar::kTextShift).
+    private static TextBlock MenuBarText(string text, Color ink, string font = "EmphasisFont") => new()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+        Text = text,
+        FontSize = Design.TypeBody,
+        FontFamily = (FontFamily)Application.Current.Resources[font],
+        Foreground = new SolidColorBrush(ink),
+        VerticalAlignment = VerticalAlignment.Center,
+        RenderTransform = new TranslateTransform { Y = Design.TypeBody * (Design.FontCap - Design.FontAscent + Design.FontDescent) / 2 },
+    };
+
+    // A mark centred on the datum line, as wide as its ink (MenuBar::PaintEntry): the entries' gaps are what shows.
+    private static Grid IconBox(FrameworkElement mark, double width)
+    {
+        mark.HorizontalAlignment = HorizontalAlignment.Center;
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        return new Grid { Width = width, Height = Design.IconSmBox, VerticalAlignment = VerticalAlignment.Center, Children = { mark } };
+    }
+
+    // The network speed's arrow (Canvas::Arrow): as tall as the capitals, in the small icons' stroke.
+    private static Microsoft.UI.Xaml.Shapes.Path Arrow(bool down, Color ink) => ArrowGlyph.Create(Design.TypeBody, down, ink);
+
+    private static FrameworkElement MenuBarEntry(string id, bool light)
+    {
+        var ink = MenuBarInk(light, Design.InkText);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Design.MenuBarPairGap, VerticalAlignment = VerticalAlignment.Center };
         switch (id)
         {
-            case "netspeed":
-                var netStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = -2 };
-                var upBrush = new SolidColorBrush(Color.FromArgb((byte)(ink.A * 0.72), ink.R, ink.G, ink.B));
-                var downBrush = new SolidColorBrush(ink);
-                netStack.Children.Add(new TextBlock
+            case "netspeed": // down, then up, in one line
+                row.Spacing = Design.MenuBarGroupGap;
+                foreach (var (down, value) in new[] { (true, "1.8 MB/s"), (false, "12.4 KB/s") })
                 {
-                    Text = "↑ 12.4 KB/s",
-                    FontSize = 9.5,
-                    FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-                    Foreground = upBrush,
-                    HorizontalTextAlignment = TextAlignment.Right,
-                });
-                netStack.Children.Add(new TextBlock
-                {
-                    Text = "↓ 1.8 MB/s",
-                    FontSize = 9.5,
-                    FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-                    Foreground = downBrush,
-                    HorizontalTextAlignment = TextAlignment.Right,
-                });
-                return netStack;
-            case "sysmon":
-                var sysRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-                var capBrush = new SolidColorBrush(Color.FromArgb((byte)(ink.A * 0.62), ink.R, ink.G, ink.B));
-                var valBrush = new SolidColorBrush(ink);
-                foreach (var (cap, val) in new[] { ("CPU", "12%"), ("GPU", "8%"), ("RAM", "45%") })
-                {
-                    var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3.5, VerticalAlignment = VerticalAlignment.Center };
-                    item.Children.Add(new TextBlock
-                    {
-                        Text = cap,
-                        FontSize = 11,
-                        FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-                        Foreground = capBrush,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(0, 0.5, 0, 0),
-                    });
-                    item.Children.Add(new TextBlock
-                    {
-                        Text = val,
-                        FontSize = 12,
-                        FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-                        Foreground = valBrush,
-                        VerticalAlignment = VerticalAlignment.Center,
-                    });
-                    sysRow.Children.Add(item);
+                    var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Design.MenuBarPairGap };
+                    pair.Children.Add(IconBox(Arrow(down, ink), ArrowGlyph.Width(Design.TypeBody)));
+                    pair.Children.Add(MenuBarText(value, ink));
+                    row.Children.Add(pair);
                 }
-                return sysRow;
-            case "ime":
-                var ime = label("中");
-                ime.Width = 12;
-                ime.TextAlignment = TextAlignment.Center;
-                return ime;
-            case "clock": return label(DateTime.Now.ToString(Loc.English ? "ddd MMM d  h:mm tt" : "M月d日 ddd  HH:mm", Loc.DateCulture));
+                return row;
+            case "sysmon": // each name in the secondary ink
+                row.Spacing = Design.MenuBarGroupGap;
+                foreach (var (name, value) in new[] { ("CPU", "12%"), ("GPU", "8%"), ("RAM", "45%") })
+                {
+                    var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Design.MenuBarPairGap };
+                    pair.Children.Add(MenuBarText(name, MenuBarInk(light, Design.InkSubtext)));
+                    pair.Children.Add(MenuBarText(value, ink));
+                    row.Children.Add(pair);
+                }
+                return row;
+            case "ime": // 中 fills the square keyline; every letter shares its em, the entry as wide as the widest (가)
+                double em = Design.IconSmSquare / 0.92;
+                var ime = new Microsoft.UI.Xaml.Shapes.Path
+                {
+                    Data = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), "F1 " + ImeGlyphData.PathFor("中")),
+                    Fill = new SolidColorBrush(ink),
+                    RenderTransform = new ScaleTransform { ScaleX = em, ScaleY = em },
+                };
+                double imeW = 0.834 * em; // 가, the widest letter
+                var imeBox = new Canvas { Width = imeW, Height = Design.IconSmBox, VerticalAlignment = VerticalAlignment.Center, Children = { ime } };
+                Canvas.SetLeft(ime, imeW / 2);
+                Canvas.SetTop(ime, Design.IconSmBox / 2);
+                return imeBox;
+            case "clock": return MenuBarText(DateTime.Now.ToString(Loc.English ? "ddd MMM d  h:mm tt" : "M月d日 ddd  HH:mm", Loc.DateCulture), ink);
             case "weather":
-                row.Children.Add(SunGlyph(12, ink));
-                row.Children.Add(label("23°"));
+                row.Children.Add(IconBox(SunGlyph(Design.IconSmCircle / 0.86, ink), Design.IconSmCircle)); // the rays span 0.86 of the sun's box
+                row.Children.Add(MenuBarText("23°", ink));
                 return row;
             case "battery":
                 var (fill, charging, _) = BarFace.Battery();
-                var percent = label($"{(int)Math.Round(fill * 100)}%");
-                var battery = new BatteryGlyph { VerticalAlignment = VerticalAlignment.Center };
-                battery.Update(21.6, ink, (int)Math.Round(fill * 100), charging);
-                row.Children.Add(percent);
-                row.Children.Add(battery);
+                var battery = new BatteryGlyph();
+                battery.Update(Design.IconWideWidth, ink, (int)Math.Round(fill * 100), charging);
+                row.Children.Add(MenuBarText($"{(int)Math.Round(fill * 100)}%", ink));
+                row.Children.Add(IconBox(battery, Design.IconWideWidth));
                 return row;
-            case "network":
-                var fan = new WifiFan { Width = 16, Height = 12, VerticalAlignment = VerticalAlignment.Center };
-                fan.Update(8, 5.83, 11.67, 3, ink, StatusGlyph.Fade(ink, 0.28));
-                return fan;
-            case "control": return new ControlGlyph(15, ink) { VerticalAlignment = VerticalAlignment.Center };
-            case "nowplaying": // the five bars, at rest (MenuBar::PaintEntry)
-                var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 1.11, VerticalAlignment = VerticalAlignment.Center };
+            case "network": // the fan as tall as the landscape keyline
+                double fanW = 1.33 * Design.IconSmShort;
+                var fan = new WifiFan { Width = fanW, Height = Design.IconSmBox };
+                fan.Update(fanW / 2, Design.IconSmBox / 2 - 0.01425 * Design.IconSmShort, Design.IconSmShort, 3, ink, MenuBarInk(light, Design.InkTrack));
+                return IconBox(fan, fanW);
+            case "control": return IconBox(new ControlGlyph(ink), Design.IconSmLive);
+            case "nowplaying": // the five bars, at rest: sparse, so they fill the live area (MenuBar::PaintEntry)
+                const double Bar = 1.75, Gap = (Design.IconSmLive - 5 * Bar) / 4;
+                var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap };
                 foreach (double h in new[] { 0.58, 0.86, 1.0, 0.80, 0.52 })
                 {
                     bars.Children.Add(new Border
                     {
-                        Width = 1.32,
-                        Height = 12 * h,
-                        CornerRadius = new CornerRadius(0.66),
+                        Width = Bar,
+                        Height = Design.IconSmLive * h,
+                        CornerRadius = new CornerRadius(Bar / 2),
                         Background = new SolidColorBrush(ink),
                         VerticalAlignment = VerticalAlignment.Center,
                     });
                 }
-                return bars;
-            default:
-                return new FontIcon
-                {
-                    Glyph = MenuBarGlyph(id),
-                    FontSize = 12,
-                    Foreground = new SolidColorBrush(ink),
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
+                return IconBox(bars, Design.IconSmLive);
+            default: // the icon at the small size, as wide as its ink and centred on it (MenuBar's PaintIcon)
+                var icon = MenuBarIcon(id);
+                var (l, t, r, b) = Icons.Ink(icon, IconSize.Sm);
+                double half = 12 * Icons.Scale(IconSize.Sm);
+                var mark = Icons.Create(icon, IconSize.Sm, new SolidColorBrush(ink));
+                Canvas.SetLeft(mark, -l - half);
+                Canvas.SetTop(mark, Design.IconSmBox / 2 - (t + b) / 2 - half);
+                return new Canvas { Width = r - l, Height = Design.IconSmBox, VerticalAlignment = VerticalAlignment.Center, Children = { mark } };
         }
     }
 

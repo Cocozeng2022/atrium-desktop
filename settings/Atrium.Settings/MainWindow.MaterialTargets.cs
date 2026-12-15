@@ -89,7 +89,7 @@ public sealed partial class MainWindow
         MaterialGlobalNote.Visibility = global ? Visibility.Visible : Visibility.Collapsed;
         foreach (var part in new FrameworkElement[] { MainMaterial, SideMaterial })
         {
-            part.Opacity = follows ? 0.45 : 1;
+            part.Opacity = follows ? Design.ControlDisabledContent : 1;
             part.IsHitTestVisible = !follows;
         }
         _loading = was;

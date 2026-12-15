@@ -1,5 +1,6 @@
 // Start menu Direct2D painting: panel, search, tiles, A-Z list, folder card, and status capsule.
 #include "ui/start_menu.h"
+#include "design_tokens.h"
 
 #include "bar_edge.h"
 #include "localization.h"
@@ -9,6 +10,7 @@
 #include "ui/start_menu_sort.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <set>
 
@@ -16,6 +18,7 @@ namespace atrium {
 
 namespace {
 
+using kit::Alpha;
 using namespace start_menu_detail;
 
 } // namespace
@@ -162,55 +165,36 @@ void StartMenu::Paint(Canvas& c)
 // here. Beside it the way to all the apps, A to Z (and back).
 void StartMenu::PaintSearch(Canvas& c, const Theme& t)
 {
-    D2D1_RECT_F search = SearchRect();
-    const float r = kSearchH / 2;
-    float sh = Hover(c, L"search", hover_ == L"search" || !query_.empty());
-    c.Fill(search, r, Alpha(t.card, 0.6f + 0.4f * sh));
-    c.Stroke(search, r, query_.empty() ? t.border : Alpha(t.accent, 0.85f), query_.empty() ? 1.f : 1.5f);
-    c.Glyph(L"\uE721", D2D1::RectF(search.left + 10, search.top, search.left + 44, search.bottom), 16, t.subtext);
-    D2D1_RECT_F field = D2D1::RectF(search.left + 46, search.top, search.right - 48, search.bottom);
-    const float maxW = field.right - field.left - 2;
-    caretX_ = field.left + std::min(c.TextWidth(query_ + composition_, 15), maxW) + 1;
-    const bool empty = query_.empty() && composition_.empty();
-    c.Text(empty ? Tr(L"Search apps and folders") : query_ + composition_, field, 15, empty ? t.faint : t.text);
-    if (!composition_.empty()) {
-        const float x0 = field.left + std::min(c.TextWidth(query_, 15), maxW);
-        if (caretX_ - 1 > x0)
-            c.Line(x0, (field.top + field.bottom) / 2 + 10, caretX_ - 1, (field.top + field.bottom) / 2 + 10, t.text, 1);
-    }
+    const D2D1_RECT_F search = SearchRect();
     const UINT blink = GetCaretBlinkTime();
-    if (!naming_ && searchFocused_ && (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0))
-        c.Line(caretX_, search.top + 12, caretX_, search.bottom - 12, Alpha(t.accent, 0.9f), 1.5f);
+    const bool focused = !naming_ && searchFocused_;
+    const bool caretOn = focused && (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0);
+    const kit::State s = states_.Of(c, L"search", hover_ == L"search" || !query_.empty(), pressed_ == L"search");
+    const kit::State clear = states_.Of(c, L"clear", hover_ == L"clear", pressed_ == L"clear");
+    const kit::FieldParts parts = kit::Field(c, t, search, {query_, composition_, Tr(L"Search apps and folders"), focused, caretOn}, false, s, clear);
+    caretX_ = parts.caretX;
     hits_.push_back({search, L"search"});
-    if (!query_.empty()) {
-        D2D1_RECT_F clear = D2D1::RectF(search.right - 40, search.top + 6, search.right - 8, search.bottom - 6);
-        float hv = Hover(c, L"clear", hover_ == L"clear");
-        c.Fill(clear, 16, Alpha(pressed_ == L"clear" ? t.press : t.hover, 0.5f + 0.5f * hv));
-        c.Glyph(L"\uE711", clear, 10, t.text);
-        hits_.push_back({clear, L"clear"});
-    }
+    if (parts.clear)
+        hits_.push_back({*parts.clear, L"clear"});
 
     const D2D1_RECT_F b = AllButton();
     const bool back = allApps_ && query_.empty();
     const std::wstring label = back ? Tr(L"Back") : Tr(L"All apps");
-    float hv = Hover(c, L"allapps", hover_ == L"allapps");
-    c.Fill(b, r, Alpha(pressed_ == L"allapps" ? t.press : t.hover, 0.45f + 0.55f * hv));
-    const float tw = c.TextWidth(label, 13), x = (b.left + b.right - (16 + 6 + tw)) / 2;
-    c.Glyph(back ? L"\uE72B" : L"\uE71D", D2D1::RectF(x, b.top, x + 16, b.bottom), 14, t.text);
-    c.Text(label, D2D1::RectF(x + 22, b.top, b.right - 4, b.bottom), 13, t.text);
+    const kit::State ab = states_.Of(c, L"allapps", hover_ == L"allapps", pressed_ == L"allapps");
+    kit::Button(c, t, b, label, back ? Icon::ArrowLeft : Icon::ListDetails, kit::Style::Tinted, ab);
     hits_.push_back({b, L"allapps"});
 
     const D2D1_RECT_F sync = SyncButton();
-    float sv = Hover(c, L"sync", hover_ == L"sync");
-    c.Fill(sync, r, Alpha(pressed_ == L"sync" ? t.press : t.hover, 0.45f + 0.55f * sv));
-    c.Glyph(L"\uE895", sync, 15, t.text);
+    const kit::State sb = states_.Of(c, L"sync", hover_ == L"sync", pressed_ == L"sync");
+    kit::IconButton(c, t, D2D1::Point2F((sync.left + sync.right) / 2, (sync.top + sync.bottom) / 2), design::kControlIconButtonStandard, Icon::Refresh,
+                    kit::Style::Tinted, sb);
     hits_.push_back({sync, L"sync"});
 }
 
 // `px` is always the largest icon size (IconPx): one bitmap per app serves
 // every icon size, drawn into `r` at the size asked for. Changing the size
 // therefore never reads an icon file or waits on the catalog.
-void StartMenu::DrawIcon(Canvas& c, const std::wstring& id, int px, D2D1_RECT_F r, float radius, const std::wstring& name)
+void StartMenu::DrawIcon(Canvas& c, const std::wstring& id, int px, D2D1_RECT_F r, float /*radius*/, const std::wstring& name)
 {
     static const IconImage kNone;
     visibleIcons_.emplace_back(id, px);
@@ -224,73 +208,72 @@ void StartMenu::DrawIcon(Canvas& c, const std::wstring& id, int px, D2D1_RECT_F 
         c.Image(cacheKey, icon, r);
         return;
     }
-    c.Fill(r, radius, c.theme.hover);
+    std::wstring initial;
     for (wchar_t ch : name)
         if (!iswspace(ch)) {
-            c.Text(std::wstring(1, iswalpha(ch) ? wchar_t(towupper(ch)) : ch), r, std::max(9.f, (r.bottom - r.top) * 0.45f), c.theme.text,
-                   DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+            initial.assign(1, iswalpha(ch) ? wchar_t(towupper(ch)) : ch);
             break;
         }
+    kit::IconPlaceholder(c, c.theme, r, std::nullopt, initial);
 }
 
 void StartMenu::PaintTileNaming(Canvas& c, const Theme& t, const Tile& tile, D2D1_RECT_F r, D2D1_RECT_F lr)
 {
-    const float cx = (r.left + r.right) / 2;
     const D2D1_RECT_F field = D2D1::RectF(r.left, lr.top - 1, r.right, std::min(r.bottom, lr.top + LabelH() + 4));
     namingRect_ = field;
-    c.Fill(field, 7, Alpha(t.card, 1));
-    c.Stroke(field, 7, Alpha(t.accent, 0.85f), 1.5f);
-    const std::wstring& shown = nameDraft_.empty() ? tile.app.name : nameDraft_;
-    const float tw = std::min(c.TextWidth(shown, LabelSize()), field.right - field.left - 8);
-    c.Text(shown, field, LabelSize(), nameDraft_.empty() ? t.faint : t.text, DWRITE_FONT_WEIGHT_NORMAL, 1);
-    const float caretX = nameDraft_.empty() ? cx - tw / 2 : cx + tw / 2 + 1;
-    c.Line(caretX, field.top + 3, caretX, field.bottom - 3, Alpha(t.accent, 0.9f), 1.5f);
+    const UINT blink = GetCaretBlinkTime();
+    const bool caretOn = blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0;
+    const kit::FieldParts parts = kit::Field(c, t, field, {nameDraft_, composition_, tile.app.name, true, caretOn, false, true}, false, {});
+    caretX_ = parts.caretX;
 }
 
 void StartMenu::PaintTileFace(Canvas& c, const Theme& t, const Tile& tile, D2D1_RECT_F r, const std::wstring& id, bool selected, bool target)
 {
     const double now = c.now;
-    float hv = Hover(c, id, hover_ == id || selected);
-    bool pressed = pressed_ == id && !drag_.on;
-    D2D1_RECT_F plate = D2D1::RectF(r.left + 2, r.top + 1, r.right - 2, r.bottom - 1);
-    if (hv > 0.001f)
-        c.Fill(plate, 16, selected && hover_ != id ? Alpha(t.accent, 0.22f * hv) : Alpha(t.hover, hv));
-    if (pressed)
-        c.Fill(plate, 16, t.press);
-    if (rippleId_ == id && now - rippleMs_ < kRippleMs) {
-        c.Ripple(plate, 16, rippleX_, rippleY_, float((now - rippleMs_) / kRippleMs), t.light ? D2D1::ColorF(1, 1, 1, 0.6f) : D2D1::ColorF(1, 1, 1, 0.22f));
-        c.Continue();
-    }
+    const bool pressed = pressed_ == id && !drag_.on;
+    const kit::State s = states_.Of(c, id, hover_ == id, pressed);
+    const float sel = states_.Hover(c, id + L"#sel", selected);
+    const float lift = std::max(s.hover, sel);
     // A carried app over it: it opens up to take it (a folder of the two).
-    float into = Hover(c, id + L"#into", target);
+    const float into = states_.Hover(c, id + L"#into", target);
     const bool hideLabel = hideLabels_ && !(naming_ && id == namingHit_);
-    const float icon = IconSize(), ch = r.bottom - r.top;
+    const float icon = IconSize(), iconR = icon * 0.24f, ch = r.bottom - r.top;
     // The icon and the name under it, as one block, centred in the cell. The
     // name grows with the icon, so the block keeps its proportions.
     const float block = icon + 4 + LabelH();
-    float cx = (r.left + r.right) / 2;
-    float iy = hideLabel ? r.top + (ch - icon) / 2 : r.top + std::max(6.f, (ch - block) / 2);
-    D2D1_RECT_F ir = D2D1::RectF(cx - icon / 2, iy, cx + icon / 2, iy + icon);
-    c.BeginGroup(1, pressed ? 0.94f : 1 + 0.08f * hv + 0.1f * into, cx, iy + icon, 0, -2 * hv);
+    const float cx = (r.left + r.right) / 2;
+    const float iy = hideLabel ? r.top + (ch - icon) / 2 : r.top + std::max(6.f, (ch - block) / 2);
+    const D2D1_RECT_F plate = D2D1::RectF(r.left + 2, r.top + 1, r.right - 2, r.bottom - 1);
+    const float plateR = std::min(iconR + std::max(0.f, iy - plate.top), std::min(plate.right - plate.left, plate.bottom - plate.top) / 2);
+    if (s.hover > 0.001f || s.press > 0.001f)
+        c.Fill(plate, plateR, kit::Plate(t, s));
+    if (sel > 0.001f)
+        kit::FocusRing(c, t, plate, plateR, sel);
+    if (rippleId_ == id && now - rippleMs_ < kRippleMs) {
+        c.Ripple(plate, plateR, rippleX_, rippleY_, float((now - rippleMs_) / kRippleMs), kit::RippleColor(t));
+        c.Continue();
+    }
+    const D2D1_RECT_F ir = D2D1::RectF(cx - icon / 2, iy, cx + icon / 2, iy + icon);
+    c.BeginGroup(1, s.press > 0.01f ? kit::PressScale(s.press) : 1 + 0.08f * lift + 0.1f * into, cx, iy + icon, 0, -2 * lift);
     if (into > 0.01f) {
-        D2D1_RECT_F ring = D2D1::RectF(ir.left - 5, ir.top - 5, ir.right + 5, ir.bottom + 5);
-        c.Fill(ring, 15, Alpha(t.hover, into));
-        c.Stroke(ring, 15, Alpha(t.accent, 0.8f * into), 1.5f);
+        constexpr float kRingPad = 5.f;
+        const D2D1_RECT_F ring = D2D1::RectF(ir.left - kRingPad, ir.top - kRingPad, ir.right + kRingPad, ir.bottom + kRingPad);
+        kit::DropTarget(c, t, ring, iconR + kRingPad, into);
     }
     if (tile.folder) {
         // A folder: a plate with its first four apps, each a quarter of the cover.
         // Their icons are the tiles' own, read ahead (SetStartIds): scaled down,
         // not fetched again.
-        c.Fill(ir, 11, t.cardHot);
+        kit::IconPlaceholder(c, t, ir);
         const float gap = 3, m = (icon - gap) / 2 - 2, pad = (icon - 2 * m - gap) / 2;
         const int px = IconPx();
         for (size_t k = 0; k < std::min<size_t>(4, tile.apps.size()); ++k) {
             const size_t row = k / 2;
             float x = ir.left + pad + float(k % 2) * (m + gap), y = ir.top + pad + float(row) * (m + gap);
-            DrawIcon(c, tile.apps[k].id, px, D2D1::RectF(x, y, x + m, y + m), 4, tile.apps[k].name);
+            DrawIcon(c, tile.apps[k].id, px, D2D1::RectF(x, y, x + m, y + m), m * 0.24f, tile.apps[k].name);
         }
     } else {
-        DrawIcon(c, tile.app.id, IconPx(), ir, 10, tile.name);
+        DrawIcon(c, tile.app.id, IconPx(), ir, iconR, tile.name);
     }
     c.EndGroup();
     const D2D1_RECT_F lr = D2D1::RectF(r.left + 2, ir.bottom + 4, r.right - 2, r.bottom + 2);
@@ -327,8 +310,13 @@ void StartMenu::PaintTiles(Canvas& c, const Theme& t, float shown)
     const double now = c.now;
     const std::vector<int> order = Order();
     if (order.empty()) {
-        std::wstring msg = catalog_.Loaded() ? Tr(L"Nothing is pinned yet. Right-click an app in the search results or All apps to pin it.") : Tr(L"Reading…");
-        c.Text(msg, D2D1::RectF(kSearchX, kGridTop + 60, w - kSearchX, kGridTop + 90), 13, Alpha(t.subtext, shown), DWRITE_FONT_WEIGHT_NORMAL, 1);
+        const D2D1_RECT_F area = D2D1::RectF(0, kGridTop, w, MainRect().bottom - kGridFoot);
+        c.BeginGroup(shown, 1, w / 2, (area.top + area.bottom) / 2);
+        if (!catalog_.Loaded())
+            kit::ActivityLabel(c, t, area, Tr(L"Reading…"), stageMs_);
+        else
+            kit::EmptyState(c, t, area, {std::nullopt, Tr(L"Nothing is pinned yet. Right-click an app in the search results or All apps to pin it.")});
+        c.EndGroup();
         return;
     }
     const int per = PerPage();
@@ -375,36 +363,17 @@ void StartMenu::PaintDots(Canvas& c, const Theme& t, int pages, float current, f
 {
     if (pages <= 1)
         return;
-    const float dot = 6, gapX = 8;
-    float total = 0;
-    std::vector<float> widths(static_cast<size_t>(pages));
-    for (int p = 0; p < pages; ++p) {
-        float on = std::max(0.f, 1 - std::fabs(current - float(p)));
-        widths[size_t(p)] = dot + 12 * on;
-        total += widths[size_t(p)] + (p ? gapX : 0);
-    }
-    float x = (W() - total) / 2;
-    for (int p = 0; p < pages; ++p) {
-        float on = std::max(0.f, 1 - std::fabs(current - float(p)));
-        std::wstring id = prefix + std::to_wstring(p);
-        float hv = Hover(c, id, hover_ == id);
-        D2D1_RECT_F d = D2D1::RectF(x, y - dot / 2, x + widths[size_t(p)], y + dot / 2);
-        D2D1_COLOR_F col = t.faint;
-        col.a = t.faint.a + (t.text.a - t.faint.a) * std::max(on, 0.5f * hv);
-        c.Fill(d, dot / 2, col);
-        hits_.push_back({D2D1::RectF(d.left - gapX / 2, y - 10, d.right + gapX / 2, y + 10), id});
-        x = d.right + gapX;
-    }
+    const std::wstring_view pre(prefix);
+    const int hovered = hover_.starts_with(pre) ? ParseIndex(hover_, pre.size()) : -1;
+    const std::vector<D2D1_RECT_F> boxes = kit::PageDots(c, t, W() / 2, y, pages, current, hovered);
+    for (int p = 0; p < pages; ++p)
+        hits_.push_back({boxes[size_t(p)], prefix + std::to_wstring(p)});
 }
 
 void StartMenu::PaintRowHeading(Canvas& c, const Theme& t, D2D1_RECT_F r, wchar_t letter)
 {
-    // A letter's heading (or the hidden apps').
     const std::wstring label = letter == kStartMenuHiddenHead ? Tr(L"Hidden") : std::wstring(1, letter);
-    const float tw = std::max(c.TextWidth(label, 13, DWRITE_FONT_WEIGHT_SEMI_BOLD), 10.f);
-    D2D1_RECT_F chip = D2D1::RectF(r.left + 6, r.top + 6, r.left + 6 + tw + 20, r.bottom - 4);
-    c.Fill(chip, (chip.bottom - chip.top) / 2, Alpha(t.hover, 0.35f));
-    c.Text(label, chip, 13, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+    kit::SectionHeader(c, t, D2D1::RectF(r.left + 14, r.top, r.right - 14, r.bottom), label);
 }
 
 void StartMenu::PaintRowItem(Canvas& c, const Theme& t, const Row& row, D2D1_RECT_F r, size_t index, bool firstIsDefault, int rowPx)
@@ -412,24 +381,22 @@ void StartMenu::PaintRowItem(Canvas& c, const Theme& t, const Row& row, D2D1_REC
     const double now = c.now;
     const std::wstring id = L"row:" + std::to_wstring(index);
     const bool selected = int(index) == sel_ || (firstIsDefault && index == 0);
-    float hv = Hover(c, id, hover_ == id || selected);
+    kit::State s = states_.Of(c, id, hover_ == id, pressed_ == id);
+    s.selected = selected;
     D2D1_RECT_F plate = D2D1::RectF(r.left, r.top + 2, r.right, r.bottom - 2);
     const float pr = (plate.bottom - plate.top) / 2;
-    if (hv > 0.001f)
-        c.Fill(plate, pr, selected && hover_ != id ? Alpha(t.accent, 0.22f * hv) : Alpha(t.hover, hv));
-    if (pressed_ == id)
-        c.Fill(plate, pr, t.press);
+    kit::Row(c, t, plate, pr, {}, s);
     if (rippleId_ == id && now - rippleMs_ < kRippleMs) {
-        c.Ripple(plate, pr, rippleX_, rippleY_, float((now - rippleMs_) / kRippleMs), t.light ? D2D1::ColorF(1, 1, 1, 0.6f) : D2D1::ColorF(1, 1, 1, 0.22f));
+        c.Ripple(plate, pr, rippleX_, rippleY_, float((now - rippleMs_) / kRippleMs), kit::RippleColor(t));
         c.Continue();
     }
     float iy = (r.top + r.bottom) / 2 - kRowIcon / 2;
     D2D1_RECT_F ir = D2D1::RectF(r.left + 14, iy, r.left + 14 + kRowIcon, iy + kRowIcon);
-    c.BeginGroup(1, pressed_ == id ? 0.94f : 1 + 0.06f * hv, (ir.left + ir.right) / 2, (ir.top + ir.bottom) / 2);
+    c.BeginGroup(1, s.press > 0.01f ? kit::PressScale(s.press) : 1 + 0.06f * s.hover, (ir.left + ir.right) / 2, (ir.top + ir.bottom) / 2);
     std::wstring name, note;
     if (row.folder >= 0) {
         const Tile& f = tiles_[size_t(row.folder)];
-        c.Fill(ir, 8, t.cardHot);
+        kit::IconPlaceholder(c, t, ir);
         const float m = 10, gap = 2, pad = (kRowIcon - 2 * m - gap) / 2;
         const int px = int(std::lround(m * c.scale * 1.1f));
         for (size_t k = 0; k < std::min<size_t>(4, f.apps.size()); ++k) {
@@ -444,11 +411,22 @@ void StartMenu::PaintRowItem(Canvas& c, const Theme& t, const Row& row, D2D1_REC
         name = row.app.name;
     }
     c.EndGroup();
-    c.Text(name, D2D1::RectF(r.left + 56, r.top, r.right - 100, r.bottom), 14, t.text);
-    if (selected && !query_.empty())
-        note = Tr(L"Enter to open");
-    if (!note.empty())
-        c.Text(note, D2D1::RectF(r.right - 110, r.top, r.right - 18, r.bottom), 12, t.faint, DWRITE_FONT_WEIGHT_NORMAL, 2);
+    const bool halo = c.halo;
+    if (selected)
+        c.halo = false;
+    c.Text(name, D2D1::RectF(r.left + 56, r.top, r.right - 120, r.bottom), design::kTypeBody, selected ? t.accentText : t.text);
+    if (selected && !query_.empty()) {
+        const std::array<kit::KeyHint, 1> hints{kit::KeyHint{{L"Enter"}, Tr(L"Open")}};
+        const float hw = kit::KeyHintsWidth(c, hints);
+        Theme kt = t;
+        kt.card = kit::Alpha(t.accentText, 0.18f);
+        kt.subtext = kit::AccentSubtext(t);
+        kit::KeyHints(c, kt, D2D1::Point2F(r.right - 12 - hw, r.top), r.bottom - r.top, hints);
+    } else if (!note.empty()) {
+        c.Text(note, D2D1::RectF(r.right - 110, r.top, r.right - 18, r.bottom), design::kTypeFootnote, selected ? kit::AccentSubtext(t) : t.faint,
+               DWRITE_FONT_WEIGHT_NORMAL, 2);
+    }
+    c.halo = halo;
 }
 
 // Rows: the search results (folders, then apps; the first or the selected one
@@ -464,8 +442,13 @@ void StartMenu::PaintRows(Canvas& c, const Theme& t, const std::vector<Row>& row
     scrollTarget_ = std::clamp(scrollTarget_, 0.f, std::max(0.f, contentH_ - viewH));
     scroll_ = std::clamp(scroll_, 0.f, std::max(0.f, contentH_ - viewH));
     if (rows.empty()) {
-        std::wstring msg = !query_.empty() ? Tr(L"No apps found") : catalog_.Loaded() ? Tr(L"No apps") : Tr(L"Reading…");
-        c.Text(msg, D2D1::RectF(kSearchX, kGridTop + 60, w - kSearchX, kGridTop + 90), 13, Alpha(t.subtext, shown), DWRITE_FONT_WEIGHT_NORMAL, 1);
+        const D2D1_RECT_F area = D2D1::RectF(0, kListTop, w, bottom);
+        c.BeginGroup(shown, 1, w / 2, (area.top + area.bottom) / 2);
+        if (!catalog_.Loaded() && query_.empty())
+            kit::ActivityLabel(c, t, area, Tr(L"Reading…"), stageMs_);
+        else
+            kit::EmptyState(c, t, area, {std::nullopt, !query_.empty() ? Tr(L"No apps found") : Tr(L"No apps")});
+        c.EndGroup();
         return;
     }
     if (shown <= 0.01f)
@@ -500,9 +483,9 @@ void StartMenu::PaintRows(Canvas& c, const Theme& t, const std::vector<Row>& row
     }
     c.Unclip();
     if (contentH_ > viewH + 1) {
-        float th = std::max(28.f, viewH * viewH / contentH_);
-        float ty = kListTop + (viewH - th) * (scroll_ / (contentH_ - viewH));
-        c.Fill(D2D1::RectF(w - 9, ty, w - 5, ty + th), 2, Alpha(t.faint, shown));
+        const float th = std::max(28.f, viewH * viewH / contentH_);
+        const float ty = kListTop + (viewH - th) * (scroll_ / (contentH_ - viewH));
+        kit::Scrollbar(c, t, w, ty, th, shown, false, {});
     }
 }
 
@@ -522,9 +505,9 @@ void StartMenu::PaintIndex(Canvas& c, const Theme& t)
     const float step = (bar.bottom - bar.top) / float(n), cx = (bar.left + bar.right) / 2;
     const bool compact = step < 12;
     const wchar_t current = scrubbing_ ? scrubLetter_ : TopLetter();
-    float hv = Hover(c, L"azbar", hover_ == L"azbar" || scrubbing_);
-    if (hv > 0.001f)
-        c.Fill(bar, kIndexW / 2, Alpha(t.hover, 0.7f * hv));
+    const kit::State s = states_.Of(c, L"azbar", hover_ == L"azbar" || scrubbing_, scrubbing_);
+    if (s.hover > 0.001f || s.press > 0.001f)
+        c.Fill(bar, (bar.right - bar.left) / 2, kit::Plate(t, s));
     for (int i = 0; i < n; ++i) {
         const wchar_t letter = kLetters[i];
         const float y = bar.top + step * (float(i) + 0.5f);
@@ -533,12 +516,12 @@ void StartMenu::PaintIndex(Canvas& c, const Theme& t)
             c.Circle(cx, y, 1.4f, ink);
             continue;
         }
-        c.Text(std::wstring(1, letter), D2D1::RectF(bar.left, y - 8, bar.right, y + 8), compact ? 9.5f : 10.5f, ink, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        c.Text(std::wstring(1, letter), D2D1::RectF(bar.left, y - 8, bar.right, y + 8), design::kTypeCaption, ink, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     }
     hits_.push_back({bar, L"azbar"});
 
     // The letter picked, large, following the pointer.
-    const float hint = Hover(c, L"#hint", scrubbing_);
+    const float hint = states_.Hover(c, L"#hint", scrubbing_);
     if (hint <= 0.01f || !scrubLetter_)
         return;
     const float y = std::clamp(scrubY_, kListTop + kHint / 2, ListBottom() - kHint / 2);
@@ -547,10 +530,10 @@ void StartMenu::PaintIndex(Canvas& c, const Theme& t)
         c.Continue();
     const D2D1_RECT_F b = D2D1::RectF(bar.right + 12, hintY_ - kHint / 2, bar.right + 12 + kHint, hintY_ + kHint / 2);
     c.BeginGroup(hint, 0.8f + 0.2f * hint, b.left, (b.top + b.bottom) / 2);
-    c.Fill(b, 18, Alpha(t.accent, 0.94f));
+    c.Fill(b, design::kRadiusL, t.accent);
     bool halo = c.halo;
     c.halo = false;
-    c.Text(std::wstring(1, scrubLetter_), b, 26, t.accentText, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+    c.Text(std::wstring(1, scrubLetter_), b, design::kTypeLargeTitle, t.accentText, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     c.halo = halo;
     c.EndGroup();
 }
@@ -560,25 +543,22 @@ void StartMenu::PaintFolderTitle(Canvas& c, const Theme& t, const Tile& f, D2D1_
     // The name; while it is being edited, a field with a caret.
     D2D1_RECT_F title = D2D1::RectF(full.left + 24, full.top + 12, full.right - 24, full.top + 46);
     const std::wstring shownName = naming_ ? nameDraft_ : f.name;
-    const float tw = std::min(c.TextWidth(shownName.empty() ? f.name : shownName, 17, DWRITE_FONT_WEIGHT_SEMI_BOLD), title.right - title.left - 40);
+    const float tw =
+        std::min(c.TextWidth(shownName.empty() ? f.name : shownName, design::kTypeHeadline, DWRITE_FONT_WEIGHT_SEMI_BOLD), title.right - title.left - 40);
     const float cx = (title.left + title.right) / 2;
     D2D1_RECT_F field = D2D1::RectF(cx - tw / 2 - 18, title.top, cx + tw / 2 + 18, title.bottom);
     if (naming_) {
         field = D2D1::RectF(std::max(title.left, cx - std::max(tw / 2 + 18, 90.f)), title.top, std::min(title.right, cx + std::max(tw / 2 + 18, 90.f)),
                             title.bottom);
-        c.Fill(field, 17, Alpha(t.card, 1));
-        c.Stroke(field, 17, Alpha(t.accent, 0.85f), 1.5f);
-        if (nameDraft_.empty())
-            c.Text(f.name, title, 17, t.faint, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-        else
-            c.Text(nameDraft_, title, 17, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-        const float caretX = nameDraft_.empty() ? cx - tw / 2 : cx + tw / 2 + 1;
-        c.Line(caretX, title.top + 8, caretX, title.bottom - 8, Alpha(t.accent, 0.9f), 1.5f);
+        const UINT blink = GetCaretBlinkTime();
+        const bool caretOn = blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0;
+        const kit::FieldParts parts = kit::Field(c, t, field, {nameDraft_, composition_, f.name, true, caretOn, false, true}, false, {});
+        caretX_ = parts.caretX;
     } else {
-        float hv = Hover(c, L"ftitle", hover_ == L"ftitle");
-        if (hv > 0.001f)
-            c.Fill(field, 17, Alpha(t.hover, hv));
-        c.Text(f.name, title, 17, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        const kit::State ts = states_.Of(c, L"ftitle", hover_ == L"ftitle", pressed_ == L"ftitle");
+        if (ts.hover > 0.001f || ts.press > 0.001f)
+            c.Fill(field, (field.bottom - field.top) / 2, kit::Plate(t, ts));
+        c.Text(f.name, title, design::kTypeHeadline, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     }
     hits_.push_back({field, L"ftitle"});
 }
@@ -670,7 +650,7 @@ void StartMenu::PaintDragged(Canvas& c, const Theme& t)
 void StartMenu::PaintGrip(Canvas& c, const Theme& t)
 {
     const D2D1_RECT_F m = MainRect();
-    const float inMenu = Hover(c, L"#menu", tracking_ || sizing_), on = Hover(c, L"resize", hover_ == L"resize" || sizing_);
+    const float inMenu = states_.Hover(c, L"#menu", tracking_ || sizing_), on = states_.Hover(c, L"resize", hover_ == L"resize" || sizing_);
     const float a = std::max(0.4f * inMenu, on);
     const BarEdge edge = EdgeOf(bar_);
     const bool left = edge == BarEdge::Right, bottom = edge != BarEdge::Bottom;
@@ -688,47 +668,41 @@ void StartMenu::PaintGrip(Canvas& c, const Theme& t)
     c.Arc(left ? m.left + r : m.right - r, bottom ? m.bottom - r : m.top + r, r - 6, a0, a0 + 70.f, Alpha(t.subtext, a), 3.5f);
 }
 
-void StartMenu::PaintShelfButton(Canvas& c, const Theme& t, float& x, float cy, float bh, const std::wstring& id, const std::wstring& glyph,
-                                 const std::wstring& label, bool dim)
+void StartMenu::PaintShelfButton(Canvas& c, const Theme& t, float& x, float cy, const std::wstring& id, std::optional<Icon> icon, const std::wstring& label,
+                                 bool dim)
 {
-    const float tw = label.empty() ? 0 : c.TextWidth(label, 12) + 4;
-    const float bw = label.empty() ? bh : 12 + 20 + 4 + tw + 12;
-    const D2D1_RECT_F b = D2D1::RectF(x - bw, cy - bh / 2, x, cy + bh / 2);
-    const float hv = Hover(c, id, hover_ == id || (id == L"power" && powerOpen_));
-    if (hv > 0)
-        c.Fill(b, bh / 2, Alpha(pressed_ == id ? t.press : t.hover, hv));
-    const D2D1_RECT_F g = label.empty() ? b : D2D1::RectF(b.left + 10, b.top, b.left + 34, b.bottom);
-    if (id == L"network" && status_.connected && status_.wifi)
-        c.WifiFan((g.left + g.right) / 2, cy, 12, WifiSteps(status_.signal), t.text);
-    else if (id == L"battery") // the bar's and the menu bar's battery (battery_glyph.h)
+    const float d = design::kControlIconButtonStandard;
+    const float tw = label.empty() ? 0 : c.TextWidth(label, design::kTypeFootnote) + 4;
+    const float bw = label.empty() ? d : 12 + 20 + 4 + tw + 12;
+    const D2D1_RECT_F b = D2D1::RectF(x - bw, cy - d / 2, x, cy + d / 2);
+    const kit::State s = states_.Of(c, id, hover_ == id || (id == L"power" && powerOpen_), pressed_ == id);
+    if (id == L"network" && status_.connected && status_.wifi) {
+        c.Circle((b.left + b.right) / 2, cy, d / 2, kit::Plate(t, s));
+        c.WifiFan((b.left + b.right) / 2, cy, 12, WifiSteps(status_.signal), t.text);
+    } else if (id == L"battery") {
+        c.Fill(b, d / 2, kit::Plate(t, s));
+        const D2D1_RECT_F g = D2D1::RectF(b.left + 10, b.top, b.left + 34, b.bottom);
         c.Battery(D2D1::RectF(g.left, cy - 7, g.right, cy + 7), status_.batteryPercent, status_.charging, dim ? t.faint : t.text);
-    else
-        c.Glyph(glyph, g, 16, dim ? t.faint : t.text);
-    if (!label.empty())
-        c.Text(label, D2D1::RectF(b.left + 36, b.top, b.right - 8, b.bottom), 12, dim ? t.faint : t.subtext);
+        c.Text(label, D2D1::RectF(b.left + 36, b.top, b.right - 8, b.bottom), design::kTypeFootnote, dim ? t.faint : t.subtext);
+    } else {
+        kit::IconButton(c, t, D2D1::Point2F((b.left + b.right) / 2, cy), d, *icon, kit::Style::Plain, s);
+    }
     hits_.push_back({b, id});
-    x = b.left - 2;
+    x = b.left - design::kSpaceXs;
 }
 
 void StartMenu::PaintShelfAccount(Canvas& c, const Theme& t, float left, float maxRight, float cy, float bh, const D2D1_RECT_F& shelf)
 {
+    constexpr float kAv = design::kControlAvatarStandard;
     const std::wstring name = userName_.empty() ? Tr(L"User") : userName_;
-    const float nw = std::clamp(c.TextWidth(name, 14, DWRITE_FONT_WEIGHT_SEMI_BOLD), 0.f, std::max(0.f, maxRight - left - 70));
-    const D2D1_RECT_F acct = D2D1::RectF(left, cy - bh / 2, left + 8 + 28 + 10 + nw + 16, cy + bh / 2);
-    const float ah = Hover(c, L"account", hover_ == L"account");
-    if (ah > 0)
-        c.Fill(acct, bh / 2, Alpha(pressed_ == L"account" ? t.press : t.hover, ah));
-    const D2D1_RECT_F pic = D2D1::RectF(acct.left + 8, cy - 14, acct.left + 36, cy + 14);
-    if (!avatar_.Empty()) {
-        c.ImageCircle(L"avatar", avatar_, pic);
-    } else {
-        c.Circle((pic.left + pic.right) / 2, cy, 14, Alpha(t.accent, 0.9f));
-        const bool halo = c.halo;
-        c.halo = false;
-        c.Text(name.substr(0, 1), pic, 13, t.accentText, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-        c.halo = halo;
-    }
-    c.Text(name, D2D1::RectF(pic.right + 10, shelf.top, pic.right + 10 + nw + 2, shelf.bottom), 14, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    const float nw = std::clamp(c.TextWidth(name, design::kTypeBody, DWRITE_FONT_WEIGHT_SEMI_BOLD), 0.f, std::max(0.f, maxRight - left - (kAv + 42)));
+    const D2D1_RECT_F acct = D2D1::RectF(left, cy - bh / 2, left + 8 + kAv + 10 + nw + 16, cy + bh / 2);
+    const kit::State as = states_.Of(c, L"account", hover_ == L"account", pressed_ == L"account");
+    if (as.hover > 0.001f || as.press > 0.001f)
+        c.Fill(acct, bh / 2, kit::Plate(t, as));
+    const D2D1_RECT_F pic = D2D1::RectF(acct.left + 8, cy - kAv / 2, acct.left + 8 + kAv, cy + kAv / 2);
+    kit::Avatar(c, t, pic, name, &avatar_, L"avatar");
+    c.Text(name, D2D1::RectF(pic.right + 10, shelf.top, pic.right + 10 + nw + 2, shelf.bottom), design::kTypeBody, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     hits_.push_back({acct, L"account"});
 }
 
@@ -742,22 +716,24 @@ void StartMenu::PaintShelf(Canvas& c, const Theme& t)
 
     // Right side, built from the right edge.
     float x = shelf.right - edge;
-    PaintShelfButton(c, t, x, cy, bh, L"power", L"\uE7E8", L"", false);
+    PaintShelfButton(c, t, x, cy, L"power", Icon::Power, L"", false);
     if (showTray_) {
         c.Line(x - 4, cy - 12, x - 4, cy + 12, t.divider);
         x -= 8;
-        PaintShelfButton(c, t, x, cy, bh, L"tray", L"\uE70E", L"", false);
+        PaintShelfButton(c, t, x, cy, L"tray", Icon::ChevronUp, L"", false);
     }
     if (showStatus_ && status_.battery) {
-        PaintShelfButton(c, t, x, cy, bh, L"battery", L"", std::to_wstring(status_.batteryPercent) + L"%", false);
+        PaintShelfButton(c, t, x, cy, L"battery", std::nullopt, std::to_wstring(status_.batteryPercent) + L"%", false);
     }
     if (showStatus_ && status_.audio) {
-        const wchar_t* volGlyph = status_.muted ? L"\uE74F" : status_.volume < 34 ? L"\uE993" : status_.volume < 67 ? L"\uE994" : L"\uE995";
-        PaintShelfButton(c, t, x, cy, bh, L"volume", volGlyph, L"", status_.muted);
+        const Icon volIcon = status_.muted ? Icon::Volume3 : status_.volume < 34 ? Icon::Volume1 : status_.volume < 67 ? Icon::Volume2 : Icon::Volume;
+        PaintShelfButton(c, t, x, cy, L"volume", volIcon, L"", status_.muted);
     }
     if (showStatus_) {
-        const wchar_t* netGlyph = !status_.connected ? L"\uEB55" : status_.wifi ? L"\uE701" : L"\uE839";
-        PaintShelfButton(c, t, x, cy, bh, L"network", netGlyph, L"", !status_.connected);
+        const std::optional<Icon> netIcon = !status_.connected ? std::optional<Icon>(Icon::DeviceDesktopX) :
+                                            status_.wifi       ? std::nullopt :
+                                                                 std::optional<Icon>(Icon::Ethernet);
+        PaintShelfButton(c, t, x, cy, L"network", netIcon, L"", !status_.connected);
     }
 
     // Account, in what is left.

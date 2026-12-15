@@ -11,58 +11,73 @@ public sealed partial class MainWindow
 {
     private sealed class SpotlightScene : ModuleScene
     {
-        private const double CW = 520, FieldH = 46, RowH = 30, HeaderH = 22, ListPad = 5, IconPx = 20, Radius0 = 18;
-        // What the preview finds: a section's header (Glyph null) or a row.
-        private static readonly (string Text, string? Detail, string? Glyph, uint Top, uint Bottom)[] Lines =
+        private const double CW = 560, FieldH = Design.ControlFieldHeightLarge, RowH = Design.RowS, HeaderH = 24, ListPad = Design.SpaceS,
+            RowInset = Design.SpaceS, IconPx = Design.IconLgBox, Radius0 = 18;
+        private const double ScopeD = Design.ControlChipHeight, ScopeStep = ScopeD + Design.SpaceXs;
+        private static readonly Icon[] ScopeIcons = [Icon.LayoutGrid, Icon.Folder, Icon.Settings];
+        // What the preview finds: a section's header (Icon null) or a row.
+        private static readonly (string Text, string? Detail, Icon? Icon, uint Top, uint Bottom)[] Lines =
         [
             ("Top Hit", null, null, 0, 0),
-            ("Calculator", null, "\uE8EF", 0x8E9AAF, 0x4A5568),
+            ("Calculator", null, Icon.Calculator, 0x8E9AAF, 0x4A5568),
             ("Applications", null, null, 0, 0),
-            ("Calendar", null, "\uE787", 0xFF7A70, 0xE5383B),
-            ("Camera", null, "\uE722", 0x9DA6B5, 0x515A68),
+            ("Calendar", null, Icon.Calendar, 0xFF7A70, 0xE5383B),
+            ("Camera", null, Icon.Camera, 0x9DA6B5, 0x515A68),
             ("Documents", null, null, 0, 0),
-            ("Calendar 2026.xlsx", "Documents", "\uE8A5", 0x7CDB8A, 0x30B158),
-            ("Camera roll notes.docx", "Documents|Projects", "\uE8A5", 0x6AAEFF, 0x2D6BEA),
+            ("Calendar 2026.xlsx", "Documents", Icon.File, 0x7CDB8A, 0x30B158),
+            ("Camera roll notes.docx", "Documents|Projects", Icon.File, 0x6AAEFF, 0x2D6BEA),
         ];
 
         private readonly PanelInk _ink = new();
-        private readonly TextBlock _glyph, _typed;
-        private readonly Border _caret = new() { IsHitTestVisible = false };
+        private readonly FrameworkElement _field;
+        private readonly FrameworkElement[] _scopes;
         private readonly Border _divider = new() { IsHitTestVisible = false };
-        private readonly Border _pick;
-        private readonly Grid?[] _marks = new Grid?[Lines.Length];
-        private readonly TextBlock?[] _details = new TextBlock?[Lines.Length];
-        private readonly TextBlock[] _texts = new TextBlock[Lines.Length];
+        private readonly FrameworkElement[] _lines = new FrameworkElement[Lines.Length];
 
         private sealed record Frame(double Left, double Top);
 
         public SpotlightScene(MainWindow m, Border stage, Canvas root) : base(m, stage, root)
         {
-            _glyph = Symbol("\uE721", 16, _ink.Sub);
-            _typed = Words(18, _ink.Text);
-            _typed.Text = "Ca";
-            _pick = Plate(AccentBrush, 7);
-            foreach (var e in new UIElement[] { _glyph, _typed, _caret, _divider, _pick }) Marks.Children.Add(e);
+            _field = SceneKit.Field(_ink, text: "Ca", large: true, focused: true, caret: true, clear: true);
+            Marks.Children.Add(_field);
+            _scopes = [.. ScopeIcons.Select(icon =>
+            {
+                var chip = SceneKit.Chip(_ink, "", icon);
+                Marks.Children.Add(chip);
+                return chip;
+            })];
+            _divider.Background = _ink.Divider;
+            Marks.Children.Add(_divider);
+            bool picked = false;
+            double rowR = Math.Max(Radius0 - RowInset, Design.RadiusConcentricMin);
             for (int i = 0; i < Lines.Length; i++)
             {
                 var line = Lines[i];
-                bool header = line.Glyph == null;
-                _texts[i] = Words(header ? 10.5 : 12.5, header ? _ink.Sub : _ink.Text, header);
-                _texts[i].Text = Loc.T(line.Text);
-                Marks.Children.Add(_texts[i]);
-                if (header) continue;
-                _marks[i] = DrawnIcon(line.Glyph!, line.Top, line.Bottom);
-                Marks.Children.Add(_marks[i]);
-                if (line.Detail == null) continue;
-                _details[i] = Words(11, _ink.Sub);
-                _details[i]!.Text = "\u2014 " + string.Join(" \u203A ", line.Detail.Split('|').Select(t => Loc.T(t))); // as Spotlight shows a folder
-                Marks.Children.Add(_details[i]!);
+                if (line.Icon is null)
+                {
+                    var header = SceneKit.SectionHeader(_ink, Loc.T(line.Text));
+                    _lines[i] = header;
+                    Marks.Children.Add(header);
+                    continue;
+                }
+                bool first = !picked;
+                picked = true;
+                var lead = DrawnIcon(line.Icon.Value, line.Top, line.Bottom);
+                lead.Width = IconPx;
+                lead.Height = IconPx;
+                string? detail = line.Detail is null
+                    ? null
+                    : string.Join(" \u203A ", line.Detail.Split('|').Select(t => Loc.T(t)));
+                var trail = first ? SceneKit.IconButton(_ink, Icon.FolderOpen, Design.ControlIconButtonSmall, KitStyle.OnAccent) : null;
+                var row = SceneKit.Row(_ink, rowR, Loc.T(line.Text), lead: lead, trail: trail, selected: first, detail: detail);
+                _lines[i] = row;
+                Marks.Children.Add(row);
             }
         }
 
         protected override bool IsOpen => M.CurrentSettings.Spotlight || OnMaterialPage;
         protected override MaterialSurface Surface => MaterialSurface.Spotlight;
-        private static double ListH => Lines.Sum(l => l.Glyph == null ? HeaderH : RowH);
+        private static double ListH => Lines.Sum(l => l.Icon is null ? HeaderH : RowH);
         private static double CH => FieldH + 2 * ListPad + ListH;
         protected override Size PopupSize => new(CW, CH);
         protected override Vector2 Anchor => new((float)(W / 2), (float)(H * 0.18 + FieldH * S / 2));
@@ -78,33 +93,30 @@ public sealed partial class MainWindow
         {
             var f = (Frame)state;
             PlaceMarks(f.Left, f.Top);
-            Box(_glyph, 16, 0, 22, FieldH);
-            Box(_typed, 46, 0, CW - 60, FieldH);
-            _caret.Background = AccentBrush;
-            Put(_caret, 47 + TextWidth(_typed.Text, 18), FieldH / 2 - 10, 2, 20);
-            _divider.Background = _ink.Faint;
-            Put(_divider, 14, FieldH, CW - 28, 1);
+            double scope0Left = CW - 20 - ScopeD - 2 * ScopeStep;
+            Put(_field, 0, 0, scope0Left, FieldH);
+            for (int i = 0; i < _scopes.Length; i++)
+            {
+                Put(_scopes[i], CW - 20 - ScopeD - (2 - i) * ScopeStep, (FieldH - ScopeD) / 2, ScopeD, ScopeD);
+            }
+            Put(_divider, Design.SpaceL, FieldH, CW - 2 * Design.SpaceL, 1);
+            double rowR = Math.Max(Math.Max(Radius, Radius0) - RowInset, Design.RadiusConcentricMin);
             double y = FieldH + ListPad;
-            bool picked = false;
             for (int i = 0; i < Lines.Length; i++)
             {
-                bool header = Lines[i].Glyph == null;
+                bool header = Lines[i].Icon is null;
                 double h = header ? HeaderH : RowH;
                 if (header)
                 {
-                    Box(_texts[i], 18, y + 4, CW - 36, h - 4);
+                    Box((TextBlock)_lines[i], RowInset + Design.SpaceM, y + 6, CW - 2 * RowInset - 2 * Design.SpaceM, h - 6);
                 }
                 else
                 {
-                    bool first = !picked;
-                    picked = true;
-                    if (first) Put(_pick, 7, y + 1, CW - 14, h - 2);
-                    Put(_marks[i]!, 18, y + (h - IconPx) / 2, IconPx, IconPx);
-                    _texts[i].Foreground = first ? WhiteInk : _ink.Text;
-                    Box(_texts[i], 48, y, CW - 66, h);
-                    double tw = TextWidth(_texts[i].Text, 12.5);
-                    if (_details[i] is { } d)
-                        Box(d, 48 + tw + 8, y, CW - 66 - tw - 8, h);
+                    if (_lines[i] is Grid g && g.Children[0] is Border plate)
+                    {
+                        plate.CornerRadius = new(rowR);
+                    }
+                    Put(_lines[i], RowInset, y + 1, CW - 2 * RowInset, h - 2);
                 }
                 y += h;
             }

@@ -6,27 +6,27 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Atrium.Settings">
 
-    <StackPanel Spacing="10">
-        <Border x:Name="MenuBarStage" x:FieldModifier="internal" Height="300" CornerRadius="28" Background="#FFCBD3DD">
+    <StackPanel Spacing="8">
+        <Border x:Name="MenuBarStage" x:FieldModifier="internal" Height="300" CornerRadius="24" Background="{StaticResource StagePlaceholderBrush}">
             <Grid>
-                <Border x:Name="MenuBarPreviewStrip" x:FieldModifier="internal" Height="34" VerticalAlignment="Top" CornerRadius="28,28,0,0"
-                        Padding="22,0,22,0">
+                <Border x:Name="MenuBarPreviewStrip" x:FieldModifier="internal" Height="24" VerticalAlignment="Top" CornerRadius="24,24,0,0"
+                        Padding="16,0,16,0">
                     <Grid>
-                        <StackPanel x:Name="MenuBarPreviewLeft" x:FieldModifier="internal" Orientation="Horizontal" Spacing="18" VerticalAlignment="Center" />
+                        <StackPanel x:Name="MenuBarPreviewLeft" x:FieldModifier="internal" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center" />
                         <StackPanel x:Name="MenuBarPreviewRight" x:FieldModifier="internal" Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right"
                                     VerticalAlignment="Center" />
                     </Grid>
                 </Border>
-                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
             </Grid>
         </Border>
         <!-- The apps kept on the menu bar (menuBarApps), chosen in Launchpad, listed as the notification sources are -->
-        <StackPanel Margin="0,14,0,0">
-            <Grid Margin="0,0,0,10">
+        <StackPanel Margin="0,16,0,0">
+            <Grid Margin="0,0,0,8">
                 <TextBlock Text="Apps on the menu bar" Style="{StaticResource SectionStyle}" Margin="4,0,0,0" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                     <TextBlock x:Name="MenuBarAppCount" x:FieldModifier="internal" Style="{StaticResource FootnoteStyle}" VerticalAlignment="Center"
-                               Margin="0,0,6,0" Typography.NumeralAlignment="Tabular" />
+                               Margin="0,0,8,0" Typography.NumeralAlignment="Tabular" />
                     <Button x:Name="AddAppsButton" x:FieldModifier="internal" Content="Add app…" Style="{StaticResource PrimaryButtonStyle}"
                             ToolTipService.ToolTip="Choose them in Launchpad. They sit left of the menu bar's entries as in the tray: an app's tray icon, its red dot for news, its clicks and its menu." />
                 </StackPanel>
@@ -35,54 +35,42 @@
                 <Grid>
                     <ListView x:Name="MenuBarAppList" x:FieldModifier="internal" SelectionMode="None" CanReorderItems="True" CanDragItems="True"
                               AllowDrop="True" ItemContainerStyle="{StaticResource PinItemStyle}" DragItemsCompleted="OnMenuBarAppsDragCompleted"
-                              AutomationProperties.Name="Apps on the menu bar" Padding="0,4,0,4">
+                              AutomationProperties.Name="Apps on the menu bar">
                         <ListView.ItemsPanel>
                             <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                         </ListView.ItemsPanel>
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="local:MenuBarAppVm">
-                                <Grid Padding="14,8,10,8" ColumnSpacing="14" MinHeight="60" Background="Transparent"
-                                      Loaded="OnLocalizeTemplate">
+                                <Grid Padding="16,0,12,0" ColumnSpacing="12" MinHeight="56" Background="Transparent" Loaded="OnLocalizeTemplate">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE76F;" FontSize="14" VerticalAlignment="Center"
-                                              Foreground="{ThemeResource InkTertiaryBrush}" />
+                                    <Rectangle Grid.Column="2" Grid.ColumnSpan="2" Height="1" HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                                               Margin="0,0,-12,0" Fill="{ThemeResource SeparatorBrush}" Visibility="{x:Bind CanUp, Mode=OneWay}" />
+                                    <local:IconView Icon="GripVertical" Size="Sm" VerticalAlignment="Center"
+                                                    Foreground="{ThemeResource InkTertiaryBrush}" />
                                     <Grid Grid.Column="1" Width="40" Height="40" VerticalAlignment="Center">
-                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="20" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"
-                                                  Foreground="{ThemeResource InkSecondaryBrush}" />
-                                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="36" Height="36" />
+                                        <local:IconView Icon="{x:Bind FallbackIcon}" Size="Lg" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"
+                                                        Foreground="{ThemeResource InkSecondaryBrush}" />
+                                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="32" Height="32" />
                                     </Grid>
                                     <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{x:Bind Title, Mode=OneWay}"
                                                Style="{StaticResource RowTitleStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource IconButtonStyle}" Click="{x:Bind MoveUp}"
-                                                IsEnabled="{x:Bind CanUp, Mode=OneWay}" AutomationProperties.Name="{x:Bind UpName}"
-                                                Tag="up" ToolTipService.ToolTip="Move up">
-                                            <FontIcon Glyph="&#xE70E;" FontSize="13" />
-                                        </Button>
-                                        <Button Style="{StaticResource IconButtonStyle}" Click="{x:Bind MoveDown}"
-                                                IsEnabled="{x:Bind CanDown, Mode=OneWay}" AutomationProperties.Name="{x:Bind DownName}"
-                                                Tag="down" ToolTipService.ToolTip="Move down">
-                                            <FontIcon Glyph="&#xE70D;" FontSize="13" />
-                                        </Button>
-                                        <Button Style="{StaticResource IconButtonStyle}" Click="{x:Bind Remove}"
-                                                AutomationProperties.Name="{x:Bind RemoveName}" Tag="remove" ToolTipService.ToolTip="Remove">
-                                            <FontIcon Glyph="&#xE711;" FontSize="12" />
-                                        </Button>
-                                    </StackPanel>
+                                    <local:ListReorderButtons Grid.Column="3" CanUp="{x:Bind CanUp, Mode=OneWay}" CanDown="{x:Bind CanDown, Mode=OneWay}"
+                                                              UpName="{x:Bind UpName}" DownName="{x:Bind DownName}" RemoveName="{x:Bind RemoveName}"
+                                                              MoveUp="{x:Bind MoveUp}" MoveDown="{x:Bind MoveDown}" Remove="{x:Bind Remove}" />
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                    <StackPanel x:Name="MenuBarAppsEmpty" x:FieldModifier="internal" Visibility="Collapsed" Padding="24,36,24,36"
-                                Spacing="6" HorizontalAlignment="Center">
-                        <TextBlock Text="No apps on the menu bar yet" Style="{StaticResource TitleStyle}" HorizontalAlignment="Center" />
+                    <StackPanel x:Name="MenuBarAppsEmpty" x:FieldModifier="internal" Visibility="Collapsed" Padding="24"
+                                Spacing="8" HorizontalAlignment="Center">
+                        <TextBlock Text="No apps on the menu bar yet" Style="{StaticResource EmptyTitleStyle}" />
                         <TextBlock Text="Choose apps with Add app… to keep their tray icons on the menu bar."
-                                   Style="{StaticResource RowNoteStyle}" TextAlignment="Center" MaxWidth="360" />
+                                   Style="{StaticResource EmptyNoteStyle}" MaxWidth="360" />
                     </StackPanel>
                 </Grid>
             </Border>

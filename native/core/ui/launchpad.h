@@ -15,6 +15,7 @@
 #include "shell/app_catalog.h"
 #include "shell/launchpad_order.h"
 #include "ui/glass_menu.h"
+#include "ui/kit.h"
 #include "ui/launchpad_model.h"
 #include "ui/surface.h"
 
@@ -69,7 +70,8 @@ private:
     static constexpr UINT kAddAppMsg = WM_APP + 0x4D;       // opens File Explorer picker for portable/custom apps
     static constexpr const wchar_t* kAllCategoryId = L"#all";
     static constexpr const wchar_t* kExternalPick = L"#pick"; // pickCategory_ while Pick() chooses
-    static constexpr int kSearch = -1, kCatAdd = -500, kCatBase = -501, kCatEditBox = -600, kAddApps = -700, kPickCancel = -701, kPickDone = -702;
+    static constexpr int kSearch = -1, kCatAdd = -500, kCatBase = -501, kCatEditBox = -600, kAddApps = -700, kPickCancel = -701, kPickDone = -702,
+                         kSearchClear = -703;
     static constexpr int kFolderTitle = -900, kGlass = -1000;
     static constexpr int kEdgeLeftAnim = -20001, kEdgeRightAnim = -20002;
     static constexpr float kDragEdgeMargin = 40.f;
@@ -89,7 +91,6 @@ private:
     void PaintRevealedSheet(Canvas& c, const Theme& t);
     void PaintSearch(Canvas& c, const Theme& t, float shown);
     void PaintFolderHeader(Canvas& c, const Theme& t, float shown);
-    void PaintInlineText(Canvas& c, const Theme& t, D2D1_RECT_F rect, float fontSize, const wchar_t* placeholder, float shown) const;
     void PaintPage(Canvas& c, const Theme& t, int page, float dx);
     void PaintTile(Canvas& c, const Theme& t, const CatalogApp& app, int index, D2D1_RECT_F cell);
     void PaintDots(Canvas& c, const Theme& t);
@@ -122,7 +123,6 @@ private:
     void UpdatePageTargets(bool prioritize);
     int IconPx(RECT work) const;
     void PublishGlass(double now);
-    float Hover(Canvas& c, int id, bool on);
     D2D1_RECT_F Cell(int slot) const; // a slot of a page, its page at x 0
     D2D1_RECT_F SearchRect() const;
     float OpenAmount(double now) const; // 0 hidden .. 1 open, through the opening and the closing
@@ -292,7 +292,7 @@ private:
     std::vector<std::pair<std::wstring, int>> visibleIcons_, askedIcons_;
     std::wstring tipText_;
     D2D1_RECT_F tipRect_{};
-    std::map<int, motion::Follow> hoverAnim_;
+    kit::States states_;
     int lifted_ = -1; // index inside liftedFromFolder_ ? *FolderApps(dragFolderId_) : tiles_
     bool liftedFromFolder_ = false, dragInFolder_ = false;
     std::wstring dragFolderId_, liftedId_;

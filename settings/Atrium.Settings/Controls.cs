@@ -54,10 +54,10 @@ public static class Tokens
     }
 }
 
-// A sidebar entry: a glyph and a name, in the item's ink (white when chosen).
+// A sidebar entry: an icon and a name, in the item's ink (white when chosen).
 public sealed partial class NavLabel : StackPanel
 {
-    private readonly FontIcon _icon = new() { FontSize = 16, Width = 22 };
+    private readonly IconView _icon = new() { Size = IconSize.Md, Width = 22 };
     private readonly TextBlock _text = new() { FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
 
     public NavLabel()
@@ -68,7 +68,7 @@ public sealed partial class NavLabel : StackPanel
         Children.Add(_text);
     }
 
-    public string Glyph { get => _icon.Glyph; set => _icon.Glyph = value; }
+    public Icon Icon { get => _icon.Icon; set => _icon.Icon = value; }
     public string Text { get => _text.Text; set => _text.Text = value; }
 }
 

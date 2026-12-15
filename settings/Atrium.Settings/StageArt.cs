@@ -12,6 +12,11 @@ namespace Atrium.Settings;
 // (also exported as PNGs by MainWindow.StageArt.cs).
 public sealed partial class MainWindow
 {
+    private static readonly PanelInk StageInk = new();
+
+    private static FrameworkElement StageCloseButton() =>
+        SceneKit.IconButton(StageInk, Icon.X, Design.ControlIconButtonSmall, KitStyle.Raised);
+
     // ---- Icons: on a 64 x 64 grid, after the apps' own ----
 
     private FrameworkElement StageIcon(int app, double size)
@@ -216,16 +221,17 @@ public sealed partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center,
         });
         titleBar.Children.Add(name);
-        titleBar.Children.Add(new TextBlock
+        var captionBrush = new SolidColorBrush(faint);
+        var buttons = new StackPanel
         {
-            Text = "\uE921   \uE922   \uE8BB",
-            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-            FontSize = 8,
-            Foreground = new SolidColorBrush(faint),
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-            IsTextScaleFactorEnabled = false,
-        });
+        };
+        foreach (var icon in new[] { Icon.Minus, Icon.Square, Icon.X })
+            buttons.Children.Add(Icons.Create(icon, IconSize.Xs, captionBrush));
+        titleBar.Children.Add(buttons);
         body.Children.Add(titleBar);
         var main = StageContent(index);
         Grid.SetRow(main, 1);

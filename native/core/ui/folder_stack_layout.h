@@ -34,15 +34,15 @@ struct StackPlacement {
 
 constexpr float kStackGap = 12;          // from the bar's glass, as every popup (kPopupGapDip)
 constexpr float kStackFanIcon = 40;      // a folder's icon in the fan
-constexpr float kStackFanStep = 50;      // from one folder to the next up the arc
+constexpr float kStackFanStep = 48;      // from one folder to the next up the arc
 constexpr float kStackFanRadius = 1000;  // the arc's: 20 steps, the lean of the reference fan
 constexpr float kStackLabelH = 28;       // the name's capsule: a tooltip's height, round ends
 constexpr float kStackLabelPadX = 12;
 constexpr float kStackLabelMinW = 56, kStackLabelMaxW = 240;
-constexpr float kStackLabelGap = 10;     // between a capsule and its icon
+constexpr float kStackLabelGap = 8;      // between a capsule and its icon
 constexpr float kStackMargin = 16;       // around the fan inside the window: room for the hover lift
 constexpr float kStackTilt = 0.6f;       // of the arc's own turn: how far the names lean with it
-constexpr float kStackColumnW = 264, kStackRowH = 44, kStackColumnPad = 8, kStackColumnIcon = 26;
+constexpr float kStackColumnW = 256, kStackRowH = 44, kStackColumnPad = 8, kStackColumnIcon = 24;
 
 inline float StackLabelWidth(float textW) { return std::clamp(textW + 2 * kStackLabelPadX, kStackLabelMinW, kStackLabelMaxW); }
 

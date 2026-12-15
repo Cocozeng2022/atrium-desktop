@@ -58,22 +58,60 @@ internal sealed partial class BatteryGlyph : Canvas
 // outlines, the upper's knob at its left and the lower's at its right; `size` wide.
 internal sealed partial class ControlGlyph : Canvas
 {
-    public ControlGlyph(double size, Color ink)
+    // The control centre's two switches (MenuBar::PaintEntry): hollow, so 14 x 12 in the live area; two outlined
+    // capsules 5.5 tall a 1 DIP gap apart, each with a filled knob inside one end, the upper left, the lower right.
+    public ControlGlyph(Color ink)
     {
         IsHitTestVisible = false;
-        double k = size / 14, h = 4.7 * k, r = 2.35 * k, knob = 1.5 * k;
-        Width = size;
-        Height = 11.2 * k;
+        double s = Design.IconSmStroke, pill = (Design.IconSmSquare - 1) / 2;
+        Width = Design.IconSmLive;
+        Height = Design.IconSmSquare;
         var brush = new SolidColorBrush(ink);
-        foreach (double top in new[] { 0.0, Height - h })
+        foreach (bool upper in new[] { true, false })
         {
-            var pill = new Rectangle { Width = size, Height = h, RadiusX = r, RadiusY = r, Stroke = brush, StrokeThickness = 1.1 * k };
-            SetTop(pill, top);
-            Children.Add(pill);
-            var dot = new Ellipse { Width = 2 * knob, Height = 2 * knob, Fill = brush };
-            SetLeft(dot, top == 0 ? r - knob : size - r - knob);
-            SetTop(dot, top + h / 2 - knob);
-            Children.Add(dot);
+            double top = upper ? 0 : Height - pill;
+            var capsule = new Rectangle { Width = Width, Height = pill, RadiusX = pill / 2, RadiusY = pill / 2, Stroke = brush, StrokeThickness = s };
+            SetTop(capsule, top);
+            Children.Add(capsule);
+            var knob = new Ellipse { Width = pill - s, Height = pill - s, Fill = brush }; // inside the outline, on its centre line
+            SetLeft(knob, (upper ? 0 : Width - pill) + s / 2);
+            SetTop(knob, top + s / 2);
+            Children.Add(knob);
         }
+    }
+}
+
+// The rate arrow as the core draws it (Canvas::Arrow): as tall as the capitals of textPx, Aspect as wide,
+// stroked as the small icons are at Body and in proportion elsewhere.
+internal static class ArrowGlyph
+{
+    public const double Aspect = 0.7;
+
+    public static double Width(double textPx) => textPx * Design.FontCap * Aspect;
+
+    public static Path Create(double textPx, bool down, Color ink)
+    {
+        double h = textPx * Design.FontCap, w = h * Aspect;
+        double stroke = h * Design.IconSmStroke / (Design.TypeBody * Design.FontCap);
+        double r = (h - stroke) / 2, side = (w - stroke) / 2;
+        double cx = w / 2, cy = h / 2;
+        double tip = down ? cy + r : cy - r, tail = down ? cy - r : cy + r, head = down ? tip - side : tip + side;
+        var shaft = new PathFigure { StartPoint = new Point(cx, tail), IsClosed = false, IsFilled = false };
+        shaft.Segments.Add(new LineSegment { Point = new Point(cx, tip) });
+        var wings = new PathFigure { StartPoint = new Point(cx - side, head), IsClosed = false, IsFilled = false };
+        wings.Segments.Add(new LineSegment { Point = new Point(cx, tip) });
+        wings.Segments.Add(new LineSegment { Point = new Point(cx + side, head) });
+        return new Path
+        {
+            Data = new PathGeometry { Figures = { shaft, wings } },
+            Width = w,
+            Height = h,
+            IsHitTestVisible = false,
+            Stroke = new SolidColorBrush(ink),
+            StrokeThickness = stroke,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+        };
     }
 }

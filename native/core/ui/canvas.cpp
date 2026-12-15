@@ -1,6 +1,8 @@
 // Canvas: what a popup's paint callback draws with, in DIP, on its surface's device context.
 #include "ui/surface.h"
 
+#include "design_tokens.h"
+
 #include "render/battery_glyph.h"
 #include "render/callout_profile.h"
 #include "render/continuous_corners.h"
@@ -21,8 +23,12 @@ namespace atrium {
 
 namespace {
 
-// Small text over glass is a step heavier: below 12.5 DIP a regular reads as a medium (D40).
-DWRITE_FONT_WEIGHT GlassWeight(float size, DWRITE_FONT_WEIGHT w) { return size <= 12.5f && w <= DWRITE_FONT_WEIGHT_NORMAL ? DWRITE_FONT_WEIGHT_MEDIUM : w; }
+// Text up to Body over glass is a step heavier (DESIGN.md §2): one rule for every size, so a smaller
+// line is never heavier than the text it accompanies.
+DWRITE_FONT_WEIGHT GlassWeight(float size, DWRITE_FONT_WEIGHT w)
+{
+    return size <= design::kTypeBody && w <= DWRITE_FONT_WEIGHT_NORMAL ? DWRITE_FONT_WEIGHT_MEDIUM : w;
+}
 
 D2D1_RECT_F TransformRect(D2D1_RECT_F r, const D2D1_MATRIX_3X2_F& m)
 {
@@ -96,6 +102,47 @@ void Canvas::Callout(D2D1_RECT_F body, float radius, float tipX, float halfWidth
     d2d_->SetAntialiasMode(antialias);
 }
 
+void Canvas::CalloutStroke(D2D1_RECT_F body, float radius, float tipX, float halfWidth, float tailHeight, float tailInset, D2D1_COLOR_F color, float width)
+{
+    if (tailHeight <= 0) {
+        Stroke(body, radius, color, width);
+        return;
+    }
+    auto rect = Px(body);
+    rect = D2D1::RectF(std::round(rect.left), std::round(rect.top), std::round(rect.right), std::round(rect.bottom));
+    const float bw = rect.right - rect.left, bh = rect.bottom - rect.top;
+    if (bw <= 0 || bh <= 0 || width <= 0)
+        return;
+    const float strokePx = width * scale;
+    const std::array<float, 8> key{bw,      bh, radius * scale, std::round(tipX * scale) - rect.left, halfWidth * scale, tailHeight * scale, tailInset * scale,
+                                   strokePx};
+    if (!s_.calloutStrokeMask_ || key != s_.calloutStrokeMaskKey_) {
+        const UINT32 w = UINT32(std::ceil(bw)), h = UINT32(std::ceil(bh + key[5]));
+        std::vector<BYTE> pixels(size_t(w) * h);
+        for (UINT32 y = 0; y < h; ++y)
+            for (UINT32 x = 0; x < w; ++x) {
+                const float d = CalloutEdge(float(x) + 0.5f, float(y) + 0.5f, key[0], key[1], key[2], key[3], key[4], key[5], key[6]);
+                const float outer = std::clamp(0.5f - d, 0.f, 1.f);
+                const float inner = std::clamp(0.5f - (d + strokePx), 0.f, 1.f);
+                pixels[size_t(y) * w + x] = BYTE(std::lround(255 * std::max(0.f, outer - inner)));
+            }
+        s_.calloutStrokeMask_ = nullptr;
+        const auto properties = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
+        if (FAILED(d2d_->CreateBitmap(D2D1::SizeU(w, h), pixels.data(), w, properties, s_.calloutStrokeMask_.put())))
+            return;
+        s_.calloutStrokeMaskKey_ = key;
+    }
+    ID2D1SolidColorBrush* brush = Brush(color);
+    if (!brush)
+        return;
+    const auto antialias = d2d_->GetAntialiasMode();
+    d2d_->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+    const auto size = s_.calloutStrokeMask_->GetSize();
+    d2d_->FillOpacityMask(s_.calloutStrokeMask_.get(), brush, D2D1_OPACITY_MASK_CONTENT_GRAPHICS,
+                          D2D1::RectF(rect.left, rect.top, rect.left + size.width, rect.top + size.height), D2D1::RectF(0, 0, size.width, size.height));
+    d2d_->SetAntialiasMode(antialias);
+}
+
 void Canvas::Stroke(D2D1_RECT_F r, float radius, D2D1_COLOR_F c, float width)
 {
     D2D1_COLOR_F unused;
@@ -107,6 +154,52 @@ void Canvas::Stroke(D2D1_RECT_F r, float radius, D2D1_COLOR_F c, float width)
     D2D1_RECT_F p = Px(r);
     p = D2D1::RectF(p.left + h, p.top + h, p.right - h, p.bottom - h);
     StrokeContinuousRect(d2d_, p, std::max(0.f, radius * scale - h), brush, width * scale);
+}
+
+void Canvas::StrokeDashed(D2D1_RECT_F r, float radius, D2D1_COLOR_F c, float width, float dash, float gap)
+{
+    D2D1_COLOR_F unused;
+    c = InkAt(r, c, unused);
+    ID2D1SolidColorBrush* brush = Brush(c);
+    if (!brush || width <= 0)
+        return;
+    winrt::com_ptr<ID2D1Factory> f;
+    d2d_->GetFactory(f.put());
+    winrt::com_ptr<ID2D1PathGeometry> path;
+    winrt::com_ptr<ID2D1GeometrySink> sink;
+    if (!f || FAILED(f->CreatePathGeometry(path.put())) || FAILED(path->Open(sink.put())))
+        return;
+    const float half = width * scale / 2;
+    const D2D1_RECT_F p = D2D1::RectF(r.left * scale + half, r.top * scale + half, r.right * scale - half, r.bottom * scale - half);
+    const float w = p.right - p.left, h = p.bottom - p.top;
+    if (w <= 0 || h <= 0)
+        return;
+    const auto profile = CornerFor(w, h, std::max(0.f, radius * scale - half));
+    const float reach = profile.reach;
+    const D2D1_POINT_2F centres[] = {
+        {p.right - reach, p.top + reach}, {p.right - reach, p.bottom - reach}, {p.left + reach, p.bottom - reach}, {p.left + reach, p.top + reach}};
+    constexpr int kSteps = 16;
+    for (int corner = 0; corner < 4; ++corner) {
+        for (int i = 0; i <= kSteps; ++i) {
+            const auto pt = ContinuousCornerPoint(double(i) * (std::numbers::pi * 0.5) / kSteps, profile.a);
+            const float rx = corner == 0 ? pt.x : corner == 1 ? -pt.y : corner == 2 ? -pt.x : pt.y;
+            const float ry = corner == 0 ? pt.y : corner == 1 ? pt.x : corner == 2 ? -pt.y : -pt.x;
+            const D2D1_POINT_2F v = D2D1::Point2F(centres[corner].x + reach * rx, centres[corner].y + reach * ry);
+            if (corner == 0 && i == 0)
+                sink->BeginFigure(v, D2D1_FIGURE_BEGIN_HOLLOW);
+            else
+                sink->AddLine(v);
+        }
+    }
+    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+    if (FAILED(sink->Close()))
+        return;
+    const float dashes[] = {dash / width, gap / width};
+    winrt::com_ptr<ID2D1StrokeStyle> style;
+    const auto props =
+        D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, D2D1_LINE_JOIN_ROUND, 10.f, D2D1_DASH_STYLE_CUSTOM, 0.f);
+    if (SUCCEEDED(f->CreateStrokeStyle(props, dashes, 2, style.put())))
+        d2d_->DrawGeometry(path.get(), brush, width * scale, style.get());
 }
 
 void Canvas::Line(float x0, float y0, float x1, float y1, D2D1_COLOR_F c, float width)
@@ -123,6 +216,16 @@ void Canvas::Capsule(float x0, float y0, float x1, float y1, D2D1_COLOR_F c, flo
     c = InkAt(D2D1::RectF(std::min(x0, x1), std::min(y0, y1), std::max(x0, x1) + 1, std::max(y0, y1) + 1), c, unused);
     if (ID2D1SolidColorBrush* brush = Brush(c))
         d2d_->DrawLine(D2D1::Point2F(x0 * scale, y0 * scale), D2D1::Point2F(x1 * scale, y1 * scale), brush, width * scale, RoundStroke(d2d_, &s_.roundStroke_));
+}
+
+void Canvas::Arrow(float cx, float cy, float textPx, bool down, D2D1_COLOR_F c)
+{
+    const float h = textPx * design::kFontCap, w = h * design::kIconSmStroke / (design::kTypeBody * design::kFontCap);
+    const float r = (h - w) / 2, side = (h * kArrowAspect - w) / 2;
+    const float tip = down ? cy + r : cy - r, tail = down ? cy - r : cy + r, head = down ? tip - side : tip + side;
+    Capsule(cx, tail, cx, tip, c, w);
+    Capsule(cx, tip, cx - side, head, c, w);
+    Capsule(cx, tip, cx + side, head, c, w);
 }
 
 void Canvas::Circle(float cx, float cy, float radius, D2D1_COLOR_F c)
@@ -236,29 +339,24 @@ void Canvas::Arc(float cx, float cy, float radius, float a0, float a1, D2D1_COLO
         d2d_->DrawGeometry(g.get(), brush, width * scale, RoundStroke(d2d_, &s_.roundStroke_));
 }
 
-IDWriteTextFormat* Canvas::Format(float px, DWRITE_FONT_WEIGHT w, bool glyph, int align, bool wrap)
+IDWriteTextFormat* Canvas::Format(float px, DWRITE_FONT_WEIGHT w, int align, bool wrap)
 {
     if (!s_.dwrite_)
         return nullptr;
-    const auto key = std::make_tuple(int(std::lround(px * 8)), int(w), glyph, align, wrap);
+    const auto key = std::make_tuple(int(std::lround(px * 8)), int(w), align, wrap);
     if (const auto it = s_.formats_.find(key); it != s_.formats_.end() && it->second)
         return it->second.get();
     winrt::com_ptr<IDWriteTextFormat> f;
-    if (glyph)
-        s_.dwrite_->CreateTextFormat(IconFontFamily(), nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, px, L"", f.put());
-    else
-        UiTextFormat(s_.dwrite_.get(), px, w, f.put());
+    UiTextFormat(s_.dwrite_.get(), px, w, f.put());
     if (!f)
         return nullptr;
     f->SetTextAlignment(align == 1 ? DWRITE_TEXT_ALIGNMENT_CENTER : align == 2 ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
     f->SetParagraphAlignment(wrap ? DWRITE_PARAGRAPH_ALIGNMENT_NEAR : DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     f->SetWordWrapping(wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
-    if (!glyph) {
-        DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
-        winrt::com_ptr<IDWriteInlineObject> ellipsis;
-        s_.dwrite_->CreateEllipsisTrimmingSign(f.get(), ellipsis.put());
-        f->SetTrimming(&trim, ellipsis.get());
-    }
+    DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+    winrt::com_ptr<IDWriteInlineObject> ellipsis;
+    s_.dwrite_->CreateEllipsisTrimmingSign(f.get(), ellipsis.put());
+    f->SetTrimming(&trim, ellipsis.get());
     auto* raw = f.get();
     s_.formats_.emplace(key, std::move(f));
     return raw;
@@ -311,7 +409,7 @@ void Canvas::Text(const std::wstring& s, D2D1_RECT_F r, float size, D2D1_COLOR_F
         return;
     D2D1_COLOR_F haloInk;
     c = InkAt(r, c, haloInk);
-    if (IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), false, align, wrap)) {
+    if (IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), align, wrap)) {
         D2D1_RECT_F p = Px(r);
         if (halo && haloInk.a > 0) { // the bar's halo: a soft copy just below the ink
             float o = std::max(1.0f, scale * 0.6f);
@@ -329,7 +427,7 @@ void Canvas::ImeGlyph(const std::wstring& s, D2D1_RECT_F r, float size, D2D1_COL
 {
     if (s.empty() || !d2d_ || !s_.dwrite_)
         return;
-    IDWriteTextFormat* fmt = Format(size * scale, GlassWeight(size, w), false, 1, false);
+    IDWriteTextFormat* fmt = Format(size * scale, GlassWeight(size, w), 1, false);
     if (!fmt)
         return;
     D2D1_COLOR_F haloInk{};
@@ -353,7 +451,7 @@ void Canvas::WifiFan(float cx, float cy, float radius, int lit, D2D1_COLOR_F c)
     D2D1_COLOR_F unused;
     c = InkAt(D2D1::RectF(cx - radius, cy - radius / 2, cx + radius, cy + radius / 2), c, unused);
     D2D1_COLOR_F off = c;
-    off.a *= 0.28f;
+    off.a *= theme.track.a / theme.text.a; // the unlit bars, in the track's share of the ink
     c.a *= alpha_;
     off.a *= alpha_;
     if (ID2D1SolidColorBrush* brush = Brush(c))
@@ -369,35 +467,46 @@ void Canvas::Battery(D2D1_RECT_F r, int percent, bool charging, D2D1_COLOR_F c)
         DrawBatteryGlyph(d2d_, brush, Px(r), c, percent, charging);
 }
 
-void Canvas::Glyph(const std::wstring& g, D2D1_RECT_F r, float size, D2D1_COLOR_F c)
+void Canvas::Icon(atrium::Icon icon, D2D1_RECT_F r, IconSize size, D2D1_COLOR_F c)
 {
     D2D1_COLOR_F haloInk;
     c = InkAt(r, c, haloInk);
-    if (IDWriteTextFormat* f = Format(size * scale, DWRITE_FONT_WEIGHT_NORMAL, true, 1, false)) {
-        D2D1_RECT_F p = Px(r);
-        if (halo && haloInk.a > 0) {
-            float o = std::max(1.0f, scale * 0.6f);
-            D2D1_COLOR_F hc = haloInk;
-            hc.a *= c.a;
-            if (ID2D1SolidColorBrush* haloBrush = Brush(hc))
-                d2d_->DrawText(g.c_str(), UINT32(g.size()), f, D2D1::RectF(p.left, p.top + o, p.right, p.bottom + o), haloBrush);
-        }
-        if (ID2D1SolidColorBrush* textBrush = Brush(c))
-            d2d_->DrawText(g.c_str(), UINT32(g.size()), f, p, textBrush);
+    const D2D1_RECT_F p = Px(r);
+    const float cx = (p.left + p.right) / 2, cy = (p.top + p.bottom) / 2;
+    const IconSize px{size.live * scale, size.stroke * scale};
+    if (halo && haloInk.a > 0) {
+        haloInk.a *= c.a;
+        if (ID2D1SolidColorBrush* brush = Brush(haloInk))
+            DrawIcon(d2d_, brush, &s_.icons_, icon, cx, cy + std::max(1.0f, scale * 0.6f), px, haloInk);
     }
+    if (ID2D1SolidColorBrush* brush = Brush(c))
+        DrawIcon(d2d_, brush, &s_.icons_, icon, cx, cy, px, c);
 }
 
 float Canvas::TextWidth(const std::wstring& s, float size, DWRITE_FONT_WEIGHT w)
 {
     if (!s_.dwrite_)
         return 0;
-    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), false, 0, false);
+    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), 0, false);
     winrt::com_ptr<IDWriteTextLayout> layout;
     if (!f || FAILED(UiTextLayout(s_.dwrite_.get(), s, f, 100000, 1000, layout.put())))
         return 0;
     DWRITE_TEXT_METRICS m{};
     layout->GetMetrics(&m);
     return m.widthIncludingTrailingWhitespace / scale;
+}
+
+D2D1_SIZE_F Canvas::TextSize(const std::wstring& s, float size, float maxWidth, DWRITE_FONT_WEIGHT w)
+{
+    if (!s_.dwrite_)
+        return {0, 0};
+    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), 0, true);
+    winrt::com_ptr<IDWriteTextLayout> layout;
+    if (!f || FAILED(UiTextLayout(s_.dwrite_.get(), s, f, std::max(1.f, maxWidth) * scale, 10000 * scale, layout.put())))
+        return {0, 0};
+    DWRITE_TEXT_METRICS m{};
+    layout->GetMetrics(&m);
+    return {m.widthIncludingTrailingWhitespace / scale, m.height / scale};
 }
 
 ID2D1Bitmap* Canvas::Bitmap(const std::wstring& key, const IconImage& image)
@@ -496,7 +605,7 @@ bool Canvas::Cached(const std::wstring& key) const
 D2D1_RECT_F Canvas::Caret(const std::wstring& s, D2D1_RECT_F r, float size, DWRITE_FONT_WEIGHT w, size_t pos)
 {
     D2D1_RECT_F fallback = D2D1::RectF(r.left, r.top, r.left + 1.5f, r.top + size * 1.33f);
-    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), false, 0, true);
+    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), 0, true);
     // A zero-width space after the text: a caret after a final line break sits on the new line.
     std::wstring text = s + L"\u200B";
     winrt::com_ptr<IDWriteTextLayout> layout;
@@ -511,7 +620,7 @@ D2D1_RECT_F Canvas::Caret(const std::wstring& s, D2D1_RECT_F r, float size, DWRI
 
 size_t Canvas::TextPosition(const std::wstring& s, D2D1_RECT_F r, float size, DWRITE_FONT_WEIGHT w, D2D1_POINT_2F p)
 {
-    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), false, 0, true);
+    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), 0, true);
     winrt::com_ptr<IDWriteTextLayout> layout;
     if (!f || FAILED(UiTextLayout(s_.dwrite_.get(), s + L"\u200B", f, (r.right - r.left) * scale, 1e6f, layout.put())))
         return s.size();
@@ -526,7 +635,7 @@ std::vector<D2D1_RECT_F> Canvas::TextRange(const std::wstring& s, D2D1_RECT_F r,
 {
     std::vector<D2D1_RECT_F> boxes;
     to = std::min(to, s.size());
-    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), false, 0, true);
+    IDWriteTextFormat* f = Format(size * scale, GlassWeight(size, w), 0, true);
     winrt::com_ptr<IDWriteTextLayout> layout;
     if (from >= to || !f || FAILED(UiTextLayout(s_.dwrite_.get(), s + L"\u200B", f, (r.right - r.left) * scale, 1e6f, layout.put())))
         return boxes;

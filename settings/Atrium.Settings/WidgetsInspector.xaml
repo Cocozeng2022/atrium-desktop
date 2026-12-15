@@ -7,58 +7,11 @@
 
     <UserControl.Resources>
         <Style x:Key="LocationFlyoutStyle" TargetType="FlyoutPresenter" BasedOn="{StaticResource AtriumFlyoutStyle}">
-            <Setter Property="Padding" Value="6" />
-            <Setter Property="CornerRadius" Value="20" />
             <Setter Property="MaxHeight" Value="280" />
             <Setter Property="MinWidth" Value="200" />
             <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
-        </Style>
-        <Style x:Key="FlatRowButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="UseSystemFocusVisuals" Value="True" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <local:ContinuousSurface x:Name="Surface" Control.IsTemplateFocusTarget="True"
-                                                 Paint="{TemplateBinding Background}"
-                                                 CornerRadius="{TemplateBinding CornerRadius}"
-                                                 Padding="{TemplateBinding Padding}">
-                            <Grid.BackgroundTransition>
-                                <BrushTransition Duration="0:0:0.12" />
-                            </Grid.BackgroundTransition>
-                            <ContentPresenter Content="{TemplateBinding Content}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              Foreground="{TemplateBinding Foreground}" />
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal" />
-                                    <VisualState x:Name="PointerOver">
-                                        <VisualState.Setters>
-                                            <Setter Target="Surface.Paint" Value="{ThemeResource HoverBrush}" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Pressed">
-                                        <VisualState.Setters>
-                                            <Setter Target="Surface.Paint" Value="{ThemeResource PressedBrush}" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Disabled">
-                                        <VisualState.Setters>
-                                            <Setter Target="Surface.Opacity" Value="0.4" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                        </local:ContinuousSurface>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
     </UserControl.Resources>
 
@@ -102,112 +55,91 @@
             <StackPanel Style="{StaticResource FlatRowStyle}">
                 <TextBlock Text="Clock and weather location" Style="{StaticResource RowTitleStyle}" />
                 <Button x:Name="LocationButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                        MinHeight="38" CornerRadius="17" Padding="14,7,12,7" Click="OnLocationButtonClick"
+                        MinHeight="38" CornerRadius="16" Padding="16,8,12,8" Click="OnLocationButtonClick"
                         AutomationProperties.Name="Clock and weather location">
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="LocationSummaryText" FontSize="14"
+                        <TextBlock x:Name="LocationSummaryText" FontSize="13"
                                    Foreground="{ThemeResource InkBrush}" TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
-                        <FontIcon x:Name="LocationChevron" Grid.Column="1" Glyph="&#xE70D;" FontSize="11"
-                                  Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" />
+                        <local:IconView x:Name="LocationChevron" Grid.Column="1" Icon="ChevronDown" Size="Sm"
+                                        Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center"
+                                        RenderTransformOrigin="0.5,0.5">
+                            <local:IconView.RenderTransform>
+                                <RotateTransform x:Name="LocationChevronRotate" />
+                            </local:IconView.RenderTransform>
+                        </local:IconView>
                     </Grid>
                 </Button>
-                <StackPanel x:Name="LocationPanel" Visibility="Collapsed" Margin="0,6,0,0" Spacing="10"
-                            Loaded="OnLocationPanelLoaded">
-                    <local:SegmentTrack>
-                        <RadioButton x:Name="LocationAuto" GroupName="widgetlocationmode" Content="Windows location" Tag="auto"
-                                     Style="{StaticResource SegmentStyle}" Checked="OnLocationModeChecked" />
-                        <RadioButton x:Name="LocationManual" GroupName="widgetlocationmode" Content="Manual" Tag="manual"
-                                     Style="{StaticResource SegmentStyle}" Checked="OnLocationModeChecked" />
-                    </local:SegmentTrack>
-                    <Border CornerRadius="16" MinHeight="34" Background="{ThemeResource FillBrush}"
-                            BorderThickness="0" local:ContinuousCorners.Enabled="True">
-                        <TextBox x:Name="LocationSearchBox" PlaceholderText="Search or enter a city"
-                                 FontSize="14" MinHeight="32" Padding="12,6,12,6"
-                                 Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
-                                 CornerRadius="16" VerticalContentAlignment="Center"
-                                 ScrollViewer.HorizontalScrollMode="Disabled"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 ScrollViewer.VerticalScrollMode="Disabled"
-                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                 TextChanged="OnLocationSearchChanged" KeyDown="OnLocationSearchKeyDown">
-                            <TextBox.Resources>
-                                <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="Transparent" />
-                                <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
-                                <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                            </TextBox.Resources>
-                        </TextBox>
-                    </Border>
-                    <ScrollViewer x:Name="LocationSearchScroll" MaxHeight="200" Visibility="Collapsed"
-                                  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
-                                  VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="LocationSearchList" Spacing="2" Padding="0,0,12,0" />
-                    </ScrollViewer>
-                    <StackPanel x:Name="LocationCascadePanel" Spacing="2">
-                        <Button x:Name="CountryPickerButton" Style="{StaticResource FlatRowButtonStyle}"
-                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                MinHeight="34" CornerRadius="12" Padding="8,7,8,7"
-                                Click="OnCountryPickerClick" AutomationProperties.Name="Country or region">
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Country or region" Style="{StaticResource RowNoteStyle}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="CountryPickerText" Grid.Column="1" FontSize="14" Foreground="{ThemeResource InkBrush}"
-                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="10"
-                                          Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" />
-                            </Grid>
-                        </Button>
-                        <Button x:Name="RegionPickerButton" Style="{StaticResource FlatRowButtonStyle}"
-                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                MinHeight="34" CornerRadius="12" Padding="8,7,8,7"
-                                Click="OnRegionPickerClick" AutomationProperties.Name="Province or state">
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Province or state" Style="{StaticResource RowNoteStyle}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="RegionPickerText" Grid.Column="1" FontSize="14" Foreground="{ThemeResource InkBrush}"
-                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="10"
-                                          Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" />
-                            </Grid>
-                        </Button>
-                        <Button x:Name="CityPickerButton" Style="{StaticResource FlatRowButtonStyle}"
-                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                MinHeight="34" CornerRadius="12" Padding="8,7,8,7"
-                                Click="OnCityPickerClick" AutomationProperties.Name="City">
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="City" Style="{StaticResource RowNoteStyle}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="CityPickerText" Grid.Column="1" FontSize="14" Foreground="{ThemeResource InkBrush}"
-                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                <FontIcon Grid.Column="2" Glyph="&#xE70D;" FontSize="10"
-                                          Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" />
-                            </Grid>
-                        </Button>
+                <Border x:Name="LocationPanelHost" Visibility="Collapsed" Opacity="0" Height="0">
+                    <StackPanel x:Name="LocationPanel" Padding="0,8,0,0" Spacing="8"
+                                Loaded="OnLocationPanelLoaded">
+                        <local:SegmentTrack>
+                            <RadioButton x:Name="LocationAuto" GroupName="widgetlocationmode" Content="Windows location" Tag="auto"
+                                         Style="{StaticResource SegmentStyle}" Checked="OnLocationModeChecked" />
+                            <RadioButton x:Name="LocationManual" GroupName="widgetlocationmode" Content="Manual" Tag="manual"
+                                         Style="{StaticResource SegmentStyle}" Checked="OnLocationModeChecked" />
+                        </local:SegmentTrack>
+                        <TextBox x:Name="LocationSearchBox" Style="{StaticResource SearchFieldStyle}"
+                                 PlaceholderText="Search or enter a city"
+                                 TextChanged="OnLocationSearchChanged" KeyDown="OnLocationSearchKeyDown" />
+                        <ScrollViewer x:Name="LocationSearchScroll" MaxHeight="200" Visibility="Collapsed"
+                                      HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="LocationSearchList" Spacing="2" Padding="0,0,12,0" />
+                        </ScrollViewer>
+                        <StackPanel x:Name="LocationCascadePanel" Spacing="2">
+                            <Button x:Name="CountryPickerButton" Style="{StaticResource MenuRowStyle}"
+                                    Click="OnCountryPickerClick" AutomationProperties.Name="Country or region">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Country or region" Style="{StaticResource RowNoteStyle}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="CountryPickerText" Grid.Column="1" FontSize="13" Foreground="{ThemeResource InkBrush}"
+                                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <local:IconView Grid.Column="2" Icon="ChevronDown" Size="Sm"
+                                                    Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="RegionPickerButton" Style="{StaticResource MenuRowStyle}"
+                                    Click="OnRegionPickerClick" AutomationProperties.Name="Province or state">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Province or state" Style="{StaticResource RowNoteStyle}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="RegionPickerText" Grid.Column="1" FontSize="13" Foreground="{ThemeResource InkBrush}"
+                                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <local:IconView Grid.Column="2" Icon="ChevronDown" Size="Sm"
+                                                    Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="CityPickerButton" Style="{StaticResource MenuRowStyle}"
+                                    Click="OnCityPickerClick" AutomationProperties.Name="City">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="City" Style="{StaticResource RowNoteStyle}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="CityPickerText" Grid.Column="1" FontSize="13" Foreground="{ThemeResource InkBrush}"
+                                               HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <local:IconView Grid.Column="2" Icon="ChevronDown" Size="Sm"
+                                                    Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
+                </Border>
             </StackPanel>
         </StackPanel>
     </StackPanel>

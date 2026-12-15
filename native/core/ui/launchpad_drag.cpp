@@ -20,7 +20,7 @@ namespace {
 constexpr double kRestMs = 260;
 constexpr float kGlideRate = 16; // the tiles' approach to their places, per second
 constexpr float kLiftScale = 1.12f;
-constexpr float kLabelH = 18, kLabelGap = 8; // as launchpad.cpp's tiles
+constexpr float kLabelH = design::kTypeFootnoteLine, kLabelGap = design::kSpaceS; // as launchpad.cpp's tiles
 // Over an icon (its square, not its cell) a drop goes into it; once lit, the zone widens so the hand's
 // tremor does not drop it again.
 constexpr float kMergeZone = 0.6f, kMergeHold = 0.8f;

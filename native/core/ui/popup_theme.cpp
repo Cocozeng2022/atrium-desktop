@@ -156,19 +156,22 @@ Theme Theme::For(bool darkInk)
     t.light = darkInk;
     PanelTone tone = PanelToneFor(g_tint, g_transparency);
     t.panel = Rgba(tone.tint, 0.96f);
-    const uint32_t wash = darkInk ? 0x000000 : 0xFFFFFF, textRgb = darkInk ? 0x111317 : 0xFFFFFF;
-    t.border = Rgba(wash, darkInk ? 0.10f : 0.30f);
-    t.text = Rgba(textRgb, darkInk ? 0.92f : 0.96f);
-    t.subtext = Rgba(textRgb, darkInk ? 0.66f : 0.76f);
-    t.faint = Rgba(textRgb, darkInk ? 0.46f : 0.56f);
-    t.hover = Rgba(wash, darkInk ? 0.10f : 0.20f);
-    t.press = Rgba(wash, darkInk ? 0.16f : 0.28f);
-    t.divider = Rgba(wash, darkInk ? 0.12f : 0.24f);
-    t.card = Rgba(wash, darkInk ? 0.05f : 0.08f);
-    t.cardHot = Rgba(wash, darkInk ? 0.10f : 0.20f);
-    t.halo = Rgba(darkInk ? 0xFFFFFF : 0x000000, darkInk ? 0.35f : 0.32f);
-    t.accent = Rgba(0x0A84FF, 1);
-    t.accentText = Rgba(0xFFFFFF, 1);
+    const uint32_t wash = darkInk ? 0x000000 : 0xFFFFFF;
+    const uint32_t textRgb = (darkInk ? design::kColorInk.light : design::kColorInk.dark) & 0x00FFFFFFu;
+    const auto alpha = [darkInk](design::InkAlpha a) { return darkInk ? a.dark : a.light; };
+    t.border = Rgba(wash, alpha(design::kInkBorder));
+    t.text = Rgba(textRgb, alpha(design::kInkText));
+    t.subtext = Rgba(textRgb, alpha(design::kInkSubtext));
+    t.faint = Rgba(textRgb, alpha(design::kInkFaint));
+    t.track = Rgba(textRgb, alpha(design::kInkTrack));
+    t.hover = Rgba(wash, alpha(design::kInkHover));
+    t.press = Rgba(wash, alpha(design::kInkPress));
+    t.divider = Rgba(wash, alpha(design::kInkDivider));
+    t.card = Rgba(wash, alpha(design::kInkCard));
+    t.cardHot = Rgba(wash, alpha(design::kInkCardHot));
+    t.halo = Rgba(darkInk ? 0xFFFFFF : 0x000000, alpha(design::kInkHalo));
+    t.accent = Rgba(design::kColorAccent & 0x00FFFFFFu, 1);
+    t.accentText = Rgba(design::kColorInk.dark & 0x00FFFFFFu, 1);
     return t;
 }
 
@@ -181,8 +184,8 @@ Theme Theme::Mix(float darkInk)
         const D2D1_COLOR_F &x = a.*c, &y = b.*c;
         t.*c = D2D1::ColorF(x.r + (y.r - x.r) * darkInk, x.g + (y.g - x.g) * darkInk, x.b + (y.b - x.b) * darkInk, x.a + (y.a - x.a) * darkInk);
     };
-    for (auto c : {&Theme::border, &Theme::text, &Theme::subtext, &Theme::faint, &Theme::hover, &Theme::press, &Theme::divider, &Theme::card, &Theme::cardHot,
-                   &Theme::halo})
+    for (auto c : {&Theme::border, &Theme::text, &Theme::subtext, &Theme::faint, &Theme::track, &Theme::hover, &Theme::press, &Theme::divider, &Theme::card,
+                   &Theme::cardHot, &Theme::halo})
         mix(c);
     t.light = darkInk >= 0.5f;
     return t;

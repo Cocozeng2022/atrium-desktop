@@ -13,12 +13,12 @@ namespace Atrium.Settings;
 
 // A widget's face as the core paints it (native/core/ui/widget_faces.cpp): in its material's ink, with
 // macOS's few accents (orange second hand and notes, green / red battery, blue calendar), in widget
-// DIP (small 164 x 164, medium 344 x 164, large 344 x 344). The glass itself is rendered under it.
+// DIP (small 160 x 160, medium 336 x 160, large 336 x 336). The glass itself is rendered under it.
 internal static partial class WidgetFaces
 {
-    private const double Pad = 14; // kPad
-    public static readonly Color Red = Color.FromArgb(255, 0xFF, 0x45, 0x3A), Orange = Color.FromArgb(255, 0xFF, 0x9F, 0x0A),
-                                 Green = Color.FromArgb(255, 0x30, 0xD1, 0x58), Blue = Color.FromArgb(255, 0x0A, 0x84, 0xFF);
+    private const double Pad = Design.WidgetPad; // kPad
+    public static readonly Color Red = PanelInk.FromArgb(Design.ColorRed.Dark), Orange = PanelInk.FromArgb(Design.ColorOrange),
+                                 Green = PanelInk.FromArgb(Design.ColorGreen), Blue = PanelInk.FromArgb(Design.ColorAccent);
     private static readonly string[] WeekLong = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     private static readonly string[] WeekShort = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     private static readonly string[] Months =
@@ -38,27 +38,30 @@ internal static partial class WidgetFaces
         // The glass's inks (Theme::For) and macOS's dark-mode accents.
         public static Pal For(bool dark)
         {
-            var ink = dark ? Color.FromArgb(255, 0x11, 0x13, 0x17) : Color.FromArgb(255, 255, 255, 255);
+            var ink = PanelInk.FromArgb(dark ? Design.ColorInk.Light : Design.ColorInk.Dark);
             Color A(double a) => Color.FromArgb((byte)Math.Round(255 * a), ink.R, ink.G, ink.B);
-            double text = dark ? 0.92 : 0.96;
-            return new Pal(A(text), A(dark ? 0.66 : 0.76), A(dark ? 0.46 : 0.56), A(text * 0.10), A(text * 0.18),
-                           dark ? Color.FromArgb(89, 255, 255, 255) : Color.FromArgb(82, 0, 0, 0), dark,
-                           WidgetFaces.Red, WidgetFaces.Orange, WidgetFaces.Green, WidgetFaces.Blue, White(0.98), Color.FromArgb(107, 0, 0, 0),
+            double text = dark ? Design.InkText.Dark : Design.InkText.Light;
+            return new Pal(A(text), A(dark ? Design.InkSubtext.Dark : Design.InkSubtext.Light), A(dark ? Design.InkFaint.Dark : Design.InkFaint.Light),
+                           A(dark ? Design.InkCard.Dark : Design.InkCard.Light), A(dark ? Design.InkTrack.Dark : Design.InkTrack.Light),
+                           PanelInk.WithAlpha(dark ? 0xFFFFFFFFu : 0xFF000000u, dark ? Design.InkHalo.Dark : Design.InkHalo.Light), dark,
+                           PanelInk.FromArgb(dark ? Design.ColorRed.Light : Design.ColorRed.Dark), WidgetFaces.Orange, WidgetFaces.Green, WidgetFaces.Blue,
+                           White(0.98), Color.FromArgb(107, 0, 0, 0),
                            dark ? Ink.Dark : Ink.Light);
         }
 
         // Dusk: white only, the accents too; a disc's ink is dark.
         public static Pal Dusk() =>
-            new(White(0.96), White(0.72), White(0.50), White(0.12), White(0.22), Color.FromArgb(128, 0, 0, 0), false,
-                White(0.96), White(0.96), White(0.96), White(0.96), Color.FromArgb(235, 0x1C, 0x1C, 0x1E), Color.FromArgb(82, 0, 0, 0), Ink.Mono);
+            new(White(Design.InkText.Light), White(0.72), White(0.50), White(0.12), White(0.22), Color.FromArgb(128, 0, 0, 0), false,
+                White(Design.InkText.Light), White(Design.InkText.Light), White(Design.InkText.Light), White(Design.InkText.Light),
+                PanelInk.WithAlpha(Design.SurfacePage.Dark, 0.92), Color.FromArgb(82, 0, 0, 0), Ink.Mono);
 
-        // Color on a white face: dark ink, macOS's light-mode accents, no halo.
+        // Color on a white face: dark ink, macOS's light-mode accents (DESIGN.md §16), no halo.
         public static Pal Paper()
         {
-            static Color A(double a) => Color.FromArgb((byte)Math.Round(255 * a), 0x1D, 0x1D, 0x1F);
+            static Color A(double a) => PanelInk.WithAlpha(Design.SurfaceInk.Light, a);
             return new Pal(A(0.94), A(0.58), A(0.36), A(0.05), A(0.10), Colors.Transparent, true,
                            Color.FromArgb(255, 0xFF, 0x3B, 0x30), Color.FromArgb(255, 0xFF, 0x95, 0x00), Color.FromArgb(255, 0x34, 0xC7, 0x59),
-                           Color.FromArgb(255, 0x00, 0x7A, 0xFF), White(0.98), Color.FromArgb(255, 0x1C, 0x1C, 0x1E), Ink.Dark);
+                           Color.FromArgb(255, 0x00, 0x7A, 0xFF), White(0.98), PanelInk.FromArgb(Design.SurfacePage.Dark), Ink.Dark);
         }
 
         // Color on the weather's sky: the light glass ink without its halo.
@@ -67,9 +70,9 @@ internal static partial class WidgetFaces
 
     public static (double W, double H) Size(string size) => size switch
     {
-        "small" => (164, 164),
-        "large" => (344, 344),
-        _ => (344, 164),
+        "small" => (Design.WidgetCell, Design.WidgetCell),
+        "large" => (2 * Design.WidgetCell + Design.WidgetGap, 2 * Design.WidgetCell + Design.WidgetGap),
+        _ => (2 * Design.WidgetCell + Design.WidgetGap, Design.WidgetCell),
     };
 
     // material: glass (the glass's ink: darkInk), dusk (a dark veil, white only) or color (an opaque face).
@@ -138,7 +141,14 @@ internal static partial class WidgetFaces
         };
         if (material == "dusk")
         {
-            c.Children.Add(new Rectangle { Width = w, Height = h, RadiusX = 22, RadiusY = 22, Fill = new SolidColorBrush(Color.FromArgb(56, 0, 0, 0)) });
+            c.Children.Add(new Rectangle
+            {
+                Width = w,
+                Height = h,
+                RadiusX = Design.RadiusXl,
+                RadiusY = Design.RadiusXl,
+                Fill = new SolidColorBrush(Color.FromArgb(56, 0, 0, 0)),
+            });
         }
         else if (material == "color")
         {
@@ -146,8 +156,8 @@ internal static partial class WidgetFaces
             {
                 Width = w,
                 Height = h,
-                RadiusX = 22,
-                RadiusY = 22,
+                RadiusX = Design.RadiusXl,
+                RadiusY = Design.RadiusXl,
                 Fill = kind == "weather" ? SkyBrush(location) : new SolidColorBrush(Colors.White),
             });
         }
@@ -169,22 +179,23 @@ internal static partial class WidgetFaces
                         double cx = Pad + colW * (i + 0.5), cy = (h - 2 * r - 42) / 2 + r - 2;
                         Color face = night ? p.NightFace : p.Face, ink = night ? Color.FromArgb(245, 255, 255, 255) : p.Text;
                         ClockFace(c, cx, cy, r, t, face, ink, false, null, ink, p);
-                        Text(c, Loc.T(names[i]), cx - colW / 2, cy + r + 8, cx + colW / 2, cy + r + 26, 12.5, p.Text, 2, 1, p);
-                        Text(c, when, cx - colW / 2, cy + r + 26, cx + colW / 2, cy + r + 42, 10.5, p.Sub, 0, 1, p);
+                        Text(c, Loc.T(names[i]), cx - colW / 2, cy + r + 8, cx + colW / 2, cy + r + 26, Design.TypeBody, p.Text, 2, 1, p);
+                        Text(c, when, cx - colW / 2, cy + r + 26, cx + colW / 2, cy + r + 42, Design.TypeCaption, p.Sub, 0, 1, p);
                     }
                     break;
                 }
             case "digital":
                 {
                     double leftW = size == "small" ? w - 2 * Pad : 150;
-                    Text(c, manualCity ?? Loc.T("Local"), Pad + 2, Pad, Pad + leftW, Pad + 18, 12.5, p.Sub, 2, 0, p);
+                    Text(c, manualCity ?? Loc.T("Local"), Pad + 2, Pad, Pad + leftW, Pad + 18, Design.TypeBody, p.Sub, 2, 0, p);
                     // Match the core's fixed daily size, with one DIP of glyph-rounding headroom.
-                    double fit = TextWidth("00:00", 50, "TitleFont");
+                    double fit = TextWidth("00:00", Design.TypeHero, "TitleFont");
                     double timeW = leftW - 1;
-                    Text(c, now.ToString("H:mm"), Pad, Pad + 22, Pad + leftW, Pad + 84, fit > timeW ? 50 * timeW / fit : 50, p.Text, 2, 1, p);
-                    Text(c, Loc.T(WeekLong[Weekday(now)]), Pad + 2, h - Pad - 40, Pad + leftW, h - Pad - 20, 13, p.Blue, 2, 0, p);
+                    double timeSize = fit > timeW ? Design.TypeHero * timeW / fit : Design.TypeHero;
+                    Text(c, now.ToString("H:mm"), Pad, Pad + 22, Pad + leftW, Pad + 84, timeSize, p.Text, 2, 1, p);
+                    Text(c, Loc.T(WeekLong[Weekday(now)]), Pad + 2, h - Pad - 40, Pad + leftW, h - Pad - 20, Design.TypeBody, p.Blue, 2, 0, p);
                     string dateText = Loc.English ? $"{Loc.T(Months[now.Month - 1])} {now.Day}" : $"{now.Month}月{now.Day}日";
-                    Text(c, dateText, Pad + 2, h - Pad - 20, Pad + leftW, h - Pad, 13, p.Text, 0, 0, p);
+                    Text(c, dateText, Pad + 2, h - Pad - 20, Pad + leftW, h - Pad, Design.TypeBody, p.Text, 0, 0, p);
                     if (size == "small") break;
                     double x0 = Pad + leftW + 8, rowH = (h - 2 * Pad) / 3;
                     string[] more = CitiesOf(kind, cities);
@@ -193,9 +204,9 @@ internal static partial class WidgetFaces
                         double y = Pad + rowH * i;
                         var (t, when) = CityTime(more[i], now);
                         if (i > 0) Line(c, x0, y, w - Pad, y, A(p.Text, 0.12), 1);
-                        Text(c, Loc.T(more[i]), x0, y + 4, w - Pad - 70, y + rowH / 2 + 2, 13, p.Text, 2, 0, p);
-                        Text(c, when, x0, y + rowH / 2, w - Pad - 70, y + rowH - 4, 10.5, p.Sub, 0, 0, p);
-                        Text(c, t.ToString("H:mm"), w - Pad - 80, y, w - Pad, y + rowH, 22, p.Text, 2, 2, p);
+                        Text(c, Loc.T(more[i]), x0, y + 4, w - Pad - 70, y + rowH / 2 + 2, Design.TypeBody, p.Text, 2, 0, p);
+                        Text(c, when, x0, y + rowH / 2, w - Pad - 70, y + rowH - 4, Design.TypeCaption, p.Sub, 0, 0, p);
+                        Text(c, t.ToString("H:mm"), w - Pad - 80, y, w - Pad, y + rowH, Design.TypeTitle, p.Text, 2, 2, p);
                     }
                     break;
                 }
@@ -208,29 +219,33 @@ internal static partial class WidgetFaces
                     Arc(c, cx, cy, r, -90, 360, p.Track, 9, false);
                     if (!BarFace.HasBattery())
                     {
-                        // A desktop: the ring full, a plug, plugged in (PaintBattery).
+                        // A desktop: the ring full, the battery full and charging, plugged in (PaintBattery).
                         Arc(c, cx, cy, r, -90, 360, p.Green, 9, false);
-                        Glyph(c, "\uE83E", cx - 22, cy - 22, cx + 22, cy + 22, 22, p.Text);
-                        Text(c, Loc.T("Plugged in"), 0, cy + r + 12, w, cy + r + 34, 13, p.Text, 2, 1, p);
+                        var battery = new BatteryGlyph();
+                        battery.Update(Design.IconWideWidth, p.Text, 100, true);
+                        Canvas.SetLeft(battery, cx - battery.Width / 2);
+                        Canvas.SetTop(battery, cy - battery.Height / 2);
+                        c.Children.Add(battery);
+                        Text(c, Loc.T("Plugged in"), 0, cy + r + 12, w, cy + r + 34, Design.TypeBody, p.Text, 2, 1, p);
                         break;
                     }
                     var (fill, charging, low) = BarFace.Battery();
                     var level = low ? p.Red : p.Green;
                     Arc(c, cx, cy, r, -90, 360 * fill, level, 9, true);
-                    Glyph(c, "\uE7F8", cx - 22, cy - 22, cx + 22, cy + 22, 24, p.Text);
+                    DrawIcon(c, Icon.DeviceLaptop, cx - 22, cy - 22, cx + 22, cy + 22, IconSize.Lg, p.Text);
                     string n = $"{Math.Round(fill * 100)}%";
-                    double tw = TextWidth(n, 19, "TitleFont"), bolt = charging ? 16 : 0, x0 = (w - tw - bolt) / 2;
-                    if (charging) Glyph(c, "\uE945", x0 - 2, cy + r + 10, x0 + bolt, cy + r + 36, 13, level);
-                    Text(c, n, x0 + bolt, cy + r + 10, x0 + bolt + tw + 4, cy + r + 36, 19, p.Text, 2, 0, p);
+                    double tw = TextWidth(n, Design.TypeTitle, "TitleFont"), bolt = charging ? 16 : 0, x0 = (w - tw - bolt) / 2;
+                    if (charging) DrawIcon(c, Icon.Bolt, x0 - 2, cy + r + 10, x0 + bolt, cy + r + 36, IconSize.Sm, level);
+                    Text(c, n, x0 + bolt, cy + r + 10, x0 + bolt + tw + 4, cy + r + 36, Design.TypeTitle, p.Text, 2, 0, p);
                     break;
                 }
             case "bluetooth":
                 {
                     // PaintBluetooth, with examples: the gallery does not read the devices.
-                    (string Glyph, string Name, int Pct)[] d =
+                    (Icon Icon, string Name, int Pct)[] d =
                     [
-                        ("\uE7F6", Loc.T("Headphones"), 82), ("\uE765", Loc.T("Keyboard"), 64),
-                        ("\uE962", Loc.T("Mouse"), 18), ("\uE7FC", Loc.T("Gamepad"), 45),
+                        (Icon.Headphones, Loc.T("Headphones"), 82), (Icon.Keyboard, Loc.T("Keyboard"), 64),
+                        (Icon.Mouse, Loc.T("Mouse"), 18), (Icon.DeviceGamepad2, Loc.T("Gamepad"), 45),
                     ];
                     Color Col(int v) => v <= 20 ? p.Red : p.Green;
                     if (size == "small")
@@ -241,8 +256,8 @@ internal static partial class WidgetFaces
                             double cx = Pad + cw * (i % 2 + 0.5), cy = Pad + ch * (i / 2) + 26;
                             Arc(c, cx, cy, r, -90, 360, p.Track, 5, false);
                             Arc(c, cx, cy, r, -90, 360 * d[i].Pct / 100.0, Col(d[i].Pct), 5, true);
-                            Glyph(c, d[i].Glyph, cx - r, cy - r, cx + r, cy + r, 15, p.Text);
-                            Text(c, $"{d[i].Pct}%", cx - cw / 2, cy + r + 4, cx + cw / 2, cy + r + 20, 11.5, p.Text, 2, 1, p);
+                            DrawIcon(c, d[i].Icon, cx - r, cy - r, cx + r, cy + r, IconSize.Sm, p.Text);
+                            Text(c, $"{d[i].Pct}%", cx - cw / 2, cy + r + 4, cx + cw / 2, cy + r + 20, Design.TypeFootnote, p.Text, 2, 1, p);
                         }
                         break;
                     }
@@ -250,11 +265,11 @@ internal static partial class WidgetFaces
                     for (int i = 0; i < 4; i++)
                     {
                         double mid = Pad + rowH * i + rowH / 2;
-                        Glyph(c, d[i].Glyph, Pad, mid - 12, Pad + 26, mid + 12, 16, p.Text);
-                        Text(c, d[i].Name, Pad + 34, mid - 10, w - Pad - 112, mid + 10, 13, p.Text, 2, 0, p);
+                        DrawIcon(c, d[i].Icon, Pad, mid - 12, Pad + 26, mid + 12, IconSize.Sm, p.Text);
+                        Text(c, d[i].Name, Pad + 34, mid - 10, w - Pad - 112, mid + 10, Design.TypeBody, p.Text, 2, 0, p);
                         Fill(c, w - Pad - 106, mid - 3, w - Pad - 50, mid + 3, 3, p.Track);
                         Fill(c, w - Pad - 106, mid - 3, w - Pad - 106 + Math.Max(6, 56 * d[i].Pct / 100.0), mid + 3, 3, Col(d[i].Pct));
-                        Text(c, $"{d[i].Pct}%", w - Pad - 46, mid - 10, w - Pad, mid + 10, 13, p.Text, 2, 2, p);
+                        Text(c, $"{d[i].Pct}%", w - Pad - 46, mid - 10, w - Pad, mid + 10, Design.TypeBody, p.Text, 2, 2, p);
                     }
                     break;
                 }
@@ -279,7 +294,7 @@ internal static partial class WidgetFaces
                         });
                         Canvas.SetLeft(c.Children[^1], l);
                         Canvas.SetTop(c.Children[^1], t);
-                        Glyph(c, "\uE8D6", l, t, l + s, t + s, s * 0.4, Color.FromArgb(230, 255, 255, 255));
+                        DrawIcon(c, Icon.Music, l, t, l + s, t + s, IconSize.Lg, Color.FromArgb(230, 255, 255, 255));
                     }
                     void Pause(double cx, double cy)
                     {
@@ -319,26 +334,26 @@ internal static partial class WidgetFaces
                         // PaintSmallMusic: the art and the bars, the track, the three controls a size down.
                         Art(Edge, Edge, 48);
                         Bars(w - Edge, Edge + 24);
-                        Text(c, Loc.T("Sunset Drive"), Edge, Edge + 56, w - Edge, Edge + 75, 13.5, p.Text, 2, 0, p);
-                        Text(c, "Atrium Radio", Edge, Edge + 75, w - Edge, Edge + 94, 13.5, p.Sub, 0, 0, p);
+                        Text(c, Loc.T("Sunset Drive"), Edge, Edge + 56, w - Edge, Edge + 75, Design.TypeBody, p.Text, 2, 0, p);
+                        Text(c, "Atrium Radio", Edge, Edge + 75, w - Edge, Edge + 94, Design.TypeBody, p.Sub, 0, 0, p);
                         Skips(h - Edge - 14, 44);
                         Pause(w / 2, h - Edge - 14);
                         break;
                     }
                     Art(Edge, Edge, art);
                     double textX = Edge + art + 12, mid = Edge + art / 2, barsRight = w - Edge - 6, right = barsRight - 30;
-                    Text(c, Loc.T("Sunset Drive"), textX, mid - 19, right, mid, 13.5, p.Text, 2, 0, p);
-                    Text(c, "Atrium Radio", textX, mid + 1, right, mid + 20, 13.5, p.Sub, 0, 0, p);
+                    Text(c, Loc.T("Sunset Drive"), textX, mid - 19, right, mid, Design.TypeBody, p.Text, 2, 0, p);
+                    Text(c, "Atrium Radio", textX, mid + 1, right, mid + 20, Design.TypeBody, p.Sub, 0, 0, p);
                     Bars(barsRight, mid);
                     double cy = h - Edge - PlayR, ty = Edge + art + (cy - PlayR - Edge - art) * 16 / 30, l = Edge + 46, r = w - Edge - 46;
-                    Text(c, "1:24", Edge, ty - 8, l - 6, ty + 8, 11, p.Sub, 0, 0, p);
-                    Text(c, "-2:05", r + 6, ty - 8, w - Edge, ty + 8, 11, p.Sub, 0, 2, p);
+                    Text(c, "1:24", Edge, ty - 8, l - 6, ty + 8, Design.TypeCaption, p.Sub, 0, 0, p);
+                    Text(c, "-2:05", r + 6, ty - 8, w - Edge, ty + 8, Design.TypeCaption, p.Sub, 0, 2, p);
                     Fill(c, l, ty - 2, r, ty + 2, 2, A(p.Text, 0.16));
                     Fill(c, l, ty - 2, l + (r - l) * 0.4, ty + 2, 2, p.Text);
-                    Skips(cy, 58);
+                    Skips(cy, 56);
                     // The heart and the lyrics either side, as the card has them for NetEase.
-                    Glyph(c, "\uEB52", w / 2 - 116 - 16, cy - 16, w / 2 - 116 + 16, cy + 16, 16, Color.FromArgb(255, 0xFF, 0x37, 0x5F));
-                    Text(c, Loc.T("Lyrics"), w / 2 + 116 - 16, cy - 10, w / 2 + 116 + 16, cy + 10, 16.5, p.Text, 2, 1, p);
+                    DrawIcon(c, Icon.HeartFilled, w / 2 - 112 - 16, cy - 16, w / 2 - 112 + 16, cy + 16, IconSize.Sm, PanelInk.FromArgb(Design.ColorPink));
+                    Text(c, Loc.T("Lyrics"), w / 2 + 112 - 16, cy - 10, w / 2 + 112 + 16, cy + 10, Design.TypeHeadline, p.Text, 2, 1, p);
                     Pause(w / 2, cy);
                     break;
                 }
@@ -346,14 +361,15 @@ internal static partial class WidgetFaces
             case "deskapps":
                 {
                     // PaintShelfFace, with examples: the gallery does not read the desktop.
-                    (string Glyph, string Name, uint Top, uint Bottom)[] items = kind == "deskapps"
-                        ? [("\uE774", "Browser", 0x5AC8FA, 0x0A84FF), ("\uE715", "Mail", 0x6AAEFF, 0x2D6BEA), ("\uE8D6", "Music", 0xFF6F91, 0xE0245E),
-                           ("\uE8B7", "File Explorer", 0xFFD66B, 0xF2A922), ("\uE756", "Terminal", 0x5C6370, 0x2B2F36), ("\uE70B", "Notes", 0xFFE27A, 0xF5C400),
-                           ("\uE8EF", "Calculator", 0x8E9AAF, 0x4A5568), ("\uE713", "Settings", 0xA7AFBC, 0x67707D)]
-                        : [("\uE8A5", "Report.docx", 0x6AAEFF, 0x2D6BEA), ("\uEB9F", "Photo.jpg", 0xFFB86B, 0xF0623A),
-                           ("\uE8B7", "Projects", 0xFFD66B, 0xF2A922), ("\uE8A5", "Budget.xlsx", 0x7CDB8A, 0x30B158),
-                           ("\uE8A5", "Notes.txt", 0xB8C2CC, 0x7A8592), ("\uE8B7", "Downloads", 0xFFD66B, 0xF2A922),
-                           ("\uEB9F", "Screenshot.png", 0x8CD3FF, 0x3A8DDE), ("\uE8A5", "Slides.pptx", 0xFF7A70, 0xE5383B)];
+                    (Icon Icon, string Name, uint Top, uint Bottom)[] items = kind == "deskapps"
+                        ? [(Icon.World, "Browser", 0x5AC8FA, 0x0A84FF), (Icon.Mail, "Mail", 0x6AAEFF, 0x2D6BEA),
+                           (Icon.Music, "Music", 0xFF6F91, 0xE0245E), (Icon.Folder, "File Explorer", 0xFFD66B, 0xF2A922),
+                           (Icon.Terminal2, "Terminal", 0x5C6370, 0x2B2F36), (Icon.Note, "Notes", 0xFFE27A, 0xF5C400),
+                           (Icon.Calculator, "Calculator", 0x8E9AAF, 0x4A5568), (Icon.Settings, "Settings", 0xA7AFBC, 0x67707D)]
+                        : [(Icon.File, "Report.docx", 0x6AAEFF, 0x2D6BEA), (Icon.Photo, "Photo.jpg", 0xFFB86B, 0xF0623A),
+                           (Icon.Folder, "Projects", 0xFFD66B, 0xF2A922), (Icon.File, "Budget.xlsx", 0x7CDB8A, 0x30B158),
+                           (Icon.File, "Notes.txt", 0xB8C2CC, 0x7A8592), (Icon.Folder, "Downloads", 0xFFD66B, 0xF2A922),
+                           (Icon.Photo, "Screenshot.png", 0x8CD3FF, 0x3A8DDE), (Icon.File, "Slides.pptx", 0xFF7A70, 0xE5383B)];
                     // GridOf (widget_extra_faces.cpp): whole cells inside the widgets' 16 of padding.
                     const double Edge = 16;
                     double top = Edge, icon;
@@ -361,19 +377,20 @@ internal static partial class WidgetFaces
                     bool names = true;
                     if (kind == "deskfiles")
                     {
-                        Text(c, Loc.T("Desktop Files"), Edge + 1, Edge - 2, w - Edge - 40, Edge + 16, 13.5, p.Sub, 2, 0, p);
-                        Text(c, "8", w - Edge - 40, Edge - 1, w - Edge - 1, Edge + 16, 11, p.Sub, 0, 2, p);
+                        Text(c, Loc.T("Desktop Files"), Edge + 1, Edge - 2, w - Edge - 40, Edge + 16, Design.TypeBody, p.Sub, 2, 0, p);
+                        Text(c, "8", w - Edge - 40, Edge - 1, w - Edge - 1, Edge + 16, Design.TypeCaption, p.Sub, 0, 2, p);
                         top += 26;
                         if (size == "large")
                         {
                             double x = Edge;
+                            const double PillH = Design.ControlButtonHeightSmall;
                             foreach (var (label, on) in new[] { ("All", true), ("Documents", false), ("Pictures", false), ("Folders", false) })
                             {
                                 string t = Loc.T(label);
-                                double pw = TextWidth(t, 11.5, "TextFont") + 18;
-                                Fill(c, x, top, x + pw, top + 22, 11, on ? p.Blue : A(p.Text, 0.08));
-                                Text(c, t, x, top, x + pw, top + 22, 11.5, on ? p.OnAccent : p.Text, 0, 1, p);
-                                x += pw + 6;
+                                double pw = TextWidth(t, Design.TypeFootnote, on ? "TitleFont" : "TextFont") + 2 * Design.ControlButtonPadXSmall;
+                                Fill(c, x, top, x + pw, top + PillH, PillH / 2, on ? p.Blue : p.Face);
+                                Text(c, t, x, top, x + pw, top + PillH, Design.TypeFootnote, on ? p.OnAccent : p.Sub, on ? 2 : 0, 1, p);
+                                x += pw + Design.SpaceXs;
                             }
                             top += 30;
                         }
@@ -394,11 +411,11 @@ internal static partial class WidgetFaces
                     {
                         double x = Edge + i % cols * cellW, y = top + i / cols * cellH, cx = x + cellW / 2;
                         double iy = y + (cellH - icon - (names ? 18 : 0)) / 2;
-                        var g = MiniIcon(items[i].Glyph, items[i].Top, items[i].Bottom, icon);
+                        var g = MiniIcon(items[i].Icon, items[i].Top, items[i].Bottom, icon);
                         Canvas.SetLeft(g, cx - icon / 2);
                         Canvas.SetTop(g, iy);
                         c.Children.Add(g);
-                        if (names) Text(c, Loc.T(items[i].Name), x + 2, iy + icon + 3, x + cellW - 2, iy + icon + 18, 11, p.Text, 0, 1, p);
+                        if (names) Text(c, Loc.T(items[i].Name), x + 2, iy + icon + 3, x + cellW - 2, iy + icon + 18, Design.TypeCaption, p.Text, 0, 1, p);
                     }
                     {
                         double x = Edge + count % cols * cellW, y = top + count / cols * cellH, cx = x + cellW / 2;
@@ -407,14 +424,15 @@ internal static partial class WidgetFaces
                         {
                             Width = icon,
                             Height = icon,
-                            RadiusX = icon * 0.22,
-                            RadiusY = icon * 0.22,
+                            RadiusX = icon * 0.24,
+                            RadiusY = icon * 0.24,
                             Stroke = new SolidColorBrush(A(p.Text, 0.28)),
-                            StrokeThickness = 1.5,
+                            StrokeThickness = 1,
+                            StrokeDashArray = [4, 3],
                         });
                         Canvas.SetLeft(c.Children[^1], cx - icon / 2);
                         Canvas.SetTop(c.Children[^1], iy);
-                        Glyph(c, "\uE710", cx - icon / 2, iy, cx + icon / 2, iy + icon, icon * 0.42, p.Sub);
+                        DrawIcon(c, Icon.Plus, cx - icon / 2, iy, cx + icon / 2, iy + icon, IconSize.Md, p.Sub);
                     }
                     break;
                 }
@@ -428,14 +446,17 @@ internal static partial class WidgetFaces
                     double graphTop = GraphTop(downCurve, upCurve);
                     bool compact = size == "small";
                     double pad = compact ? Pad : 16;
-                    Text(c, Loc.T("Network"), pad + 1, pad - 2, w - pad - 40, pad + 16, compact ? 12.5 : 13.5, p.Sub, 2, 0, p);
-                    if (!compact) Text(c, Loc.T("Ethernet · 1.0 Gbps"), w / 2 - 60, pad - 1, w - pad - 1, pad + 16, 11, p.Sub, 0, 2, p);
+                    Text(c, Loc.T("Network"), pad + 1, pad - 2, w - pad - 40, pad + 16, compact ? Design.TypeFootnote : Design.TypeBody, p.Sub, 2, 0, p);
+                    if (!compact) Text(c, Loc.T("Ethernet · 1.0 Gbps"), w / 2 - 60, pad - 1, w - pad - 1, pad + 16, Design.TypeCaption, p.Sub, 0, 2, p);
                     // A rate: its arrow, the value, the unit on the same baseline (MiSans: 1.044 em down).
-                    void Rate(double top, double bottom, double bps, bool outRate, double arrow, double font, double unitSize)
+                    void Rate(double top, double bottom, double bps, bool outRate, double font, double unitSize)
                     {
-                        double cy = (top + bottom) / 2, x0 = pad + 2;
-                        RateArrow(c, x0 + arrow, cy, arrow, !outRate, outRate ? upInk : downInk);
-                        double x = x0 + 2 * arrow + 9;
+                        double cy = (top + bottom) / 2;
+                        var mark = ArrowGlyph.Create(font, !outRate, outRate ? upInk : downInk);
+                        Canvas.SetLeft(mark, pad);
+                        Canvas.SetTop(mark, cy - mark.Height / 2);
+                        c.Children.Add(mark);
+                        double x = pad + mark.Width + Design.SpaceXs;
                         string value = (bps / 1024 / 1024).ToString("0.0", CultureInfo.InvariantCulture);
                         Text(c, value, x, top, w - pad, bottom, font, p.Text, 2, 0, p);
                         double tw = TextWidth(value, font, "TitleFont"), shift = 0.381 * (font - unitSize);
@@ -443,20 +464,20 @@ internal static partial class WidgetFaces
                     }
                     if (compact)
                     {
-                        Rate(32, 60, down, false, 6.5, 20, 10.5);
-                        Rate(62, 84, up, true, 5, 14.5, 9.5);
+                        Rate(32, 60, down, false, Design.TypeTitle, Design.TypeCaption);
+                        Rate(62, 84, up, true, Design.TypeHeadline, Design.TypeCaption);
                         Line(c, pad, 126, w - pad, 126, p.Track, 1);
                         GraphLine(c, downCurve, graphTop, pad, 90, w - pad, 126, downInk);
                         GraphLine(c, upCurve, graphTop, pad, 90, w - pad, 126, upInk);
-                        Text(c, Loc.T("Ethernet"), pad + 1, h - pad - 14, w - pad, h - pad + 1, 10, p.Sub, 0, 0, p);
+                        Text(c, Loc.T("Ethernet"), pad + 1, h - pad - 14, w - pad, h - pad + 1, Design.TypeCaption, p.Sub, 0, 0, p);
                         break;
                     }
-                    Rate(34, 72, down, false, 8, 32, 12.5);
-                    Rate(74, 96, up, true, 6, 18, 11);
+                    Rate(34, 72, down, false, Design.TypeLargeTitle, Design.TypeFootnote);
+                    Rate(74, 96, up, true, Design.TypeTitle, Design.TypeCaption);
                     Line(c, pad, 136, w - pad, 136, p.Track, 1);
                     GraphLine(c, downCurve, graphTop, pad, 102, w - pad, 136, downInk);
                     GraphLine(c, upCurve, graphTop, pad, 102, w - pad, 136, upInk);
-                    Text(c, Loc.T("Received 1.24 GB · Sent 86.0 MB this session"), pad, 140, w - pad, 154, 10, p.Sub, 0, 0, p);
+                    Text(c, Loc.T("Received 1.24 GB · Sent 86.0 MB this session"), pad, 140, w - pad, 154, Design.TypeCaption, p.Sub, 0, 0, p);
                     break;
                 }
             case "system":
@@ -468,13 +489,13 @@ internal static partial class WidgetFaces
                     Color Col(double v) => v >= 0.9 ? p.Red : v >= 0.7 ? p.Orange : p.Green;
                     if (size == "small")
                     {
-                        Text(c, Loc.T("System"), Pad + 2, Pad - 2, w - Pad, Pad + 16, 12.5, p.Sub, 2, 0, p);
+                        Text(c, Loc.T("System"), Pad + 2, Pad - 2, w - Pad, Pad + 16, Design.TypeBody, p.Sub, 2, 0, p);
                         double rowH = (h - 2 * Pad - 18) / 3;
                         for (int i = 0; i < 3; i++)
                         {
                             double y = Pad + 18 + rowH * i;
-                            Text(c, g[i].Name, Pad + 2, y + 2, w / 2, y + 22, 13, p.Text, 2, 0, p);
-                            Text(c, $"{Math.Round(g[i].V * 100)}%", w / 2, y + 2, w - Pad - 2, y + 22, 13, p.Text, 2, 2, p);
+                            Text(c, g[i].Name, Pad + 2, y + 2, w / 2, y + 22, Design.TypeBody, p.Text, 2, 0, p);
+                            Text(c, $"{Math.Round(g[i].V * 100)}%", w / 2, y + 2, w - Pad - 2, y + 22, Design.TypeBody, p.Text, 2, 2, p);
                             Fill(c, Pad + 2, y + 26, w - Pad - 2, y + 32, 3, p.Track);
                             Fill(c, Pad + 2, y + 26, Pad + 2 + Math.Max(6, (w - 2 * Pad - 4) * g[i].V), y + 32, 3, Col(g[i].V));
                         }
@@ -486,14 +507,14 @@ internal static partial class WidgetFaces
                         double cx = Pad + colW * (i + 0.5);
                         Arc(c, cx, cy, r, -90, 360, p.Track, 8, false);
                         Arc(c, cx, cy, r, -90, 360 * g[i].V, Col(g[i].V), 8, true);
-                        Text(c, $"{Math.Round(g[i].V * 100)}%", cx - r, cy - 12, cx + r, cy + 12, 17, p.Text, 2, 1, p);
-                        Text(c, g[i].Name, cx - colW / 2, cy + r + 8, cx + colW / 2, cy + r + 26, 13, p.Text, 2, 1, p);
-                        Text(c, g[i].Detail, cx - colW / 2, cy + r + 26, cx + colW / 2, cy + r + 42, 10.5, p.Sub, 0, 1, p);
+                        Text(c, $"{Math.Round(g[i].V * 100)}%", cx - r, cy - 12, cx + r, cy + 12, Design.TypeHeadline, p.Text, 2, 1, p);
+                        Text(c, g[i].Name, cx - colW / 2, cy + r + 8, cx + colW / 2, cy + r + 26, Design.TypeBody, p.Text, 2, 1, p);
+                        Text(c, g[i].Detail, cx - colW / 2, cy + r + 26, cx + colW / 2, cy + r + 42, Design.TypeCaption, p.Sub, 0, 1, p);
                     }
                     break;
                 }
             case "notes":
-                Text(c, Loc.T("Notes"), Pad + 2, Pad - 2, w - Pad, Pad + 18, 13.5, p.Orange, 2, 0, p);
+                Text(c, Loc.T("Notes"), Pad + 2, Pad - 2, w - Pad, Pad + 18, Design.TypeBody, p.Orange, 2, 0, p);
                 Paragraph(c,
                     size == "small"
                         ? Loc.T("Design review by Friday\nChange the wallpaper")
@@ -508,39 +529,45 @@ internal static partial class WidgetFaces
                         (Loc.T("Tidy this week's meeting notes"), false),
                         (Loc.T("Book weekend movie tickets"), true),
                     ];
-                    Text(c, Loc.T("Reminders"), Pad + 2, Pad - 2, w - Pad - 40, Pad + 18, 13.5, p.Orange, 2, 0, p);
-                    Text(c, "2", w - Pad - 48, Pad - 6, w - Pad - 2, Pad + 22, 22, p.Orange, 2, 2, p);
+                    Text(c, Loc.T("Reminders"), Pad + 2, Pad - 2, w - Pad - 40, Pad + 18, Design.TypeBody, p.Orange, 2, 0, p);
+                    Text(c, "2", w - Pad - 48, Pad - 6, w - Pad - 2, Pad + 22, Design.TypeTitle, p.Orange, 2, 2, p);
                     const double RowH = 27, Top = Pad + 28;
                     int slots = Math.Max(1, (int)((h - Pad - Top) / RowH));
                     int shown = 0;
                     foreach (var it in items)
                     {
                         if (shown >= slots - 1) break;
-                        double y = Top + RowH * shown, cx = Pad + 9, cy = y + RowH / 2;
-                        if (it.Done)
+                        double y = Top + RowH * shown, cy = y + RowH / 2;
+                        const double Box = Design.ControlCheckboxSize;
+                        double cx0 = Pad, cy0 = cy - Box / 2;
+                        // The control library's check box: a circle, the accent (here orange) with a check when done.
+                        var box = new Ellipse
                         {
-                            Circle(c, cx, cy, 8, p.Orange);
-                            Circle(c, cx, cy, 3.2, p.OnAccent);
-                        }
-                        else
-                        {
-                            Arc(c, cx, cy, 7.4, -90, 360, p.Sub, 1.5, false);
-                        }
+                            Width = Box,
+                            Height = Box,
+                            Fill = new SolidColorBrush(it.Done ? p.Orange : p.Face),
+                            Stroke = it.Done ? null : new SolidColorBrush(p.Faint),
+                            StrokeThickness = 1,
+                        };
+                        Canvas.SetLeft(box, cx0);
+                        Canvas.SetTop(box, cy0);
+                        c.Children.Add(box);
+                        if (it.Done) DrawIcon(c, Icon.Check, cx0, cy0, cx0 + Box, cy0 + Box, IconSize.Xs, p.OnAccent);
 
-                        Text(c, it.Text, Pad + 26, y, w - Pad, y + RowH, 13.5, it.Done ? p.Sub : p.Text, 0, 0, p);
-                        if (it.Done) Line(c, Pad + 26, cy, Math.Min(w - Pad, Pad + 26 + TextWidth(it.Text, 13.5, "TextFont")), cy, p.Sub, 1);
+                        Text(c, it.Text, Pad + 26, y, w - Pad, y + RowH, Design.TypeBody, it.Done ? p.Sub : p.Text, 0, 0, p);
+                        if (it.Done) Line(c, Pad + 26, cy, Math.Min(w - Pad, Pad + 26 + TextWidth(it.Text, Design.TypeBody, "TextFont")), cy, p.Sub, 1);
                         shown++;
                     }
                     if (shown < slots)
                     {
                         double y = Top + RowH * shown;
-                        Text(c, "+", Pad - 1, y, Pad + 19, y + RowH, 17, p.Faint, 0, 1, p);
-                        Text(c, Loc.T("New Reminder"), Pad + 26, y, w - Pad, y + RowH, 13.5, p.Faint, 0, 0, p);
+                        Text(c, "+", Pad - 1, y, Pad + 19, y + RowH, Design.TypeHeadline, p.Faint, 0, 1, p);
+                        Text(c, Loc.T("New Reminder"), Pad + 26, y, w - Pad, y + RowH, Design.TypeBody, p.Faint, 0, 0, p);
                     }
                     break;
                 }
             case "photos":
-                c.Children.Add(new Rectangle { Width = w, Height = h, RadiusX = 22, RadiusY = 22, Fill = photo });
+                c.Children.Add(new Rectangle { Width = w, Height = h, RadiusX = Design.RadiusXl, RadiusY = Design.RadiusXl, Fill = photo });
                 break;
             case "weather":
                 Weather(c, size, w, h, p, manualCity, location);
@@ -647,11 +674,12 @@ internal static partial class WidgetFaces
         int lead = (Weekday(firstDay) - first + 7) % 7, days = DateTime.DaysInMonth(now.Year, now.Month);
         if (size == "large")
         {
-            Text(c, Loc.T(Months[now.Month - 1]), Pad + 4, Pad, w / 2, Pad + 22, 16, p.Blue, 2, 0, p);
+            Text(c, Loc.T(Months[now.Month - 1]), Pad + 4, Pad, w / 2, Pad + 22, Design.TypeHeadline, p.Blue, 2, 0, p);
             string lunarHeader = Loc.English ? $"{now.Year} · {LunarMonthDay(now)}" : $"{now.Year}年 · 农历{LunarMonthDay(now)}";
-            Text(c, lunarHeader, w / 2 - 40, Pad, w - Pad - 4, Pad + 22, 11.5, p.Sub, 0, 2, p);
+            Text(c, lunarHeader, w / 2 - 40, Pad, w - Pad - 4, Pad + 22, Design.TypeFootnote, p.Sub, 0, 2, p);
             double gx = Pad, cw = (w - 2 * Pad) / 7, y = Pad + 28;
-            for (int i = 0; i < 7; i++) Text(c, Loc.T(WeekShort[(first + i) % 7]), gx + i * cw, y, gx + (i + 1) * cw, y + 16, 10.5, p.Sub, 2, 1, p);
+            for (int i = 0; i < 7; i++)
+                Text(c, Loc.T(WeekShort[(first + i) % 7]), gx + i * cw, y, gx + (i + 1) * cw, y + 16, Design.TypeCaption, p.Sub, 2, 1, p);
             y += 20;
             int rows = (lead + days + 6) / 7;
             double rh = (h - Pad - y) / Math.Max(rows, 5);
@@ -662,25 +690,27 @@ internal static partial class WidgetFaces
                 bool today = d == now.Day, weekend = (first + cell % 7) % 7 >= 5;
                 if (today) Fill(c, cx - 18, y0 + 1, cx + 18, y0 + rh - 1, 10, p.Blue);
                 var ink = today ? p.OnAccent : weekend ? p.Sub : p.Text;
-                Text(c, d.ToString(), x0, y0, x0 + cw, y0 + rh * 0.56, 14, ink, 2, 1, p, halo: !today);
+                Text(c, d.ToString(), x0, y0, x0 + cw, y0 + rh * 0.56, Design.TypeBody, ink, 2, 1, p, halo: !today);
                 string label = DayLabel(new DateTime(now.Year, now.Month, d), out bool festival);
-                Text(c, label, x0, y0 + rh * 0.48, x0 + cw, y0 + rh - 5, 9, today ? A(p.OnAccent, 0.85) : festival ? p.Blue : p.Sub, 0, 1, p, halo: !today);
+                Text(c, label, x0, y0 + rh * 0.48, x0 + cw, y0 + rh - 5, Design.TypeCaption,
+                    today ? A(p.OnAccent, 0.85) : festival ? p.Blue : p.Sub, 0, 1, p, halo: !today);
             }
             return;
         }
         double leftW = size == "small" ? w - 2 * Pad : 126;
-        Text(c, Loc.T(WeekLong[Weekday(now)]), Pad + 2, Pad, Pad + leftW, Pad + 20, 14, p.Blue, 2, 0, p);
-        Text(c, now.Day.ToString(), Pad, Pad + 16, Pad + leftW, Pad + 80, 54, p.Text, 0, 0, p);
+        Text(c, Loc.T(WeekLong[Weekday(now)]), Pad + 2, Pad, Pad + leftW, Pad + 20, Design.TypeBody, p.Blue, 2, 0, p);
+        Text(c, now.Day.ToString(), Pad, Pad + 16, Pad + leftW, Pad + 80, Design.TypeHero, p.Text, 0, 0, p);
         string todayLabel = DayLabel(now, out bool fest);
         string lunarToday = Loc.English ? LunarMonthDay(now) : Loc.F("Lunar {0}", LunarMonthDay(now));
-        Text(c, lunarToday, Pad + 2, h - Pad - 40, Pad + leftW, h - Pad - 20, 12.5, p.Text, 2, 0, p);
+        Text(c, lunarToday, Pad + 2, h - Pad - 40, Pad + leftW, h - Pad - 20, Design.TypeBody, p.Text, 2, 0, p);
         Text(c, fest ? todayLabel : (Loc.English ? $"{now.Year} {Loc.T(Months[now.Month - 1])}" : $"{now.Year}年{Loc.T(Months[now.Month - 1])}"),
-             Pad + 2, h - Pad - 20, Pad + leftW, h - Pad, 12, fest ? p.Blue : p.Sub, 0, 0, p);
+             Pad + 2, h - Pad - 20, Pad + leftW, h - Pad, Design.TypeFootnote, fest ? p.Blue : p.Sub, 0, 0, p);
         if (size == "small") return;
         double gx2 = Pad + leftW + 6, gw = w - Pad - gx2, cw2 = gw / 7;
-        Text(c, Loc.T(Months[now.Month - 1]), gx2 + 4, Pad - 1, gx2 + gw, Pad + 17, 12.5, p.Blue, 2, 0, p);
+        Text(c, Loc.T(Months[now.Month - 1]), gx2 + 4, Pad - 1, gx2 + gw, Pad + 17, Design.TypeBody, p.Blue, 2, 0, p);
         double yy = Pad + 20;
-        for (int i = 0; i < 7; i++) Text(c, Loc.T(WeekShort[(first + i) % 7]), gx2 + i * cw2, yy, gx2 + (i + 1) * cw2, yy + 14, 9.5, p.Sub, 2, 1, p);
+        for (int i = 0; i < 7; i++)
+            Text(c, Loc.T(WeekShort[(first + i) % 7]), gx2 + i * cw2, yy, gx2 + (i + 1) * cw2, yy + 14, Design.TypeCaption, p.Sub, 2, 1, p);
         yy += 16;
         int rows2 = (lead + days + 6) / 7;
         double rh2 = Math.Min(17, (h - Pad - yy) / rows2);
@@ -690,7 +720,7 @@ internal static partial class WidgetFaces
             double x0 = gx2 + cell % 7 * cw2, y0 = yy + cell / 7 * rh2, cx = x0 + cw2 / 2, cy = y0 + rh2 / 2;
             bool today = d == now.Day, weekend = (first + cell % 7) % 7 >= 5;
             if (today) Circle(c, cx, cy, rh2 / 2 + 0.5, p.Blue);
-            Text(c, d.ToString(), x0, cy - rh2 / 2, x0 + cw2, cy + rh2 / 2, 10.5,
+            Text(c, d.ToString(), x0, cy - rh2 / 2, x0 + cw2, cy + rh2 / 2, Design.TypeCaption,
                  today ? p.OnAccent : weekend ? p.Sub : p.Text, 2, 1, p, halo: !today);
         }
     }
@@ -736,7 +766,7 @@ internal static partial class WidgetFaces
     // ---- Drawing helpers (Canvas in surface.cpp) ----
 
     // An app's icon drawn here: a rounded square in its colours with its symbol (the gallery reads no icons).
-    private static Grid MiniIcon(string glyph, uint top, uint bottom, double size)
+    private static Grid MiniIcon(Icon icon, uint top, uint bottom, double size)
     {
         static Color Rgb(uint c) => Color.FromArgb(255, (byte)(c >> 16), (byte)(c >> 8), (byte)c);
         var g = new Grid { Width = size, Height = size, IsHitTestVisible = false };
@@ -750,17 +780,17 @@ internal static partial class WidgetFaces
                 GradientStops = { new GradientStop { Color = Rgb(top), Offset = 0 }, new GradientStop { Color = Rgb(bottom), Offset = 1 } },
             },
         });
-        g.Children.Add(new FontIcon { Glyph = glyph, FontSize = size * 0.45, Foreground = new SolidColorBrush(Colors.White) });
+        g.Children.Add(Icons.Create(icon, IconSize.Md, new SolidColorBrush(Colors.White)));
         return g;
     }
 
     private static Color A(Color c, double a) => Color.FromArgb((byte)Math.Round(c.A * a), c.R, c.G, c.B);
 
     // weight: 0 regular, 1 medium, 2 semibold; align 0 left, 1 centre, 2 right; one line, centred in the rect.
-    // On glass, 12.5 DIP and below a regular is set a step heavier, and every line has its halo below.
+    // On glass, Body and below a regular is set a step heavier (GlassWeight), and every line has its halo below.
     private static void Text(Canvas c, string s, double l, double t, double r, double b, double size, Color ink, int weight, int align, Pal p, bool halo = true)
     {
-        if (size <= 12.5 && weight == 0) weight = 1;
+        if (size <= Design.TypeBody && weight == 0) weight = 1; // GlassWeight: text up to Body rises a weight on the glass
         string font = weight switch { 0 => "TextFont", 1 => "EmphasisFont", _ => "TitleFont" };
         double o = 0.6;
         for (int pass = halo ? 0 : 1; pass < 2; pass++)
@@ -814,20 +844,12 @@ internal static partial class WidgetFaces
         c.Children.Add(tb);
     }
 
-    private static void Glyph(Canvas c, string g, double l, double t, double r, double b, double size, Color ink)
+    private static void DrawIcon(Canvas c, Icon icon, double l, double t, double r, double b, IconSize size, Color ink)
     {
-        var f = new FontIcon
-        {
-            Glyph = g,
-            FontSize = size,
-            Foreground = new SolidColorBrush(ink),
-            Width = r - l,
-            Height = b - t,
-            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-        };
-        Canvas.SetLeft(f, l);
-        Canvas.SetTop(f, t);
-        c.Children.Add(f);
+        var path = Icons.Create(icon, size, new SolidColorBrush(ink));
+        Canvas.SetLeft(path, (l + r - path.Width) / 2);
+        Canvas.SetTop(path, (t + b - path.Height) / 2);
+        c.Children.Add(path);
     }
 
     private static void Circle(Canvas c, double cx, double cy, double r, Color fill)
@@ -858,16 +880,6 @@ internal static partial class WidgetFaces
             StrokeStartLineCap = PenLineCap.Round,
             StrokeEndLineCap = PenLineCap.Round
         });
-
-    // A rate's arrow: a shaft and two head strokes, down for what comes in, up for what goes out.
-    private static void RateArrow(Canvas c, double cx, double cy, double r, bool down, Color ink)
-    {
-        double w = Math.Max(1.2, r * 0.34), tip = down ? cy + r : cy - r, tail = down ? cy - r : cy + r;
-        double head = down ? tip - r * 0.6 : tip + r * 0.6;
-        Line(c, cx, tail, cx, tip, ink, w);
-        Line(c, cx, tip, cx - r * 0.62, head, ink, w);
-        Line(c, cx, tip, cx + r * 0.62, head, ink, w);
-    }
 
     // One series of the traffic graph, its newest second on the right edge.
     private static void GraphLine(Canvas c, double[] v, double top, double l, double t, double r, double b, Color ink)

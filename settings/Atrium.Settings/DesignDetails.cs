@@ -66,16 +66,15 @@ public sealed partial class MainWindow
 
     private static Curve[] Curves =>
     [
-        new(Loc.T("kPop · Spring"), Loc.T("Duration 0.36 s · Bounce 0.38"),
-            Loc.T("Closed-form spring, damping ratio 0.62; split into 12 Hermite segments for DirectComposition"),
+        new(Loc.T("Pop · Spring"), Loc.T("Duration 0.36 s · Bounce 0.38"), Loc.T("Spring, damping ratio 0.62"),
             Loc.T("Popup appears: scale 0.92 → 1, peaks at 1.0067"), 0.6, t => Motion.Spring(t, 0.36, 0.62)),
-        new(Loc.T("kSmooth · Spring"), Loc.T("Duration 0.48 s · Bounce 0.23"), Loc.T("Closed-form spring, damping ratio 0.77"),
+        new(Loc.T("Smooth · Spring"), Loc.T("Duration 0.48 s · Bounce 0.23"), Loc.T("Spring, damping ratio 0.77"),
             Loc.T("Status ring: battery, volume and brightness"), 0.8, t => Motion.Spring(t, 0.48, 0.77)),
-        new(Loc.T("Stack · Critically damped spring"), Loc.T("Duration 0.60 s · Bounce 0"), Loc.T("Closed-form spring, damping ratio 1"),
+        new(Loc.T("Settle · Critically damped spring"), Loc.T("Duration 0.60 s · Bounce 0"), Loc.T("Spring, damping ratio 1"),
             Loc.T("Scrolling through notifications snaps to one"), 1.0, t => Motion.Spring(t, 0.60, 1.0)),
-        new(Loc.T("EaseOut · Cubic ease-out"), "1 − (1 − t)³ · 320 ms", "1 − (1 − t)³",
+        new(Loc.T("Ease Out · Cubic"), "320 ms", "1 − (1 − t)³",
             Loc.T("Page changes, fades, staggered lists, ink shifts"), 0.32, t => Motion.EaseOut(t / 0.32)),
-        new(Loc.T("EaseOutBack · Back ease-out"), "s = 1.5 · 260 ms", "1 + (s + 1)(t − 1)³ + s(t − 1)²",
+        new(Loc.T("Ease Out Back · Overshoot"), "s = 1.5 · 260 ms", "1 + (s + 1)(t − 1)³ + s(t − 1)²",
             Loc.T("Start menu tiles appearing"), 0.26, t => Motion.EaseOutBack(t / 0.26, 1.5)),
         new(Loc.T("Approach · Exponential approach"), Loc.T("In 20/s · Out 11/s"),
             Loc.T("1 − e^(−rate · t), continuing from the current value each frame"),
@@ -85,37 +84,40 @@ public sealed partial class MainWindow
             Loc.T("Opening a taskbar app: one hop only"), 0.48, t => Motion.Hop(t, 0.48)),
     ];
 
-    // The type ramp (DESIGN.md §1.2): name, size, MiSans file, its weight, macOS counterpart, where.
-    private static (string Name, double Size, string Font, string Weight, string Mac, string Use)[] TypeRamp =>
+    // The type ramp (DESIGN.md §2): name, size, line height, font, weights, where.
+    private static (string Name, double Size, double Line, string Font, string Weight, string Use)[] TypeRamp =>
     [
-        ("Large Title", 30, "TitleFont", "Semibold 520", "Large Title · 26", Loc.T("Page titles, product name")),
-        ("Title", 20, "TitleFont", "Semibold 520", "Title 1 · 22", Loc.T("Empty-state titles, calendar month")),
-        ("Value", 15, "EmphasisFont", "Demibold 450", "—", Loc.T("Slider values (tabular figures)")),
-        ("Row", 15, "TextFont", "Medium 380", "Body · 13", Loc.T("Settings row titles")),
-        ("Body", 13.5, "TextFont", "Medium 380", "Body · 13", Loc.T("Panel body, notification content")),
-        ("Section", 13, "EmphasisFont", "Demibold 450", "—", Loc.T("Group headings")),
-        ("Note", 13, "TextFont", "Medium 380", "Callout · 12", Loc.T("Notes under a row")),
-        ("Footnote", 12, "TextFont", "Medium 380", "Footnote · 10", Loc.T("Footnotes; glass rises in Demibold")),
+        ("Hero", Design.TypeHero, Design.TypeHeroLine, "TextFont", "Regular", Loc.T("Temperatures, digital clock")),
+        ("Display", Design.TypeDisplay, Design.TypeDisplayLine, "TitleFont", "Semibold", Loc.T("Large levels and dates")),
+        ("Large Title", Design.TypeLargeTitle, Design.TypeLargeTitleLine, "TitleFont", "Semibold", Loc.T("Page titles, large widget values")),
+        ("Title", Design.TypeTitle, Design.TypeTitleLine, "TitleFont", "Semibold", Loc.T("Panel titles, Spotlight's field")),
+        ("Headline", Design.TypeHeadline, Design.TypeHeadlineLine, "TextFont", "Regular / Semibold", Loc.T("Card and notification titles, settings rows")),
+        ("Body", Design.TypeBody, Design.TypeBodyLine, "TextFont", "Regular / Semibold", Loc.T("Panel text, the menu bar, menus, rows, buttons")),
+        ("Footnote", Design.TypeFootnote, Design.TypeFootnoteLine, "TextFont", "Regular / Semibold", Loc.T("Notes, tooltips, icon names")),
+        ("Caption", Design.TypeCaption, Design.TypeCaptionLine, "TextFont", "Regular / Semibold", Loc.T("Times, badges, lunar dates")),
     ];
 
     // Logical width from, typical screens, bar height, icon, bottom margin, magnification.
     private static (double From, string Screens, int Height, int Icon, int Margin, double Magnify)[] SizeClasses =>
     [
         (0, Loc.T("1366×768 @100%, 1920×1080 @150%"), 52, 26, 8, 1.5),
-        (1280, Loc.T("1920×1080 @125%, 2560×1600 @175%, 3200×2000 @200%"), 60, 30, 10, 1.7),
+        (1280, Loc.T("1920×1080 @125%, 2560×1600 @175%, 3200×2000 @200%"), 60, 30, 12, 1.7),
         (1680, Loc.T("1920×1080 @100%, 2560×1440 @125%"), 64, 32, 12, 1.7),
-        (2400, Loc.T("2560×1440 @100%, 3840×2160 @150%"), 68, 34, 14, 1.6),
+        (2400, Loc.T("2560×1440 @100%, 3840×2160 @150%"), 68, 34, 16, 1.6),
     ];
 
     private static (string Element, string Radius, string Rule)[] Corners =>
     [
-        (Loc.T("Bar"), Loc.T("cornerRadius, default 30"), Loc.T("At most half the bar height: a capsule by default")),
+        (Loc.T("Bar"), Loc.T("Set by the user, a capsule by default"), Loc.T("At most half the bar height")),
         (Loc.T("Popup panel"), Loc.T("Same as the bar, 8 to height / 2"), Loc.T("Popup and bar share one material and one shape")),
-        (Loc.T("Modules inside a panel"), Loc.T("min(panel radius, 22)"), Loc.T("A very round panel does not turn its modules into capsules")),
-        (Loc.T("Tray icon plate"), "clamp(R − m − 2, 6, 12)", Loc.T("Concentric: outer radius minus the inset")),
-        (Loc.T("Desktop widget"), Loc.T("22 (cell 164)"), Loc.T("About 13% of the side, as macOS widgets")),
-        (Loc.T("Capsule control"), Loc.T("Height / 2"), Loc.T("G3 continuous ends; round knobs stay circular")),
-        (Loc.T("Hover and press plates"), "8–12", Loc.T("At most the container radius minus the inset")),
+        (Loc.T("Control centre modules"), Loc.T("min(panel radius, 24)"), Loc.T("Modules are glass of their own: no nesting rule")),
+        (Loc.T("Widgets, Launchpad, Spotlight"), "24", Loc.T("Cards share the same radius")),
+        (Loc.T("Window preview"), Loc.T("16, its cards 8"), Loc.T("Concentric: outer radius minus the inset")),
+        (Loc.T("Menus"), Loc.T("20, items 16"), Loc.T("Context menus, dropdowns and pop-up menus")),
+        (Loc.T("Blocks and photos in a card"), "8–12", Loc.T("At most the container radius minus the inset")),
+        (Loc.T("Menu bar hover plate"), "4", Loc.T("The smallest radius")),
+        (Loc.T("Capsule controls"), Loc.T("Height / 2"), Loc.T("Buttons, switches, sliders, segments, chips, tooltips")),
+        (Loc.T("Tray icon plate"), "clamp(R − m − 2, 4, 12)", Loc.T("R the panel radius, m the inset")),
     ];
 
     private readonly List<(double Start, Curve Curve, Action<double> Show)> _playing = [];
@@ -134,7 +136,7 @@ public sealed partial class MainWindow
     private void BuildDesignDetails(StackPanel into)
     {
         into.Children.Add(Section(Loc.T("Motion parameters"),
-            Loc.T("Springs are given Apple's way: duration and bounce (= 1 − damping ratio). Popup animations play in DirectComposition; the rest are computed per frame by the render thread on the composition clock."),
+            Loc.T("Springs are described by duration and bounce (bounce = 1 − damping ratio) and advance in closed form. Popup animations are played by the system compositor; the rest advance each frame on the composition clock."),
             Table([Loc.T("Curve"), Loc.T("Parameters"), Loc.T("Form"), Loc.T("Used for")], [1.2, 1.2, 2.0, 1.6],
                 Curves.Select(c => new[] { c.Name, c.Spec, c.Formula, c.Use }))));
         var liquid = BarSettings.Liquid();
@@ -155,27 +157,36 @@ public sealed partial class MainWindow
                 [Loc.T("Tint"), Hex(liquid.Tint), Hex(frosted.Tint), Hex(CurrentSettings.Tint)],
             ])));
         into.Children.Add(Section(Loc.T("Typography parameters"),
-            Loc.T("Weights are never synthesized: the style picks a font file. MiSans's weights sit one step below their names: Medium 380 as regular, Demibold 450 as medium, Semibold 520 as semibold."),
+            Loc.T("Weights are never synthesized: the style picks a font file. MiSans's weights sit one step below their names: Medium 380 as regular, Demibold 450 as medium, Semibold 520 as semibold. Line heights sit on the 4 grid."),
             TypeCard(true)));
         into.Children.Add(Section(Loc.T("Corner radius"),
-            Loc.T("Every outline resolves as G3: curvature and its rate are zero where straight edges meet. Cards 24, buttons take half their height; circles keep constant curvature."),
+            Loc.T("Fixed radii are only 4, 8, 12, 16, 24 and the capsule; the rest follow nesting, r = max(R − inset, 4). Every outline is G3 continuous."),
             Table([Loc.T("Element"), Loc.T("Corner radius"), Loc.T("Rule")], [1.1, 1.3, 2.2], Corners.Select(c => new[] { c.Element, c.Radius, c.Rule }))));
         into.Children.Add(RadiusCard());
         into.Children.Add(Section(Loc.T("Spacing"), null,
             Table([Loc.T("Name"), Loc.T("Value"), Loc.T("Use")], [0.6, 0.5, 2.6], Spacing.Select(s => new[] { s.Name, s.Value.ToString(), s.Use }))));
+        into.Children.Add(IconDetails());
+        into.Children.Add(ControlDetails());
+        into.Children.Add(StateDetails());
+        into.Children.Add(LayerDetails());
+        into.Children.Add(ShadowDetails());
         into.Children.Add(Section(Loc.T("Dimensions"),
             Loc.T("Resolution becomes logical width (pixels ÷ scale), then the bar's size is chosen. Icons are half the bar height; the bar is about 6% of the logical screen height."),
             SizeCard()));
         into.Children.Add(Section(Loc.T("Ink"),
             Loc.T("Decided by the brightness behind the glass: above 0.50 dark ink, below 0.42 light ink, with no switch in between; a 450 ms ease-out crossfade on change. Ink has three opacity levels."),
             InkCard()));
-        var link = new HyperlinkButton
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24 };
+        foreach (var (text, file) in new[] { (Loc.T("Design specification"), "DESIGN.md"), (Loc.T("Control library"), "CONTROLS.md") })
         {
-            Content = Loc.T("Full specification: docs/DESIGN.md"),
-            NavigateUri = new Uri("https://github.com/wynter-yaxley/atrium-desktop/blob/main/docs/DESIGN.md"),
-            Padding = new Thickness(0),
-        };
-        into.Children.Add(link);
+            links.Children.Add(new HyperlinkButton
+            {
+                Content = text,
+                NavigateUri = new Uri("https://github.com/wynter-yaxley/atrium-desktop/blob/main/docs/" + file),
+                Padding = new Thickness(0),
+            });
+        }
+        into.Children.Add(links);
     }
 
     // A plain table on a card: a header in footnote ink, rows split by hairlines, numbers tabular.
@@ -197,8 +208,9 @@ public sealed partial class MainWindow
             for (int c = 0; c < cells.Length && c < head.Length; c++)
             {
                 var t = Tabular(Text(cells[c], header ? "FootnoteStyle" : c == 0 ? "RowTitleStyle" : "RowNoteStyle"));
-                if (!header && c == 0) t.FontSize = 14;
+                if (!header && c == 0) t.FontSize = 13;
                 t.TextWrapping = TextWrapping.Wrap;
+                t.Tag = Loc.Verbatim; // the callers' text is translated already
                 t.Margin = new Thickness(0, header ? 0 : 9, 0, header ? 6 : 9);
                 Grid.SetRow(t, r);
                 Grid.SetColumn(t, c);
@@ -227,11 +239,11 @@ public sealed partial class MainWindow
         var rows = new StackPanel { Spacing = 0 };
         for (int i = 0; i < TypeRamp.Length; i++)
         {
-            var (name, size, font, weight, mac, use) = TypeRamp[i];
-            var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 10, 0, 10) };
+            var (name, size, line, font, weight, use) = TypeRamp[i];
+            var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 8, 0, 8) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(detailed ? 170 : 120) });
-            if (detailed) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(200) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(detailed ? 190 : 120) });
+            if (detailed) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star) });
             var sample = new TextBlock
             {
                 Text = detailed ? name : Loc.T("Under the glass, content first Aa 0123"),
@@ -239,17 +251,18 @@ public sealed partial class MainWindow
                 FontSize = detailed ? 15 : size,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                Tag = detailed ? Loc.Verbatim : null,
             };
-            var spec = Tabular(Text(detailed ? $"{size} · {weight}" : name, "RowNoteStyle"));
+            var spec = Tabular(Text(detailed ? $"{size} / {line} · {weight}" : name, "RowNoteStyle"));
+            spec.Tag = Loc.Verbatim;
             spec.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(spec, 1);
             g.Children.Add(sample);
             g.Children.Add(spec);
             if (detailed)
             {
-                var where = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                where.Children.Add(Text("macOS " + mac, "FootnoteStyle"));
-                where.Children.Add(Text(use, "RowNoteStyle"));
+                var where = Text(use, "RowNoteStyle");
+                where.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(where, 2);
                 g.Children.Add(where);
             }
@@ -259,7 +272,7 @@ public sealed partial class MainWindow
         return Card(rows);
     }
 
-    private Border CurveCard(Curve c)
+    private Button CurveCard(Curve c)
     {
         // Drawn again at the card's width: the curve, its 0 and 1 lines, a cursor on it, and below
         // the same motion on a moving chip, the way it looks on screen.
@@ -278,7 +291,7 @@ public sealed partial class MainWindow
         plot.Children.Add(cursor);
 
         var track = new Grid { Height = 22 };
-        track.Children.Add(new Border { CornerRadius = new CornerRadius(11), Background = Tokens.Brush("FillBrush") });
+        track.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = Tokens.Brush("FillBrush") });
         var lane = new Canvas();
         var chip = new Rectangle { Width = Chip, Height = 14, RadiusX = 7, RadiusY = 7, Style = StyleOf("GlyphAccentFillStyle") };
         Canvas.SetTop(chip, 4);
@@ -320,14 +333,15 @@ public sealed partial class MainWindow
         text.Children.Add(spec);
         text.Children.Add(Text(c.Use, "RowNoteStyle"));
 
-        var body = new StackPanel { Spacing = 10 };
+        var body = new StackPanel { Spacing = 8 };
         body.Children.Add(text);
         body.Children.Add(plot);
         body.Children.Add(track);
         var card = Card(body);
-        AutomationProperties.SetName(card, c.Name);
-        card.PointerPressed += (_, _) => Play(c, Show);
-        return card;
+        var button = new Button { Style = StyleOf("CardButtonStyle"), Content = card };
+        AutomationProperties.SetName(button, c.Name);
+        button.Click += (_, _) => Play(c, Show);
+        return button;
     }
 
     private void Play(Curve c, Action<double> show)
@@ -367,33 +381,17 @@ public sealed partial class MainWindow
 
     private static Border RadiusCard()
     {
-        // Concentric: the bar's capsule radius, a 12 inset, the inner radius that keeps the gap even.
-        const double R = 30, P = 12, Ww = 240, Hh = 132;
-        var demo = new Canvas { Width = Ww, Height = Hh };
-        var outer = new Rectangle { Width = Ww, Height = Hh, RadiusX = R, RadiusY = R, Style = StyleOf("GlyphInkStyle") };
-        var inner = new Rectangle { Width = Ww - 2 * P, Height = Hh - 2 * P, RadiusX = R - P, RadiusY = R - P, Style = StyleOf("GlyphAccentStyle") };
-        Canvas.SetLeft(inner, P);
-        Canvas.SetTop(inner, P);
-        demo.Children.Add(outer);
-        demo.Children.Add(inner);
-        var label = Text(Loc.F("R {0} − inset {1} = r {2}", R, P, R - P), "RowTitleStyle");
-        label.Width = Ww - 2 * P;
-        label.TextAlignment = TextAlignment.Center;
-        Canvas.SetLeft(label, P);
-        Canvas.SetTop(label, Hh / 2 - 10);
-        demo.Children.Add(label);
-        var left = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
-        left.Children.Add(demo);
-        var why = Text(Loc.T("Inner radii shrink with the inset; straight-edge spacing stays even."), "RowNoteStyle");
-        why.HorizontalAlignment = HorizontalAlignment.Center;
-        left.Children.Add(why);
-
-        var ladder = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 20, VerticalAlignment = VerticalAlignment.Center };
-        (double R, string Use)[] steps = [(6, Loc.T("Min")), (10, Loc.T("Hover plate")), (22, Loc.T("Module · Widget")), (30, Loc.T("Bar and popup"))];
-        foreach (var (r, use) in steps)
+        // The fixed radii, each on a 60 square; the capsule on a wider one, as the bar it makes.
+        var ladder = new ResponsiveGrid { MinCellWidth = 96, Gap = 16 };
+        (double R, string Label, string Use)[] steps =
+        [
+            (Design.RadiusXs, "4", Loc.T("Menu bar plate")), (Design.RadiusS, "8", Loc.T("Photos, small blocks")),
+            (Design.RadiusM, "12", Loc.T("Tray plate")), (Design.RadiusL, "16", Loc.T("Menu items, previews")),
+            (Design.RadiusXl, "24", Loc.T("Cards, widgets")), (30, Loc.T("Capsule"), Loc.T("Controls, the bar")),
+        ];
+        foreach (var (r, label, use) in steps)
         {
-            var s = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
-            // The bar's radius is half its height: drawn as the capsule it makes.
+            var s = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
             s.Children.Add(new Rectangle
             {
                 Width = r >= 30 ? 100 : 60,
@@ -403,7 +401,7 @@ public sealed partial class MainWindow
                 Style = StyleOf("GlyphInkStyle"),
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
-            var v = Text(r.ToString(), "RowTitleStyle");
+            var v = Tabular(Text(label, "RowTitleStyle"));
             v.HorizontalAlignment = HorizontalAlignment.Center;
             s.Children.Add(v);
             var u = Text(use, "FootnoteStyle");
@@ -411,10 +409,7 @@ public sealed partial class MainWindow
             s.Children.Add(u);
             ladder.Children.Add(s);
         }
-        var grid = new ResponsiveGrid { MinCellWidth = 300, Gap = 24 };
-        grid.Children.Add(left);
-        grid.Children.Add(ladder);
-        return Card(grid);
+        return Card(ladder);
     }
 
     // ---- Sizes ----
@@ -471,7 +466,7 @@ public sealed partial class MainWindow
         var here = Text(Loc.F(
             "This screen: {0} × {1} pixels, scale {2:0}% → logical width {3:0}. Suggested bar height {4}, icons {5}; currently bar height {6:0}, icons {7:0}.",
             area.Width, area.Height, scale * 100, logical, suggestedHeight, suggestedIcon, CurrentSettings.Height, CurrentSettings.IconSize), "RowNoteStyle");
-        here.Margin = new Thickness(10, 12, 10, 0);
+        here.Margin = new Thickness(8, 12, 8, 0);
         var s = new StackPanel();
         s.Children.Add(g);
         s.Children.Add(here);
@@ -484,7 +479,7 @@ public sealed partial class MainWindow
     {
         static Border Panel(Color bg, Color ink, (string Name, double A)[] steps, Color warn, string title)
         {
-            var s = new StackPanel { Spacing = 6 };
+            var s = new StackPanel { Spacing = 8 };
             var head = new TextBlock { Text = title, FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(150, ink.R, ink.G, ink.B)) };
             s.Children.Add(head);
             foreach (var (name, a) in steps)
@@ -492,26 +487,26 @@ public sealed partial class MainWindow
                 s.Children.Add(new TextBlock
                 {
                     Text = $"{name} · {a * 100:0}%",
-                    FontSize = 13.5,
+                    FontSize = 13,
                     FontFamily = (FontFamily)Application.Current.Resources[name == Loc.T("Primary text") ? "EmphasisFont" : "TextFont"],
                     Foreground = new SolidColorBrush(Color.FromArgb((byte)Math.Round(a * 255), ink.R, ink.G, ink.B)),
                 });
             }
 
-            var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
             foreach (var (c, label) in new[] { (Color.FromArgb(255, 0x0A, 0x84, 0xFF), "#0A84FF"), (warn, $"#{warn.R:X2}{warn.G:X2}{warn.B:X2}") })
             {
                 var chip = new Border
                 {
-                    CornerRadius = new CornerRadius(10),
-                    Padding = new Thickness(10, 3, 10, 4),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(8, 4, 8, 4),
                     Background = new SolidColorBrush(c),
                     Child = new TextBlock { Text = label, FontSize = 11, Foreground = new SolidColorBrush(Colors.White) }
                 };
                 chips.Children.Add(chip);
             }
             s.Children.Add(chips);
-            return new Border { Background = new SolidColorBrush(bg), CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 14, 18, 16), Child = s };
+            return new Border { Background = new SolidColorBrush(bg), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 16, 16, 16), Child = s };
         }
         var grid = new ResponsiveGrid { MinCellWidth = 280, Gap = 16, StretchLastRow = true };
         grid.Children.Add(Panel(Color.FromArgb(255, 0x24, 0x2A, 0x3A), Colors.White,

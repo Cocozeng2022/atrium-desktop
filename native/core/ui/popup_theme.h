@@ -1,6 +1,8 @@
 // Popup theme colors, monitor-edge placement helpers, and the compositor-paced frame pump.
 #pragma once
 
+#include "design_tokens.h"
+
 #include <windows.h>
 #include <d2d1_3.h>
 
@@ -18,7 +20,8 @@ namespace atrium {
 // `panel` is only painted when the glass is unavailable (its own tone).
 struct Theme {
     bool light = false; // dark ink
-    D2D1_COLOR_F panel, border, text, subtext, faint, hover, press, accent, accentText, divider, card, cardHot, halo;
+    // track: the unlit part of a level or a meter (a slider's rail, the Wi-Fi fan's dark bars).
+    D2D1_COLOR_F panel, border, text, subtext, faint, track, hover, press, accent, accentText, divider, card, cardHot, halo;
     static Theme For(bool darkInk);
     // Between the light (0) and the dark (1) ink, while the ink fades.
     static Theme Mix(float darkInk);
@@ -31,7 +34,7 @@ struct Theme {
 // Where every popup goes (D32): kPopupGapDip inside the bar's glass on whichever
 // edge it sits on; Left aligns with the bar's start (left, or top on a side edge),
 // Right with its end, Center with the work area's middle; inside the work area.
-constexpr float kPopupGapDip = 12;
+constexpr float kPopupGapDip = design::kPopupGapToBar;
 enum class PopupAlign { Left, Right, Center };
 float PopupScale(RECT bar); // px per DIP on the bar's monitor
 RECT PopupRect(RECT bar, D2D1_SIZE_F sizeDip, PopupAlign align);

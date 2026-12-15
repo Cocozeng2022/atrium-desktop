@@ -144,9 +144,17 @@ void StartMenu::SetSize(int grid, int icons)
 
 D2D1_RECT_F StartMenu::MainRect() const { return D2D1::RectF(0, 0, W(), H() - barH_ - kGap); }
 D2D1_RECT_F StartMenu::ShelfRect() const { return D2D1::RectF(0, H() - barH_, W(), H()); }
-D2D1_RECT_F StartMenu::AllButton() const { return D2D1::RectF(W() - kSearchX - kAllW, kSearchTop, W() - kSearchX, kSearchTop + kSearchH); }
-D2D1_RECT_F StartMenu::SyncButton() const { return D2D1::RectF(AllButton().left - 8 - kSearchH, kSearchTop, AllButton().left - 8, kSearchTop + kSearchH); }
-D2D1_RECT_F StartMenu::SearchRect() const { return D2D1::RectF(kSearchX, kSearchTop, SyncButton().left - 8, kSearchTop + kSearchH); }
+D2D1_RECT_F StartMenu::AllButton() const
+{
+    const float top = kSearchTop + (kSearchH - design::kControlButtonHeight) / 2;
+    return D2D1::RectF(W() - kSearchX - kAllW, top, W() - kSearchX, top + design::kControlButtonHeight);
+}
+D2D1_RECT_F StartMenu::SyncButton() const
+{
+    const float d = design::kControlIconButtonStandard, top = kSearchTop + (kSearchH - d) / 2;
+    return D2D1::RectF(AllButton().left - design::kSpaceS - d, top, AllButton().left - design::kSpaceS, top + d);
+}
+D2D1_RECT_F StartMenu::SearchRect() const { return D2D1::RectF(kSearchX, kSearchTop, SyncButton().left - design::kSpaceS, kSearchTop + kSearchH); }
 float StartMenu::ListBottom() const { return MainRect().bottom - 44; }
 float StartMenu::GridX() const { return (W() - float(cols_) * CellW()) / 2; }
 float StartMenu::ButtonSize() const { return std::min(44.f, barH_ - 12); }

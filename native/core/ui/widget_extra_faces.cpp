@@ -3,6 +3,7 @@
 // the desktop's files and apps gathered into a box of glass, as the desktop organizers (Fences and
 // their kind) gather them.
 #include "ui/widget_faces_internal.h"
+#include "design_tokens.h"
 
 #include "localization.h"
 #include "ui/now_playing_card.h"
@@ -10,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 
 namespace atrium {
 
@@ -17,26 +19,39 @@ namespace {
 
 using Pal = WidgetPal;
 
-constexpr float kPad = 16;
-constexpr D2D1_COLOR_F kHeart{1.f, 0.216f, 0.373f, 1.f}; // a liked track's heart (#FF375F), the card's
+constexpr float kPad = design::kWidgetPad;
+constexpr D2D1_COLOR_F kHeart = kit::Argb(design::kColorPink);
 
-void PaintArt(Canvas& c, const WidgetWorld& world, const Pal& p, D2D1_RECT_F r, float radius)
+void PaintArt(Canvas& c, const WidgetWorld& world, const Theme& t, D2D1_RECT_F r)
 {
     if (!world.mediaArt.Empty()) {
         c.Image(L"wm|art", world.mediaArt, r);
         return;
     }
-    c.Fill(r, radius, WidgetAlpha(p.text, 0.10f));
-    c.Glyph(L"\uE8D6", r, (r.right - r.left) * 0.42f, p.sub); // MusicNote, as the card's
+    kit::IconPlaceholder(c, t, r, Icon::Music);
+}
+
+std::wstring MusicClock(int64_t us)
+{
+    const int64_t s = std::max<int64_t>(0, us / 1000000);
+    wchar_t text[32];
+    if (s >= 3600)
+        swprintf_s(text, L"%lld:%02lld:%02lld", s / 3600, s / 60 % 60, s % 60);
+    else
+        swprintf_s(text, L"%lld:%02lld", s / 60, s % 60);
+    return text;
 }
 
 // A transport control as the card has it: the mark alone in its circle, dimmed while the player
 // cannot take it.
-void PaintControl(Canvas& c, const Pal& p, D2D1_POINT_2F o, float r, int dir, bool playing, bool enabled, const wchar_t* id, std::vector<WidgetHit>& hits)
+void PaintControl(Canvas& c, const Theme& t, D2D1_POINT_2F o, float r, int dir, bool playing, bool enabled, const wchar_t* id, std::vector<WidgetHit>& hits)
 {
-    c.BeginGroup(enabled ? 1.f : 0.35f, 1, o.x, o.y);
+    kit::State s{};
+    s.disabled = !enabled;
+    c.Circle(o.x, o.y, r, kit::Plate(t, s));
+    c.BeginGroup(1, kit::PressScale(s.press), o.x, o.y);
     c.BeginInkArea(D2D1::RectF(o.x - r, o.y - r, o.x + r, o.y + r));
-    PaintMediaMark(c, o, dir == 0, playing, dir, p.text);
+    PaintMediaMark(c, o, dir == 0, playing, dir, enabled ? t.text : t.faint);
     c.EndInkArea();
     c.EndGroup();
     if (enabled)
@@ -96,113 +111,118 @@ ShelfGrid GridOf(WidgetKind kind, WidgetSize size, bool hideNames, float fw, flo
     return g;
 }
 
-void PaintShelfIcon(Canvas& c, const Pal& p, const ShelfItem& it, D2D1_RECT_F r)
+void PaintShelfIcon(Canvas& c, const Theme& t, const ShelfItem& it, D2D1_RECT_F r)
 {
     if (it.icon && !it.icon->Empty()) {
         c.Image(L"shelf|" + it.path + L"|" + std::to_wstring(it.modified) + L"|" + std::to_wstring(it.icon->width), *it.icon, r);
         return;
     }
-    const wchar_t* glyph = it.kind == ShelfKind::Folder  ? L"\uE8B7" :
-                           it.kind == ShelfKind::Picture ? L"\uEB9F" :
-                           it.kind == ShelfKind::App     ? L"\uECAA" :
-                                                           L"\uE8A5";
-    c.Fill(r, (r.right - r.left) * 0.22f, WidgetAlpha(p.text, 0.08f));
-    c.Glyph(glyph, r, (r.right - r.left) * 0.45f, p.sub);
+    const Icon icon = it.kind == ShelfKind::Folder  ? Icon::Folder :
+                      it.kind == ShelfKind::Picture ? Icon::Photo :
+                      it.kind == ShelfKind::App     ? Icon::AppWindow :
+                                                      Icon::File;
+    kit::IconPlaceholder(c, t, r, icon);
 }
 
 } // namespace
 
 // The small widget: the art in its corner with the bars opposite, the track and the artist under it,
 // and the three controls along the bottom, a size down from the card's.
-void PaintSmallMusic(Canvas& c, const WidgetWorld& world, const Pal& p, const NowPlayingLayout& card, float fw, float fh, const std::wstring& title,
+void PaintSmallMusic(Canvas& c, const WidgetWorld& world, const Theme& t, const NowPlayingLayout& card, float fw, float fh, const std::wstring& title,
                      const std::wstring& artist, std::vector<WidgetHit>& hits)
 {
     const MediaSnapshot* m = world.media && world.media->active ? world.media : nullptr;
     const bool playing = m && m->state == MediaPlaybackState::Playing;
     constexpr float kArt = 48, kControlR = 14, kControlStep = 44;
     const D2D1_RECT_F a = D2D1::RectF(kPad, kPad, kPad + kArt, kPad + kArt);
-    PaintArt(c, world, p, a, kArt * card.artRadius / card.art);
+    PaintArt(c, world, t, a);
     hits.push_back({a, L"music:app"});
     NowPlayingLayout bars = card;
     bars.barsRight = fw - kPad;
-    PaintNowPlayingBars(c, bars, kPad + kArt / 2, world.mediaBars.data(), world.mediaTint ? *world.mediaTint : p.text);
+    PaintNowPlayingBars(c, bars, kPad + kArt / 2, world.mediaBars.data(), world.mediaTint ? *world.mediaTint : t.text);
     const float textTop = kPad + kArt + 8;
-    c.Text(title, D2D1::RectF(kPad, textTop, fw - kPad, textTop + 19), card.body, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(artist, D2D1::RectF(kPad, textTop + 19, fw - kPad, textTop + 38), card.body, p.sub);
+    c.Text(title, D2D1::RectF(kPad, textTop, fw - kPad, textTop + 19), card.body, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(artist, D2D1::RectF(kPad, textTop + 19, fw - kPad, textTop + 38), card.body, t.subtext);
     const float cy = fh - kPad - kControlR;
-    PaintControl(c, p, D2D1::Point2F(fw / 2 - kControlStep, cy), kControlR, -1, playing, m && m->canPrevious, L"music:prev", hits);
-    PaintControl(c, p, D2D1::Point2F(fw / 2, cy), kControlR, 0, playing, m && m->canPlayPause, L"music:play", hits);
-    PaintControl(c, p, D2D1::Point2F(fw / 2 + kControlStep, cy), kControlR, 1, playing, m && m->canNext, L"music:next", hits);
+    PaintControl(c, t, D2D1::Point2F(fw / 2 - kControlStep, cy), kControlR, -1, playing, m && m->canPrevious, L"music:prev", hits);
+    PaintControl(c, t, D2D1::Point2F(fw / 2, cy), kControlR, 0, playing, m && m->canPlayPause, L"music:play", hits);
+    PaintControl(c, t, D2D1::Point2F(fw / 2 + kControlStep, cy), kControlR, 1, playing, m && m->canNext, L"music:next", hits);
 }
 
 void PaintMusicFace(Canvas& c, WidgetSize size, const WidgetWorld& world, const Pal& p, float fw, float fh, std::vector<WidgetHit>& hits)
 {
+    const Theme t = WidgetTheme(p);
     const MediaSnapshot* m = world.media && world.media->active ? world.media : nullptr;
     const bool playing = m && m->state == MediaPlaybackState::Playing;
     const std::wstring title = m && !m->title.empty() ? m->title : std::wstring(Tr(L"Not playing"));
     const std::wstring artist = m ? (m->artist.empty() ? m->appName : m->artist) : L"";
     // The now-playing card's rows (now_playing_card.h) in this cell: the medium widget is the card.
     const NowPlayingLayout l = NowPlayingLayoutFor(WidgetWidth(WidgetSize::Medium), fh, kPad);
-    const D2D1_COLOR_F beat = world.mediaTint ? *world.mediaTint : p.text;
+    const D2D1_COLOR_F beat = world.mediaTint ? *world.mediaTint : t.text;
     if (size == WidgetSize::Small) {
-        PaintSmallMusic(c, world, p, l, fw, fh, title, artist, hits);
+        PaintSmallMusic(c, world, t, l, fw, fh, title, artist, hits);
         return;
     }
-    PaintArt(c, world, p, l.Art(), l.artRadius);
+    PaintArt(c, world, t, l.Art());
     hits.push_back({l.Art(), L"music:app"});
     const float right = l.barsRight - l.barsW - 10;
-    PaintNowPlayingTitle(c, l, title, artist, right, right, p.text, p.sub);
+    PaintNowPlayingTitle(c, l, title, artist, right, right, t.text, t.subtext);
     PaintNowPlayingBars(c, l, l.barsY, world.mediaBars.data(), beat);
-    if (m && m->timeline.Seekable())
-        PaintNowPlayingTrack(c, l, m->timeline, m->timeline.PositionUs(c.now), 4, p.sub, WidgetAlpha(p.text, 0.16f), p.text);
-    else // no length told: the bar's line alone, so the rows keep their rhythm
-        c.Fill(D2D1::RectF(l.pad, l.trackY - 2, l.w - l.pad, l.trackY + 2), 2, WidgetAlpha(p.text, 0.10f));
-    PaintControl(c, p, l.Control(-1), l.playR, -1, playing, m && m->canPrevious, L"music:prev", hits);
-    PaintControl(c, p, l.Control(0), l.playR, 0, playing, m && m->canPlayPause, L"music:play", hits);
-    PaintControl(c, p, l.Control(1), l.playR, 1, playing, m && m->canNext, L"music:next", hits);
+    if (m && m->timeline.Seekable()) {
+        const MediaTimeline& tl = m->timeline;
+        const int64_t pos = tl.PositionUs(c.now), length = tl.endUs - tl.startUs;
+        const std::wstring done = MusicClock(pos - tl.startUs), left = L"-" + MusicClock(tl.endUs - pos);
+        const float timeW = std::max({40.f, c.TextWidth(done, l.caption), c.TextWidth(left, l.caption)}) + 2;
+        const float from = l.pad + timeW + 6, to = l.w - l.pad - timeW - 6;
+        c.Text(done, D2D1::RectF(l.pad, l.trackY - 8, from - 6, l.trackY + 8), l.caption, t.subtext);
+        c.Text(left, D2D1::RectF(to + 6, l.trackY - 8, l.w - l.pad, l.trackY + 8), l.caption, t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 2);
+        const float played = std::clamp(float(double(pos - tl.startUs) / double(std::max<int64_t>(1, length))), 0.f, 1.f);
+        kit::Scrubber(c, t, from, to, l.trackY, played, true, t.text, {});
+    } else {
+        kit::Scrubber(c, t, l.pad, l.w - l.pad, l.trackY, 0.f, false, t.text, {});
+    }
+    PaintControl(c, t, l.Control(-1), l.playR, -1, playing, m && m->canPrevious, L"music:prev", hits);
+    PaintControl(c, t, l.Control(0), l.playR, 0, playing, m && m->canPlayPause, L"music:play", hits);
+    PaintControl(c, t, l.Control(1), l.playR, 1, playing, m && m->canNext, L"music:next", hits);
     // Either side, as on the card: the player's heart and its lyrics, where it takes them.
     if (m && m->canLike) {
         const D2D1_POINT_2F o = l.Control(-2);
         const D2D1_RECT_F box = D2D1::RectF(o.x - l.controlR, o.y - l.controlR, o.x + l.controlR, o.y + l.controlR);
-        const bool liked = m->liked.value_or(false);
-        c.Glyph(liked ? L"\uEB52" : L"\uEB51", box, 16, liked ? kHeart : p.text); // HeartFill, Heart
+        if (!m->liked.value_or(false))
+            kit::IconButton(c, t, o, design::kControlIconButtonStandard, Icon::Heart, kit::Style::Plain, {});
+        else
+            c.Icon(Icon::HeartFilled, box, kIconSm, kHeart);
         hits.push_back({box, L"music:like"});
     }
     if (m && m->canLyrics) {
         const D2D1_POINT_2F o = l.Control(2);
         const D2D1_RECT_F box = D2D1::RectF(o.x - l.controlR, o.y - l.controlR, o.x + l.controlR, o.y + l.controlR);
-        if (world.mediaLyricsOn) // on: a plate behind the mark, as a pressed toggle
-            c.Circle(o.x, o.y, l.controlR, WidgetAlpha(p.text, 0.14f));
+        if (world.mediaLyricsOn)
+            c.Circle(o.x, o.y, l.controlR, t.cardHot);
         const std::wstring lyrics = Tr(L"Lyrics", L"button");
-        c.Text(lyrics, box, lyrics.size() > 2 ? 11.f : 16.5f, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        c.Text(lyrics, box, lyrics.size() > 2 ? design::kTypeCaption : design::kTypeHeadline, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
         hits.push_back({box, L"music:lyrics"});
     }
 }
 
-// The name of the item under the pointer, when the box shows none: a dark pill over its cell.
-void PaintNameTip(Canvas& c, const std::wstring& name, D2D1_RECT_F cell, float fw)
+// The name of the item under the pointer, when the box shows none: a tooltip capsule over its cell.
+void PaintNameTip(Canvas& c, const Theme& t, const std::wstring& name, D2D1_RECT_F cell, float fw)
 {
-    const float w = std::min(c.TextWidth(name, 11.5f) + 16, fw - 8), cx = (cell.left + cell.right) / 2;
-    const float l = std::clamp(cx - w / 2, 4.f, fw - 4 - w), t = cell.bottom - 16;
-    const D2D1_RECT_F pill = D2D1::RectF(l, t, l + w, t + 20);
-    c.Fill(pill, 10, D2D1::ColorF(0, 0, 0, 0.72f));
-    c.Text(name, pill, 11.5f, D2D1::ColorF(1, 1, 1, 1), DWRITE_FONT_WEIGHT_NORMAL, 1);
+    const D2D1_SIZE_F sz = kit::TooltipSize(c, name, fw - 8);
+    const float w = sz.width, h = sz.height, cx = (cell.left + cell.right) / 2;
+    const float l = std::clamp(cx - w / 2, 4.f, fw - 4 - w), top = std::max(4.f, cell.bottom - h + 4);
+    kit::Tooltip(c, t, D2D1::RectF(l, top, l + w, top + h), name);
 }
 
-// The cell that adds: a plus in a dashed square, as Launchpad's “add apps” tile.
-void PaintAddCell(Canvas& c, const Pal& p, D2D1_RECT_F icon, bool lit)
-{
-    if (lit)
-        c.Fill(icon, (icon.right - icon.left) * 0.22f, WidgetAlpha(p.text, 0.08f));
-    c.Stroke(icon, (icon.right - icon.left) * 0.22f, WidgetAlpha(p.text, lit ? 0.45f : 0.28f), 1.5f);
-    c.Glyph(L"\uE710", icon, (icon.right - icon.left) * 0.42f, p.sub); // Add
-}
+// The cell that adds: a dashed add tile, as Launchpad's "add apps" tile.
+void PaintAddCell(Canvas& c, const Theme& t, D2D1_RECT_F icon, const kit::State& s) { kit::AddTile(c, t, icon, (icon.right - icon.left) * 0.24f, s); }
 
-void PaintShelfHeader(Canvas& c, WidgetSize size, const WidgetContent& content, const Pal& p, float fw, size_t count, std::vector<WidgetHit>& hits)
+void PaintShelfHeader(Canvas& c, WidgetSize size, WidgetContent& content, const Theme& t, float fw, size_t count, std::vector<WidgetHit>& hits)
 {
     // The box's title and its count, then (in large) the kinds to pick from.
-    c.Text(Tr(L"Desktop Files"), D2D1::RectF(kPad + 1, kPad - 2, fw - kPad - 40, kPad + 16), 13.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(std::to_wstring(count), D2D1::RectF(fw - kPad - 40, kPad - 1, fw - kPad - 1, kPad + 16), 11, p.sub, DWRITE_FONT_WEIGHT_NORMAL, 2);
+    c.Text(Tr(L"Desktop Files"), D2D1::RectF(kPad + 1, kPad - 2, fw - kPad - 40, kPad + 16), design::kTypeBody, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(std::to_wstring(count), D2D1::RectF(fw - kPad - 40, kPad - 1, fw - kPad - 1, kPad + 16), design::kTypeCaption, t.subtext, DWRITE_FONT_WEIGHT_NORMAL,
+           2);
     if (size != WidgetSize::Large)
         return;
     static constexpr std::array<std::pair<const wchar_t*, const wchar_t*>, 5> kFilters{
@@ -210,13 +230,15 @@ void PaintShelfHeader(Canvas& c, WidgetSize size, const WidgetContent& content, 
     float x = kPad;
     for (const auto& [tag, label] : kFilters) {
         const std::wstring text = Tr(label);
-        const float w = c.TextWidth(text, 11.5f) + 18;
-        const D2D1_RECT_F pill = D2D1::RectF(x, kPad + kHeaderH, x + w, kPad + kHeaderH + 22);
-        const bool on = content.text == tag;
-        c.Fill(pill, 11, on ? p.blue : WidgetAlpha(p.text, 0.08f));
-        c.Text(text, pill, 11.5f, on ? p.onAccent : p.text, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        const float w = kit::ChipWidth(c, text, std::nullopt, true);
+        const D2D1_RECT_F pill = D2D1::RectF(x, kPad + kHeaderH, x + w, kPad + kHeaderH + design::kControlButtonHeightSmall);
+        const auto& at = content.pointer;
+        const bool on = at && at->x >= pill.left && at->x < pill.right && at->y >= pill.top && at->y < pill.bottom;
+        kit::State s = content.states.Of(c, std::wstring(L"filter:") + tag, on);
+        s.selected = content.text == tag;
+        kit::Chip(c, t, pill, text, std::nullopt, s);
         hits.push_back({pill, std::wstring(L"filter:") + tag});
-        x += w + 6;
+        x += w + design::kSpaceXs;
     }
 }
 
@@ -258,15 +280,15 @@ void TakeShelfDrop(WidgetContent& content, const ShelfGrid& g)
 }
 
 // Lifted as Launchpad lifts a tile: a little larger, a little clear, riding the pointer with its name.
-void PaintLiftedShelfIcon(Canvas& c, const Pal& p, const ShelfGrid& g, const ShelfItem& it, D2D1_POINT_2F at)
+void PaintLiftedShelfIcon(Canvas& c, const Theme& t, const ShelfGrid& g, const ShelfItem& it, D2D1_POINT_2F at)
 {
     const float half = g.icon / 2;
     const D2D1_RECT_F iconRect = D2D1::RectF(at.x - half, at.y - half, at.x + half, at.y + half);
     c.BeginGroup(0.92f, 1.12f, at.x, at.y);
-    PaintShelfIcon(c, p, it, iconRect);
+    PaintShelfIcon(c, t, it, iconRect);
     if (g.names)
-        c.Text(it.name, D2D1::RectF(at.x - g.cellW / 2 + 2, iconRect.bottom + 3, at.x + g.cellW / 2 - 2, iconRect.bottom + kNameH), 11, p.text,
-               DWRITE_FONT_WEIGHT_NORMAL, 1);
+        c.Text(it.name, D2D1::RectF(at.x - g.cellW / 2 + 2, iconRect.bottom + 3, at.x + g.cellW / 2 - 2, iconRect.bottom + kNameH), design::kTypeCaption,
+               t.text, DWRITE_FONT_WEIGHT_NORMAL, 1);
     c.EndGroup();
 }
 
@@ -284,9 +306,10 @@ size_t ShelfDisplayIndex(size_t k, size_t fromIdx, int target)
 void PaintShelfFace(Canvas& c, WidgetKind kind, WidgetSize size, WidgetContent& content, const WidgetWorld& world, const Pal& p, float fw, float fh,
                     std::vector<WidgetHit>& hits)
 {
+    const Theme t = WidgetTheme(p);
     const std::vector<size_t> shown = ShelfShown(kind, content, world);
     if (kind == WidgetKind::DeskFiles)
-        PaintShelfHeader(c, size, content, p, fw, shown.size(), hits);
+        PaintShelfHeader(c, size, content, t, fw, shown.size(), hits);
     if (!world.shelf)
         return; // the desktop not read yet
     const ShelfGrid g = GridOf(kind, size, content.hideNames, fw, fh);
@@ -328,7 +351,7 @@ void PaintShelfFace(Canvas& c, WidgetKind kind, WidgetSize size, WidgetContent& 
         const bool lit = !draggedItem && at && at->x >= cell.left && at->x < cell.right && at->y >= cell.top && at->y < cell.bottom && at->y >= g.top;
         const D2D1_RECT_F hit = D2D1::RectF(x, std::max(y, g.top), x + g.cellW, std::min(y + g.cellH, bottom));
         if (k == shown.size()) {
-            PaintAddCell(c, p, icon, lit);
+            PaintAddCell(c, t, icon, content.states.Of(c, L"shelf-add", lit));
             hits.push_back({hit, L"shelf-add"});
             break;
         }
@@ -337,11 +360,13 @@ void PaintShelfFace(Canvas& c, WidgetKind kind, WidgetSize size, WidgetContent& 
             hits.push_back({hit, L"shelf:" + it.path});
             continue;
         }
-        if (lit)
-            c.Fill(cell, 12, WidgetAlpha(p.text, 0.10f));
-        PaintShelfIcon(c, p, it, icon);
+        const kit::State cs = content.states.Of(c, L"cell:" + it.path, lit);
+        if (cs.hover > 0.005f)
+            c.Fill(cell, design::kRadiusM, kit::Plate(t, cs));
+        PaintShelfIcon(c, t, it, icon);
         if (g.names)
-            c.Text(it.name, D2D1::RectF(x + 2, icon.bottom + 3, x + g.cellW - 2, icon.bottom + kNameH), 11, p.text, DWRITE_FONT_WEIGHT_NORMAL, 1);
+            c.Text(it.name, D2D1::RectF(x + 2, icon.bottom + 3, x + g.cellW - 2, icon.bottom + kNameH), design::kTypeCaption, t.text, DWRITE_FONT_WEIGHT_NORMAL,
+                   1);
         else if (lit)
             tip = &it.name, tipCell = cell;
         hits.push_back({hit, L"shelf:" + it.path});
@@ -349,11 +374,11 @@ void PaintShelfFace(Canvas& c, WidgetKind kind, WidgetSize size, WidgetContent& 
     c.Unclip();
     KeepSliding(c, content, moving);
     if (draggedItem && content.dragAt)
-        PaintLiftedShelfIcon(c, p, g, *draggedItem, *content.dragAt);
-    if (content.dropHover)
-        c.Stroke(D2D1::RectF(2, 2, fw - 2, fh - 2), kWidgetRadius - 2, WidgetAlpha(p.blue, 0.78f), 2.5f);
+        PaintLiftedShelfIcon(c, t, g, *draggedItem, *content.dragAt);
+    if (const float dh = content.states.Hover(c, L"drop", content.dropHover); dh > 0.005f)
+        kit::DropTarget(c, t, D2D1::RectF(2, 2, fw - 2, fh - 2), kWidgetRadius - 2, dh);
     if (tip)
-        PaintNameTip(c, *tip, tipCell, fw);
+        PaintNameTip(c, t, *tip, tipCell, fw);
 }
 
 bool ShelfPathEqual(std::wstring_view a, std::wstring_view b)

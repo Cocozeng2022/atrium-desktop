@@ -1,4 +1,5 @@
 #include "battery_glyph.h"
+#include "design_tokens.h"
 
 #include <winrt/base.h>
 
@@ -52,7 +53,8 @@ void DrawBatteryGlyph(ID2D1DeviceContext* d2d, ID2D1SolidColorBrush* brush, D2D1
     const float gap = w * 0.025f, nubW = w * 0.06f, bodyW = w - gap - nubW, bodyH = w / kBatteryGlyphAspect;
     const float left = cx - w / 2, radius = bodyH * 0.3f, stroke = std::max(1.f, bodyH * 0.12f);
     const D2D1_RECT_F body = D2D1::RectF(left + stroke / 2, cy - bodyH / 2 + stroke / 2, left + bodyW - stroke / 2, cy + bodyH / 2 - stroke / 2);
-    brush->SetColor(Faded(ink, 0.55f));
+    const float frameRatio = ink.r < 0.5f ? design::kInkFaint.dark / design::kInkText.dark : design::kInkFaint.light / design::kInkText.light;
+    brush->SetColor(Faded(ink, frameRatio));
     d2d->DrawRoundedRectangle(D2D1::RoundedRect(body, radius, radius), brush, stroke);
     const D2D1_RECT_F nub = D2D1::RectF(left + bodyW + gap - nubW, cy - bodyH * 0.18f, left + w, cy + bodyH * 0.18f); // half hidden: a round cap
     d2d->PushAxisAlignedClip(D2D1::RectF(left + bodyW + gap, nub.top, left + w, nub.bottom), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);

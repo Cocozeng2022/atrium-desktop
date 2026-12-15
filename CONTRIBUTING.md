@@ -3,7 +3,7 @@
 Thanks for your interest. The most valuable contributions to Atrium right now are:
 
 - **Reports from other machines**: stable Windows 11 builds, multiple monitors, HDR, high refresh rates, desktop icons enabled, AMD/NVIDIA-only systems. Describe what you saw and attach `%LOCALAPPDATA%\Atrium\logs\core.log` to an issue.
-- **Design review**: the design language is in [docs/DESIGN.md](docs/DESIGN.md).
+- **Design review**: the design guidelines are in [docs/DESIGN_EN.md](docs/DESIGN_EN.md) ([简体中文](docs/DESIGN.md)), the control library in [docs/CONTROLS_EN.md](docs/CONTROLS_EN.md) ([简体中文](docs/CONTROLS.md)), and the icon masters in [assets/icons](assets/icons).
 - **Compatibility reports** for tray icons, task grouping and Show Desktop behaviour with specific applications.
 
 ## Ground rules
@@ -59,6 +59,6 @@ If your change touches `Update.ps1`, `Uninstall.ps1`, or packaging scripts, also
 3. Make sure `./tools/build.ps1` (native core, settings app, portable package) passes, and try the change on the running desktop.
 4. Describe how you verified the change and on which Windows build.
 
-Documents under `docs/` are currently written in Chinese; English contributions and translations are welcome.
+The design guidelines and the control library have English versions; the other documents under `docs/` are currently written in Chinese, and English contributions and translations are welcome.
 
 By contributing you agree that your contributions are licensed under the [MIT License](LICENSE).

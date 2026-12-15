@@ -152,29 +152,30 @@ internal static partial class WidgetFaces
         var ink = p.Icon;
         bool dark = ink == Ink.Dark;
         const double Inset = 16;
-        Text(c, !string.IsNullOrEmpty(overrideCity) ? overrideCity : d.City, Inset, 12, w - Inset - (size == "small" ? 0 : 120), 32, 14.5, text, 2, 0, p);
-        Text(c, Deg(d.Temp), Inset - 2, 30, w / 2 + 40, 82, 44, text, 0, 0, p);
+        string city = !string.IsNullOrEmpty(overrideCity) ? overrideCity : d.City;
+        Text(c, city, Inset, 12, w - Inset - (size == "small" ? 0 : 120), 32, Design.TypeHeadline, text, 2, 0, p);
+        Text(c, Deg(d.Temp), Inset - 2, 30, w / 2 + 40, 82, Design.TypeHero, text, 0, 0, p);
         string range = Loc.F("H {0}  L {1}", Deg(d.Hi), Deg(d.Lo));
         if (size == "small")
         {
-            Icon(c, d.Code, d.Day, Inset + 11, h - 62, 22, 0, ink);
-            Text(c, Condition(d.Code), Inset, h - 48, w - Inset, h - 30, 13, text, 2, 0, p);
-            Text(c, range, Inset, h - 30, w - Inset, h - 12, 12, text, 2, 0, p);
+            WeatherIcon(c, d.Code, d.Day, Inset + 11, h - 62, 22, 0, ink);
+            Text(c, Condition(d.Code), Inset, h - 48, w - Inset, h - 30, Design.TypeBody, text, 2, 0, p);
+            Text(c, range, Inset, h - 30, w - Inset, h - 12, Design.TypeFootnote, text, 2, 0, p);
             return;
         }
-        Icon(c, d.Code, d.Day, w - Inset - 10, 24, 20, 0, ink);
-        Text(c, Condition(d.Code), w / 2, 40, w - Inset, 58, 13, text, 2, 2, p);
-        Text(c, range, w / 2 - 20, 58, w - Inset, 76, 12.5, text, 2, 2, p);
+        WeatherIcon(c, d.Code, d.Day, w - Inset - 10, 24, 20, 0, ink);
+        Text(c, Condition(d.Code), w / 2, 40, w - Inset, 58, Design.TypeBody, text, 2, 2, p);
+        Text(c, range, w / 2 - 20, 58, w - Inset, 76, Design.TypeBody, text, 2, 2, p);
         double hy = size == "large" ? 92 : 90, colW = (w - 2 * Inset) / 6;
         if (size == "large") Line(c, Inset, hy - 6, w - Inset, hy - 6, faint, 1);
         for (int i = 0; i < Math.Min(6, d.Hours.Length); i++)
         {
             var hr = d.Hours[i];
             double x0 = Inset + colW * i, cx = x0 + colW / 2;
-            Text(c, hr.Label, x0 - 4, hy, x0 + colW + 4, hy + 16, 11.5, sub, 2, 1, p);
-            Icon(c, hr.Code, hr.Day, cx, hy + 31, 22, hr.Event, ink);
+            Text(c, hr.Label, x0 - 4, hy, x0 + colW + 4, hy + 16, Design.TypeFootnote, sub, 2, 1, p);
+            WeatherIcon(c, hr.Code, hr.Day, cx, hy + 31, 22, hr.Event, ink);
             string hourValue = hr.Event != 0 ? (hr.Event == 1 ? Loc.T("Sunrise") : Loc.T("Sunset")) : Deg(hr.Temp);
-            Text(c, hourValue, x0 - 4, hy + 46, x0 + colW + 4, hy + 64, hr.Event != 0 ? 12 : 13.5, text, 2, 1, p);
+            Text(c, hourValue, x0 - 4, hy + 46, x0 + colW + 4, hy + 64, hr.Event != 0 ? Design.TypeFootnote : Design.TypeBody, text, 2, 1, p);
         }
         if (size != "large") return;
         double top2 = hy + 76;
@@ -186,9 +187,9 @@ internal static partial class WidgetFaces
         {
             var day = days[i];
             double y = top2 + rowH * i, cy = y + rowH / 2;
-            Text(c, day.Label, Inset, y, Inset + 60, y + rowH, 14, text, 2, 0, p);
-            Icon(c, day.Code, true, Inset + 84, cy, 22, 0, ink);
-            Text(c, Deg(day.Lo), barL - 46, y, barL - 8, y + rowH, 14, sub, 2, 2, p);
+            Text(c, day.Label, Inset, y, Inset + 60, y + rowH, Design.TypeBody, text, 2, 0, p);
+            WeatherIcon(c, day.Code, true, Inset + 84, cy, 22, 0, ink);
+            Text(c, Deg(day.Lo), barL - 46, y, barL - 8, y + rowH, Design.TypeBody, sub, 2, 2, p);
             Fill(c, barL, cy - 2.5, barR, cy + 2.5, 2.5, faint);
             double x0 = barL + (barR - barL) * (day.Lo - weekLo) / span, x1 = Math.Max(x0 + 5, barL + (barR - barL) * (day.Hi - weekLo) / span);
             var bar = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
@@ -204,7 +205,7 @@ internal static partial class WidgetFaces
                 Circle(c, x, cy, 4.5, dark ? Rgb(0xFFFFFF) : Rgb(0x1C2333, 0.55));
                 Circle(c, x, cy, 3.2, dark ? Rgb(0x1C2333, 0.9) : Rgb(0xFFFFFF));
             }
-            Text(c, Deg(day.Hi), barR + 6, y, w - Inset, y + rowH, 14, text, 2, 2, p);
+            Text(c, Deg(day.Hi), barR + 6, y, w - Inset, y + rowH, Design.TypeBody, text, 2, 2, p);
         }
     }
 
@@ -284,7 +285,7 @@ internal static partial class WidgetFaces
         _ => (Rgb(0xFFD60A), Rgb(0xF2F2F7), Rgb(0xF7F8FA), Rgb(0xD1D5DB), Rgb(0x64D2FF), Rgb(0xF2F5F9)),
     };
 
-    private static void Icon(Canvas c, int code, bool day, double cx, double cy, double s, int evt, Ink ink)
+    private static void WeatherIcon(Canvas c, int code, bool day, double cx, double cy, double s, int evt, Ink ink)
     {
         var k = IconColors(ink);
         Color white = k.Cloud, grey = k.Grey, gold = k.Sun;

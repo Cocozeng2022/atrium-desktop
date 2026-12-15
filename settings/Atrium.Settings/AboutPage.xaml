@@ -5,17 +5,17 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Atrium.Settings">
 
-    <StackPanel Spacing="28">
-        <Border Style="{StaticResource TileStyle}" Padding="28,28,28,26">
+    <StackPanel Spacing="24">
+        <Border Style="{StaticResource TileStyle}" Padding="24,24,24,24">
             <Grid ColumnSpacing="24">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <Image x:Name="AboutLogo" Width="96" Height="96" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                     <TextBlock Text="Atrium Desktop" Style="{StaticResource LargeTitleStyle}" />
                     <TextBlock x:Name="VersionText" Style="{StaticResource RowNoteStyle}" Typography.NumeralAlignment="Tabular" />
-                    <TextBlock Style="{StaticResource RowNoteStyle}" Margin="0,6,0,0"
+                    <TextBlock Style="{StaticResource RowNoteStyle}" Margin="0,8,0,0"
                                Text="A native glass desktop for Windows 11: a floating taskbar and desktop widgets with real-time refraction" />
-                    <TextBlock Style="{StaticResource RowNoteStyle}" Margin="0,6,0,0">
+                    <TextBlock Style="{StaticResource RowNoteStyle}" Margin="0,8,0,0">
                         <Hyperlink NavigateUri="https://github.com/wynter-yaxley/atrium-desktop"
                                    UnderlineStyle="None">github.com/wynter-yaxley/atrium-desktop</Hyperlink>
                     </TextBlock>
@@ -33,13 +33,22 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="UpdateStatus" Text="Not checked yet" Style="{StaticResource RowTitleStyle}"
                                        TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-                            <ProgressRing x:Name="UpdateProgress" Grid.Column="1" Width="18" Height="18"
-                                          IsActive="False" Visibility="Collapsed" VerticalAlignment="Center"
-                                          AutomationProperties.Name="Checking for updates" />
+                            <ProgressRing x:Name="UpdateProgress" Grid.Column="1" Style="{StaticResource ActivityRingStyle}"
+                                          IsActive="False" Visibility="Collapsed" Opacity="0" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Checking for updates">
+                                <ProgressRing.OpacityTransition>
+                                    <ScalarTransition Duration="0:0:0.16" />
+                                </ProgressRing.OpacityTransition>
+                            </ProgressRing>
                             <Button x:Name="CheckUpdateButton" Grid.Column="2" Content="Check for updates" MinWidth="104"
                                     VerticalAlignment="Center" Click="OnCheckForUpdates" />
                         </Grid>
-                        <StackPanel x:Name="ReleaseLinks" Orientation="Horizontal" Spacing="20" Visibility="Collapsed">
+                        <Grid x:Name="DownloadProgressBar" Height="4" Visibility="Collapsed" SizeChanged="OnDownloadProgressSizeChanged">
+                            <Border CornerRadius="2" Background="{ThemeResource FillBrush}" />
+                            <Border x:Name="DownloadProgressFill" CornerRadius="2" Background="{StaticResource AccentBrush}"
+                                    HorizontalAlignment="Left" Width="0" />
+                        </Grid>
+                        <StackPanel x:Name="ReleaseLinks" Orientation="Horizontal" Spacing="24" Visibility="Collapsed">
                             <Button x:Name="InstallRelease" Content="Download and install" Click="OnInstallRelease" Visibility="Collapsed" />
                             <HyperlinkButton x:Name="ReleaseNotes" Content="Release notes" Padding="0" />
                         </StackPanel>
@@ -57,7 +66,7 @@
                 <TextBlock x:Name="PathText" Style="{StaticResource RowNoteStyle}" IsTextSelectionEnabled="True" />
             </Border>
         </StackPanel>
-        <StackPanel Spacing="6" Margin="4,0,0,0">
+        <StackPanel Spacing="8" Margin="4,0,0,0">
             <TextBlock Style="{StaticResource FootnoteStyle}"
                        Text="Interface font: MiSans, copyright Xiaomi Inc., used under the MiSans Font Intellectual Property License Agreement." />
             <TextBlock Style="{StaticResource FootnoteStyle}">

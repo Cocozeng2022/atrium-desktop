@@ -3,6 +3,7 @@
 // timeline are the model's (ime_bubble_model.h).
 
 #include "ui/ime_bubble.h"
+#include "design_tokens.h"
 
 #include "clock.h"
 
@@ -212,7 +213,7 @@ void ImeBubble::Paint(Canvas& c)
     const bool lowLatin = glyph_.size() == 1 && glyph_[0] >= L'a' && glyph_[0] <= L'z';
     const float lift = lowLatin ? 2.5f : 0.f;
     c.Text(glyph_, D2D1::RectF(ImeBubbleModel::kCx - 32, ImeBubbleModel::kCyRest - 17 - lift, ImeBubbleModel::kCx + 32, ImeBubbleModel::kCyRest + 17 - lift),
-           26, theme.text, DWRITE_FONT_WEIGHT_DEMI_BOLD, 1);
+           design::kTypeLargeTitle, theme.text, DWRITE_FONT_WEIGHT_DEMI_BOLD, 1);
     c.EndGroup();
     c.Continue();
 }

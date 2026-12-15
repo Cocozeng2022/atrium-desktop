@@ -232,12 +232,12 @@ void StartMenu::Open(RECT bar, RECT logo, HWND previous)
     pressed_.clear();
     powerOpen_ = false;
     powerGrow_ = powerV_ = 0;
-    power_ = {{L"\uE708", Tr(L"Sleep"), PowerAction::Sleep}};
+    power_ = {{Icon::Moon, Tr(L"Sleep"), PowerAction::Sleep}};
     if (const HibernateMenuOption hiber = DescribeHibernateMenu(QueryHibernateCapability()); hiber.visible)
-        power_.push_back({L"\uE823", hiber.label, PowerAction::Hibernate});
-    power_.push_back({L"\uE72C", Tr(L"Restart"), PowerAction::Restart});
-    power_.push_back({L"\uE7E8", Tr(L"Shut down"), PowerAction::Shutdown});
-    power_.push_back({L"\uE72E", Tr(L"Lock"), std::nullopt});
+        power_.push_back({Icon::Clock, hiber.label, PowerAction::Hibernate});
+    power_.push_back({Icon::RotateClockwise, Tr(L"Restart"), PowerAction::Restart});
+    power_.push_back({Icon::Power, Tr(L"Shut down"), PowerAction::Shutdown});
+    power_.push_back({Icon::Lock, Tr(L"Lock"), std::nullopt});
     folder_ = -1;
     folderClosing_ = naming_ = false;
     drag_ = {};
@@ -376,16 +376,7 @@ void StartMenu::Refresh(bool listChanged)
 void StartMenu::Restage()
 {
     stageMs_ = ClockMs();
-    hoverAnim_.clear();
-}
-
-float StartMenu::Hover(Canvas& c, const std::wstring& id, bool on)
-{
-    auto& f = hoverAnim_[id];
-    float v = f.Step(on, c.now);
-    if (f.moving)
-        c.Continue();
-    return v;
+    states_.Clear();
 }
 
 std::wstring StartMenu::HitAt(POINT pt) const

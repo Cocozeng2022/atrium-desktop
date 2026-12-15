@@ -167,11 +167,11 @@ SystemStatus MakeSampleStatus()
     return st;
 }
 
-SceneItem MakeSlotItem(const std::wstring& key, float left, float width, float scale, const std::wstring& glyph = L"")
+SceneItem MakeSlotItem(const std::wstring& key, float left, float width, float scale, std::optional<Icon> symbol = std::nullopt)
 {
     SceneItem item;
     item.key = key;
-    item.glyph = glyph;
+    item.symbol = symbol;
     item.plate = D2D1::RectF((left - 5.f) * scale, 20.f * scale, (left + width + 5.f) * scale, 66.f * scale);
     item.icon = D2D1::RectF(left * scale, 25.f * scale, (left + width) * scale, 61.f * scale);
     return item;
@@ -216,7 +216,7 @@ BarScene MakeRichScene(BarEdge edge, float scale, bool statusIcons)
 
     scene.items = {std::move(app1), std::move(app2)};
 
-    SceneItem notify = MakeSlotItem(L"#notify", 544.f, 36.f, scale, L"\uEA8F");
+    SceneItem notify = MakeSlotItem(L"#notify", 544.f, 36.f, scale, Icon::Bell);
     notify.badge = 12;
 
     scene.extras = {
@@ -226,7 +226,7 @@ BarScene MakeRichScene(BarEdge edge, float scale, bool statusIcons)
         MakeSlotItem(L"#stacks", 280.f, 36.f, scale),
         MakeSlotItem(L"#ime", 328.f, 36.f, scale),
         MakeSlotItem(L"#status", 376.f, 108.f, scale),
-        MakeSlotItem(L"#tray", 496.f, 36.f, scale, L"\uE70E"),
+        MakeSlotItem(L"#tray", 496.f, 36.f, scale, Icon::ChevronUp),
         std::move(notify),
     };
     return scene;
@@ -490,12 +490,8 @@ TEST_F(BarPainterRenderTest, SlideThroughLargeEdgeMargin)
     EXPECT_FLOAT_EQ(painter_->Frame().shape.top, 74.f + 45.f);
 }
 
-TEST_F(BarPainterRenderTest, IconFontAndScale2xHighDpi)
+TEST_F(BarPainterRenderTest, IconsAndScale2xHighDpi)
 {
-    const wchar_t* const fontFamily = IconFontFamily();
-    ASSERT_NE(fontFamily, nullptr);
-    EXPECT_FALSE(std::wstring(fontFamily).empty());
-
     const BarScene scene = MakeRichScene(BarEdge::Bottom, 2.0f, true);
     InitSurface(static_cast<int>(scene.windowW), static_cast<int>(scene.windowH));
     AdvanceFrames(scene, 1000.0, 50, 16.0);

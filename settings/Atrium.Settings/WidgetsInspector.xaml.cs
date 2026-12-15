@@ -89,28 +89,33 @@ public sealed partial class WidgetsInspector : UserControl
 
     private void OnLocationPanelLoaded(object sender, RoutedEventArgs e) => EnsureLocationPanelLocalized();
 
+    private bool _locationOpen;
+
     private void SetLocationPanelOpen(bool open)
     {
-        LocationPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        LocationChevron.Glyph = open ? "\uE70E" : "\uE70D";
-        if (!open) return;
-        EnsureLocationPanelLocalized();
-        _syncingLocation = true;
-        try
+        if (_locationOpen == open) return;
+        _locationOpen = open;
+        if (open)
         {
-            LocationSearchBox.Text = "";
-            LocationSearchScroll.Visibility = Visibility.Collapsed;
-            LocationCascadePanel.Visibility = Visibility.Visible;
-            PopulateCascadePickers(_settings?.Invoke());
+            EnsureLocationPanelLocalized();
+            _syncingLocation = true;
+            try
+            {
+                LocationSearchBox.Text = "";
+                LocationSearchScroll.Visibility = Visibility.Collapsed;
+                LocationCascadePanel.Visibility = Visibility.Visible;
+                PopulateCascadePickers(_settings?.Invoke());
+            }
+            finally
+            {
+                _syncingLocation = false;
+            }
         }
-        finally
-        {
-            _syncingLocation = false;
-        }
+        DisclosureAnimator.Toggle(LocationPanelHost, LocationPanel, LocationChevronRotate, open);
     }
 
     private void OnLocationButtonClick(object sender, RoutedEventArgs e) =>
-        SetLocationPanelOpen(LocationPanel.Visibility != Visibility.Visible);
+        SetLocationPanelOpen(!_locationOpen);
 
     private void OnWidgetsToggled(object sender, RoutedEventArgs e)
     {
@@ -290,7 +295,7 @@ public sealed partial class WidgetsInspector : UserControl
         if (items.Count == 0) return;
         double itemWidth = Math.Max(200, anchor.ActualWidth - 12);
         var list = new StackPanel { Spacing = 2, Width = itemWidth, Padding = new Thickness(0, 0, 12, 0) };
-        var rowStyle = (Style)Resources["FlatRowButtonStyle"];
+        var rowStyle = (Style)Application.Current.Resources["MenuRowStyle"];
         var flyout = new Flyout
         {
             Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
@@ -306,17 +311,17 @@ public sealed partial class WidgetsInspector : UserControl
             grid.Children.Add(new TextBlock
             {
                 Text = label,
-                FontSize = 14,
+                FontSize = 13,
                 Foreground = Tokens.Brush("InkBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
             });
             if (selected)
             {
-                var check = new FontIcon
+                var check = new IconView
                 {
-                    Glyph = "\uE73E",
-                    FontSize = 11,
+                    Icon = Icon.Check,
+                    Size = IconSize.Sm,
                     Foreground = Tokens.Brush("AccentBrush"),
                     VerticalAlignment = VerticalAlignment.Center,
                 };
@@ -327,12 +332,8 @@ public sealed partial class WidgetsInspector : UserControl
             {
                 Style = rowStyle,
                 Content = grid,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Background = Tokens.Brush(selected ? "FillBrush" : "TransparentBrush"),
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(10, 5, 10, 5),
-                MinHeight = 32,
             };
             if (selected)
                 selectedBtn ??= btn;
@@ -391,7 +392,7 @@ public sealed partial class WidgetsInspector : UserControl
         var title = new TextBlock
         {
             Text = entry.CityName(zh),
-            FontSize = 14,
+            FontSize = 13,
             Foreground = Tokens.Brush("InkBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -408,14 +409,9 @@ public sealed partial class WidgetsInspector : UserControl
         var stack = new StackPanel { Spacing = 1, Children = { title, sub } };
         var btn = new Button
         {
-            Style = (Style)Resources["FlatRowButtonStyle"],
+            Style = (Style)Application.Current.Resources["MenuRowStyle"],
             Content = stack,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            Background = Tokens.Brush("TransparentBrush"),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(8, 6, 8, 6),
-            MinHeight = 36,
         };
         btn.Click += (_, _) => ApplyEntry(entry, closePanel: true);
         return btn;
@@ -426,7 +422,7 @@ public sealed partial class WidgetsInspector : UserControl
         var title = new TextBlock
         {
             Text = Loc.F("Use “{0}”", query),
-            FontSize = 14,
+            FontSize = 13,
             Foreground = Tokens.Brush("AccentBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -434,14 +430,9 @@ public sealed partial class WidgetsInspector : UserControl
         var stack = new StackPanel { Spacing = 1, Children = { title, sub } };
         var btn = new Button
         {
-            Style = (Style)Resources["FlatRowButtonStyle"],
+            Style = (Style)Application.Current.Resources["MenuRowStyle"],
             Content = stack,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            Background = Tokens.Brush("TransparentBrush"),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(8, 6, 8, 6),
-            MinHeight = 36,
         };
         btn.Click += (_, _) => ApplyCustomCity(query, closePanel: true);
         return btn;

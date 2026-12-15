@@ -11,20 +11,20 @@ namespace Atrium.Settings;
 public sealed partial class MainWindow
 {
     // ControlCenter's kSpecs (native/core/ui/control_modules.cpp).
-    private static string ModuleGlyph(string id) => id switch
+    private static Icon ModuleIcon(string id) => id switch
     {
-        "stage" => "\uE7C4",
-        "energysaver" => "\uEC0A",
-        "darkmode" => "\uE708",
-        "hotspot" => "\uE88A",
-        "dnd" => "\uE7ED",
-        "airplane" => "\uE709",
-        "hideicons" => "\uED1A",
-        "screenshot" => "\uE8C6",
-        "record" => "\uE7C8",
-        "calculator" => "\uE8EF",
-        "settings" => "\uE713",
-        _ => "\uE88A",
+        "stage" => Icon.WindowStack,
+        "energysaver" => Icon.Leaf,
+        "darkmode" => Icon.Moon,
+        "hotspot" => Icon.AccessPoint,
+        "dnd" => Icon.BellOff,
+        "airplane" => Icon.Plane,
+        "hideicons" => Icon.EyeOff,
+        "screenshot" => Icon.Scissors,
+        "record" => Icon.Record,
+        "calculator" => Icon.Calculator,
+        "settings" => Icon.Settings,
+        _ => Icon.AccessPoint,
     };
 
     private static string ModuleTitle(string id) => id switch
@@ -77,7 +77,7 @@ public sealed partial class MainWindow
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { new FontIcon { Glyph = "\uE710", FontSize = 12 }, new TextBlock { Text = Loc.T("Add a row") } },
+                Children = { new IconView { Icon = Icon.Plus, Size = IconSize.Sm }, new TextBlock { Text = Loc.T("Add a row") } },
             },
             CornerRadius = new CornerRadius(16),
             Padding = new Thickness(16, 8, 16, 8),
@@ -99,24 +99,24 @@ public sealed partial class MainWindow
 
     private Border RowCard(int index, ControlRow row)
     {
-        var head = new Grid { ColumnSpacing = 6 };
+        var head = new Grid { ColumnSpacing = 8 };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var layouts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var layouts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (string layout in ControlRows.Layouts) layouts.Children.Add(LayoutButton(index, row, layout));
         head.Children.Add(layouts);
         // The list rows' three buttons (the taskbar's apps, the folder stacks): up, down, remove.
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 2,
+            Spacing = Design.SpaceXs,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
         int count = CurrentSettings.ControlRows.Count;
-        tools.Children.Add(RowTool("\uE70E", 13, "Move up", index > 0, () => EditRows(r => (r[index - 1], r[index]) = (r[index], r[index - 1]))));
-        tools.Children.Add(RowTool("\uE70D", 13, "Move down", index + 1 < count, () => EditRows(r => (r[index + 1], r[index]) = (r[index], r[index + 1]))));
-        tools.Children.Add(RowTool("\uE711", 12, "Remove this row", true, () => EditRows(r => r.RemoveAt(index))));
+        tools.Children.Add(RowTool(Icon.ChevronUp, "Move up", index > 0, () => EditRows(r => (r[index - 1], r[index]) = (r[index], r[index - 1]))));
+        tools.Children.Add(RowTool(Icon.ChevronDown, "Move down", index + 1 < count, () => EditRows(r => (r[index + 1], r[index]) = (r[index], r[index + 1]))));
+        tools.Children.Add(RowTool(Icon.X, "Remove this row", true, () => EditRows(r => r.RemoveAt(index))));
         Grid.SetColumn(tools, 1);
         head.Children.Add(tools);
 
@@ -138,18 +138,18 @@ public sealed partial class MainWindow
             Background = Tokens.Brush("CardBrush"),
             BorderBrush = Tokens.Brush("CardStrokeBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(20),
-            Padding = new Thickness(14),
+            CornerRadius = new CornerRadius(24), // the dropdown's: 1 + 7 to the 16 of the buttons and places in its corners
+            Padding = new Thickness(7),
             Child = new StackPanel { Spacing = 12, Children = { head, places } },
         };
     }
 
-    private static Button RowTool(string glyph, double size, string name, bool enabled, Action click)
+    private static Button RowTool(Icon icon, string name, bool enabled, Action click)
     {
         var b = new Button
         {
             Style = (Style)Application.Current.Resources["IconButtonStyle"],
-            Content = new FontIcon { Glyph = glyph, FontSize = size },
+            Content = new IconView { Icon = icon, Size = IconSize.Sm },
             IsEnabled = enabled,
         };
         ToolTipService.SetToolTip(b, Loc.T(name));
@@ -170,7 +170,7 @@ public sealed partial class MainWindow
             int span = form == ModuleForm.Wide ? 4 : form == ModuleForm.Tile ? 2 : 1;
             FrameworkElement mark = form == ModuleForm.Circle
                 ? new Ellipse { Width = 9, Height = 9, Fill = Tokens.Brush(current ? "AccentBrush" : "InkSecondaryBrush") }
-                : new Rectangle { Height = 9, RadiusX = 3, RadiusY = 3, Fill = Tokens.Brush(current ? "AccentBrush" : "InkSecondaryBrush") };
+                : new Rectangle { Height = 9, RadiusX = 4.5, RadiusY = 4.5, Fill = Tokens.Brush(current ? "AccentBrush" : "InkSecondaryBrush") };
             Grid.SetColumn(mark, cell);
             Grid.SetColumnSpan(mark, span);
             strip.Children.Add(mark);
@@ -180,7 +180,7 @@ public sealed partial class MainWindow
         {
             Content = strip,
             Padding = new Thickness(8, 8, 8, 8),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(16),
             Background = Tokens.Brush(current ? "SegmentSelectedBrush" : "TransparentBrush"),
             BorderBrush = Tokens.Brush(current ? "AccentBrush" : "CardStrokeBrush"),
             BorderThickness = new Thickness(current ? 1.5 : 1),
@@ -212,7 +212,7 @@ public sealed partial class MainWindow
             outline.StrokeDashArray = [4, 3];
             face = new Grid
             {
-                Children = { outline, new FontIcon { Glyph = "\uE710", FontSize = 13, Foreground = Tokens.Brush("InkSecondaryBrush") } },
+                Children = { outline, new IconView { Icon = Icon.Plus, Size = IconSize.Sm, Foreground = Tokens.Brush("InkSecondaryBrush") } },
             };
         }
         else if (round)
@@ -224,7 +224,7 @@ public sealed partial class MainWindow
                 Children =
                 {
                     new Ellipse { Fill = Tokens.Brush("FillBrush") },
-                    new FontIcon { Glyph = ModuleGlyph(id), FontSize = 18 },
+                    new IconView { Icon = ModuleIcon(id), Size = IconSize.Md },
                 },
             };
         }
@@ -234,15 +234,15 @@ public sealed partial class MainWindow
             {
                 Background = Tokens.Brush("FillBrush"),
                 CornerRadius = new CornerRadius(16),
-                Padding = new Thickness(14, 0, 14, 0),
+                Padding = new Thickness(16, 0, 16, 0),
                 Child = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
-                    Spacing = 10,
+                    Spacing = 8,
                     VerticalAlignment = VerticalAlignment.Center,
                     Children =
                     {
-                        new FontIcon { Glyph = ModuleGlyph(id), FontSize = 15 },
+                        new IconView { Icon = ModuleIcon(id), Size = IconSize.Sm },
                         new TextBlock
                         {
                             Text = Loc.T(ModuleTitle(id)),
@@ -273,32 +273,56 @@ public sealed partial class MainWindow
     }
 
     // Every module: the one here ticked, those in other places greyed with where they are.
-    private MenuFlyout PlaceMenu(int index, int slot, string current)
+    private Flyout PlaceMenu(int index, int slot, string current)
     {
         var rows = CurrentSettings.ControlRows.Select(ControlRows.Parse).ToList();
-        var menu = new MenuFlyout();
+        var list = new StackPanel { Spacing = 2, MinWidth = 220 };
+        var flyout = new Flyout
+        {
+            FlyoutPresenterStyle = (Style)Application.Current.Resources["AtriumFlyoutStyle"],
+            Content = list,
+        };
+        Button MakeRow(Icon icon, string text, bool ticked, bool enabled, Action onClick)
+        {
+            var grid = new Grid { ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(new IconView { Icon = icon, Size = IconSize.Sm, VerticalAlignment = VerticalAlignment.Center });
+            var label = new TextBlock { Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(label, 1);
+            grid.Children.Add(label);
+            if (ticked)
+            {
+                var check = new IconView { Icon = Icon.Check, Size = IconSize.Sm, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(check, 2);
+                grid.Children.Add(check);
+            }
+            var btn = new Button { Style = (Style)Application.Current.Resources["MenuRowStyle"], Content = grid, IsEnabled = enabled };
+            btn.Click += (_, _) =>
+            {
+                flyout.Hide();
+                onClick();
+            };
+            return btn;
+        }
         foreach (string id in BarSettings.ControlModuleIds)
         {
             int where = rows.FindIndex(r => r.Slots.Contains(id));
-            // The one here ticked at the item's right end (where a shortcut would be), the names in one column on the left.
-            var item = new MenuFlyoutItem
-            {
-                Text = where >= 0 && id != current ? Loc.F("{0} (row {1})", Loc.T(ModuleTitle(id)), where + 1) : Loc.T(ModuleTitle(id)),
-                Icon = new FontIcon { Glyph = ModuleGlyph(id) },
-                KeyboardAcceleratorTextOverride = id == current ? "\u2713" : "",
-                IsEnabled = where < 0 || id == current,
-            };
-            item.Click += (_, _) => SetPlace(index, slot, id);
-            menu.Items.Add(item);
+            string label = where >= 0 && id != current ? Loc.F("{0} (row {1})", Loc.T(ModuleTitle(id)), where + 1) : Loc.T(ModuleTitle(id));
+            list.Children.Add(MakeRow(ModuleIcon(id), label, id == current, where < 0 || id == current, () => SetPlace(index, slot, id)));
         }
         if (current.Length > 0)
         {
-            menu.Items.Add(new MenuFlyoutSeparator());
-            var clear = new MenuFlyoutItem { Text = Loc.T("Clear this place"), Icon = new FontIcon { Glyph = "\uE711" } };
-            clear.Click += (_, _) => SetPlace(index, slot, "");
-            menu.Items.Add(clear);
+            list.Children.Add(new Border
+            {
+                Height = 1,
+                Margin = new Thickness(8, 4, 8, 4),
+                Background = Tokens.Brush("CardStrokeBrush"),
+            });
+            list.Children.Add(MakeRow(Icon.X, Loc.T("Clear this place"), false, true, () => SetPlace(index, slot, "")));
         }
-        return menu;
+        return flyout;
     }
 
     private void SetPlace(int index, int slot, string id) => EditRows(r =>

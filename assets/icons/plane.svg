@@ -1,0 +1,16 @@
+<!-- Atrium: an aeroplane in outline, nose right, drawn after the Windows status glyph (the taskbar's status item keeps its look); the volume set shares one speaker. -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  class="icon icon-tabler icons-tabler-outline icon-atrium-plane"
+>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path d="M19.224 10.224H14.543L10.668 4.251A0.726 0.726 0 0 0 9.458 4.736L10.668 10.305H5.583L4.211 8.449A0.726 0.726 0 0 0 3 9.014L3.646 12L3 14.986A0.726 0.726 0 0 0 4.211 15.551L5.583 13.695H10.668L9.458 19.264A0.726 0.726 0 0 0 10.668 19.749L14.543 13.776H19.224A1.776 1.776 0 0 0 19.224 10.224Z" />
+</svg>

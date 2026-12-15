@@ -47,9 +47,9 @@ internal sealed partial class BarSettings
     public GlassMaterial?[] Materials { get; set; } = new GlassMaterial?[MaterialKeys.Length];
     public double Width { get; set; } = 1200;
     public double Height { get; set; } = 60;
-    public double Margin { get; set; } = 10;
+    public double Margin { get; set; } = 12;
     public double IconSize { get; set; } = 30;
-    public double IconSpacing { get; set; } = 5;       // DIP between neighbouring icon plates (apps and right-hand entries)
+    public double IconSpacing { get; set; } = 4;       // DIP between neighbouring icon plates (apps and right-hand entries)
     public double Magnify { get; set; } = 1.7;         // icon scale under the pointer, 1 = off
     public bool HoverRise { get; set; }               // glass follows the magnification wave (off unless chosen)
     public bool RiseNear { get; set; } = true;         // and for a pointer resting just above the bar
@@ -127,7 +127,7 @@ internal sealed partial class BarSettings
     public static readonly string[] ControlActionIds = ["screenshot", "record", "calculator", "settings"];
     // The modules in rows (ControlRows.cs): "layout:id,id,…".
     public List<string> ControlRows { get; set; } = ["wide:stage"];
-    public int ControlButtonSize { get; set; } = 60; // a round button's diameter, DIP (56..70)
+    public int ControlButtonSize { get; set; } = 56; // a round button's diameter, DIP (56, 64 or 72)
     public string DockDisplayMode { get; set; } = "follow"; // primary | follow | fixed | all
     public double DockDisplayDelay { get; set; } = 450; // milliseconds at another display's bottom edge
     public string DockDisplay { get; set; } = "";

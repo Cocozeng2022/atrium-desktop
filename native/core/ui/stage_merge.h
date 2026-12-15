@@ -14,7 +14,7 @@
 
 namespace atrium {
 
-constexpr float kStageEdge = 22, kStageBoxW = 172, kStageBoxH = 112, kStageSlotGap = 36, kStageStripW = kStageEdge + kStageBoxW + 44;
+constexpr float kStageEdge = 24, kStageBoxW = 176, kStageBoxH = 112, kStageSlotGap = 36, kStageStripW = kStageEdge + kStageBoxW + 44;
 
 inline D2D1_RECT_F StageBoxRect(float stripWidth, float y, bool onRight)
 {

@@ -1,11 +1,9 @@
 using System.Numerics;
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
-using Windows.UI;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Atrium.Settings;
@@ -18,21 +16,21 @@ public sealed partial class MainWindow
     {
         private static readonly int[] Cols = [7, 9, 11, 13], Rows = [3, 4, 5, 6]; // StartLayout::kStartGrids
         // The cells follow the icons' size (startIcon), as in the menu (kStartIcons).
-        private static readonly double[] CellW = [62, 72, 94, 116], CellH = [82, 88, 100, 112], IconPx = [34, 40, 52, 64];
-        private const double GridTop = 86, GridPad = 28, Foot = 42, Gap = 12;
+        private static readonly double[] CellW = [64, 72, 96, 112], CellH = [80, 88, 104, 112], IconPx = [32, 40, 48, 64];
+        private static readonly double[] LabelPx = [Design.TypeFootnote, Design.TypeFootnote, Design.TypeBody, Design.TypeHeadline];
+        private const double GridTop = 88, GridPad = Design.SpaceXl, Foot = Design.RowM, Gap = Design.PopupGapToBar;
+        private const double SearchX = Design.SpaceXl, SearchTop = 20, SearchH = Design.ControlFieldHeight, AllW = 108;
         // Its tiles, drawn here: a name, a symbol, a colour.
-        private static readonly (string Name, string Glyph, uint Top, uint Bottom)[] Apps =
+        private static readonly (string Name, Icon Icon, uint Top, uint Bottom)[] Apps =
         [
-            ("File Explorer", "\uE8B7", 0xFFD66B, 0xF2A922), ("Browser", "\uE774", 0x5AC8FA, 0x0A84FF), ("Mail", "\uE715", 0x6AAEFF, 0x2D6BEA),
-            ("Calendar", "\uE787", 0xFF7A70, 0xE5383B), ("Photos", "\uEB9F", 0xFFB86B, 0xF0623A), ("Music", "\uE8D6", 0xFF6F91, 0xE0245E),
-            ("Settings", "\uE713", 0xA7AFBC, 0x67707D), ("Notepad", "\uE70B", 0x7DD3C0, 0x2BA58C), ("Calculator", "\uE8EF", 0x8E9AAF, 0x4A5568),
-            ("Maps", "\uE707", 0x7CDB8A, 0x30B158), ("Camera", "\uE722", 0x9DA6B5, 0x515A68), ("Clock", "\uE823", 0xB39DFF, 0x6E56CF),
+            ("File Explorer", Icon.Folder, 0xFFD66B, 0xF2A922), ("Browser", Icon.World, 0x5AC8FA, 0x0A84FF), ("Mail", Icon.Mail, 0x6AAEFF, 0x2D6BEA),
+            ("Calendar", Icon.Calendar, 0xFF7A70, 0xE5383B), ("Photos", Icon.Photo, 0xFFB86B, 0xF0623A), ("Music", Icon.Music, 0xFF6F91, 0xE0245E),
+            ("Settings", Icon.Settings, 0xA7AFBC, 0x67707D), ("Notepad", Icon.Note, 0x7DD3C0, 0x2BA58C), ("Calculator", Icon.Calculator, 0x8E9AAF, 0x4A5568),
+            ("Maps", Icon.MapPin, 0x7CDB8A, 0x30B158), ("Camera", Icon.Camera, 0x9DA6B5, 0x515A68), ("Clock", Icon.Clock, 0xB39DFF, 0x6E56CF),
         ];
 
         private readonly PanelInk _panel = new(), _shelf = new();
-        private readonly Border _search, _all;
-        private readonly TextBlock _searchGlyph, _hint, _allGlyph, _allLabel;
-        private readonly Rectangle _caret = new() { Fill = AccentBrush, IsHitTestVisible = false, Opacity = 0.9 };
+        private readonly FrameworkElement _search, _sync, _all, _dots;
         private readonly Grid[] _icons;
         private readonly TextBlock[] _names;
         private readonly double[] _x, _y;
@@ -44,8 +42,8 @@ public sealed partial class MainWindow
         // Where it opens: on the bar's left end, or in the middle (startCentered).
         private bool _centered, _wantCentered;
         // The capsule.
-        private readonly Ellipse _avatar = new() { Fill = new SolidColorBrush(Color.FromArgb(230, 0x0A, 0x84, 0xFF)), IsHitTestVisible = false };
-        private readonly TextBlock _initial = Words(13, new SolidColorBrush(Colors.White), true, TextAlignment.Center), _user;
+        private readonly Ellipse _avatar;
+        private readonly TextBlock _initial, _user;
         private readonly Rectangle _divider = new() { IsHitTestVisible = false };
         private readonly Shelf[] _buttons;
         private double _dividerA, _dividerX;
@@ -64,46 +62,51 @@ public sealed partial class MainWindow
 
         public StartScene(MainWindow m) : base(m, m.StartStage, m.StartCanvas)
         {
-            _search = Plate(_panel.Search, 22);
-            _search.BorderBrush = _panel.Border;
-            _search.BorderThickness = new Thickness(1);
-            _all = Plate(_panel.Wash45, 22);
-            _searchGlyph = Symbol("\uE721", 16, _panel.Sub);
-            _hint = Words(15, _panel.Faint);
-            _hint.Text = Loc.T("Search apps and folders");
-            _allGlyph = Symbol("\uE71D", 14, _panel.Text);
-            _allLabel = Words(13, _panel.Text);
-            _allLabel.Text = Loc.T("All apps");
-            foreach (var e in new UIElement[] { _search, _searchGlyph, _hint, _caret, _all, _allGlyph, _allLabel }) Marks.Children.Add(e);
+            _search = SceneKit.Field(_panel, placeholder: Loc.T("Search apps and folders"), focused: true, caret: true);
+            _sync = SceneKit.IconButton(_panel, Icon.Refresh, Design.ControlIconButtonStandard, KitStyle.Tinted);
+            _all = SceneKit.Button(_panel, Loc.T("All apps"), Icon.ListDetails, KitStyle.Tinted);
+            _dots = SceneKit.PageDots(_panel, 3, 0);
+            foreach (var e in new UIElement[] { _search, _sync, _all, _dots })
+            {
+                Marks.Children.Add(e);
+            }
             _icons = new Grid[Apps.Length];
             _names = new TextBlock[Apps.Length];
             _x = new double[Apps.Length];
             _y = new double[Apps.Length];
             for (int i = 0; i < Apps.Length; i++)
             {
-                _icons[i] = DrawnIcon(Apps[i].Glyph, Apps[i].Top, Apps[i].Bottom);
-                _names[i] = Words(11.5, _panel.Text, false, TextAlignment.Center, true);
+                _icons[i] = DrawnIcon(Apps[i].Icon, Apps[i].Top, Apps[i].Bottom);
+                _names[i] = Words(Design.TypeFootnote, _panel.Text, false, TextAlignment.Center, true);
                 _names[i].Text = Loc.T(Apps[i].Name);
                 Marks.Children.Add(_icons[i]);
                 Marks.Children.Add(_names[i]);
             }
-            _user = Words(14, _shelf.Text, true);
+            _avatar = new() { Fill = _shelf.Accent, IsHitTestVisible = false };
+            _initial = Words(Design.TypeBody, _shelf.AccentText, true, TextAlignment.Center);
+            _user = Words(Design.TypeBody, _shelf.Text, true);
             _user.Text = Loc.T("User");
             _initial.Text = Loc.T("U");
             _divider.Fill = _shelf.Divider;
-            foreach (var e in new UIElement[] { _avatar, _initial, _user, _divider }) Marks.Children.Add(e);
+            foreach (var e in new UIElement[] { _avatar, _initial, _user, _divider })
+            {
+                Marks.Children.Add(e);
+            }
             _buttons =
             [
-                new Shelf { Id = "power", Mark = Symbol("\uE7E8", 16, _shelf.Text) },
-                new Shelf { Id = "tray", Mark = Symbol("\uE70E", 16, _shelf.Text) },
-                new Shelf { Id = "battery", Mark = Symbol("", 16, _shelf.Text), Label = Words(12, _shelf.Sub) },
-                new Shelf { Id = "volume", Mark = Symbol("\uE994", 16, _shelf.Text) },
+                new Shelf { Id = "power", Mark = SceneKit.IconButton(_shelf, Icon.Power, Design.ControlIconButtonStandard, KitStyle.Plain) },
+                new Shelf { Id = "tray", Mark = SceneKit.IconButton(_shelf, Icon.ChevronUp, Design.ControlIconButtonStandard, KitStyle.Plain) },
+                new Shelf { Id = "battery", Mark = new BatteryGlyph(), Label = Words(Design.TypeFootnote, _shelf.Sub) },
+                new Shelf { Id = "volume", Mark = SceneKit.IconButton(_shelf, Icon.Volume2, Design.ControlIconButtonStandard, KitStyle.Plain) },
                 new Shelf { Id = "network", Mark = new WifiFan() },
             ];
             foreach (var b in _buttons)
             {
                 Marks.Children.Add(b.Mark);
-                if (b.Label != null) Marks.Children.Add(b.Label);
+                if (b.Label is not null)
+                {
+                    Marks.Children.Add(b.Label);
+                }
             }
         }
 
@@ -195,19 +198,16 @@ public sealed partial class MainWindow
             bool moving = false;
 
             // Search (PaintSearch), and the way to all the apps beside it.
-            double allL = w - 24 - 108;
-            Put(_search, 24, top + 20, allL - 8 - 24, 44);
-            Box(_searchGlyph, 34, top + 20, 34, 44);
-            Box(_hint, 24 + 46, top + 20, Math.Max(0, allL - 8 - 48 - 70), 44);
-            Put(_caret, 24 + 46 + 1 - 0.75, top + 32, 1.5, 20);
-            Put(_all, allL, top + 20, 108, 44);
-            double tw = TextWidth(Loc.T("All apps"), 13), gx = allL + (108 - (16 + 6 + tw)) / 2;
-            Box(_allGlyph, gx, top + 20, 16, 44);
-            Box(_allLabel, gx + 22, top + 20, tw + 4, 44);
+            double allL = w - SearchX - AllW, allTop = SearchTop + (SearchH - Design.ControlButtonHeight) / 2;
+            const double SyncD = Design.ControlIconButtonStandard;
+            double syncL = allL - Design.SpaceS - SyncD, syncTop = SearchTop + (SearchH - SyncD) / 2;
+            Put(_search, SearchX, top + SearchTop, Math.Max(0, syncL - Design.SpaceS - SearchX), SearchH);
+            Put(_sync, syncL, top + syncTop, SyncD, SyncD);
+            Put(_all, allL, top + allTop, AllW, Design.ControlButtonHeight);
 
             // The tiles (PaintTiles): their cells for the chosen sizes, gliding there.
             int cols = Cols[_size];
-            double cw = CellW[_icon], ch = CellH[_icon], ip = IconPx[_icon];
+            double cw = CellW[_icon], ch = CellH[_icon], ip = IconPx[_icon], labelPx = LabelPx[_icon];
             double gridX = (w - cols * cw) / 2;
             bool hideLabels = M.CurrentSettings.StartHideLabels;
             for (int i = 0; i < Apps.Length; i++)
@@ -224,6 +224,7 @@ public sealed partial class MainWindow
                 double x = _x[i], y = top + _y[i] + 10 * (1 - e);
                 Put(_icons[i], x + cw / 2 - ip / 2, hideLabels ? y + (ch - ip) / 2 : y + 8, ip, ip);
                 _icons[i].Opacity = e;
+                _names[i].FontSize = labelPx;
                 _names[i].Visibility = hideLabels ? Visibility.Collapsed : Visibility.Visible;
                 if (!hideLabels)
                 {
@@ -231,6 +232,8 @@ public sealed partial class MainWindow
                     _names[i].Opacity = e;
                 }
             }
+            double dotsW = SceneKit.PageDotsWidth(3);
+            Put(_dots, (w - dotsW) / 2, top + f.MainH - 26 - Design.ControlDotsSize / 2, dotsW, Design.ControlDotsSize);
             _placed = true;
             moving |= ArrangeShelf(w, bh, dt);
             return moving;
@@ -240,6 +243,7 @@ public sealed partial class MainWindow
         // battery, volume and network (startStatus), round buttons concentric with the capsule.
         private bool ArrangeShelf(double w, double barH, double dt)
         {
+            const double BtnD = Design.ControlIconButtonStandard;
             double bh = Math.Min(44, barH - 12), edge = (barH - bh) / 2, cy = -barH / 2;
             var s = M.CurrentSettings;
             var look = StatusLook.Current();
@@ -258,12 +262,11 @@ public sealed partial class MainWindow
                 {
                     string label = $"{look.Percent}%";
                     b.Label!.Text = label;
-                    ((TextBlock)b.Mark).Text = ((char)((look.Charging ? 0xEBAB : 0xEBA0) + Math.Clamp(look.Percent / 10, 0, 10))).ToString();
-                    b.Width = 12 + 20 + 4 + TextWidth(label, 12) + 4 + 12;
+                    b.Width = 12 + 20 + 4 + TextWidth(label, Design.TypeFootnote) + 4 + 12;
                 }
                 else
                 {
-                    b.Width = bh;
+                    b.Width = BtnD;
                 }
 
                 if (b.Id == "tray" && b.On)
@@ -272,7 +275,7 @@ public sealed partial class MainWindow
                     r += 8;
                 }
                 double target = r;
-                if (b.On) r += b.Width + 2;
+                if (b.On) r += b.Width + Design.SpaceXs;
                 if (!b.Placed) (b.Right, b.Alpha, b.Placed) = (target, b.On ? 1 : 0, true);
                 if (b.On) b.Right = Approach(b.Right, target, dt, 16);
                 b.Alpha = Approach(b.Alpha, b.On ? 1 : 0, dt, b.On ? 20 : 11);
@@ -285,18 +288,24 @@ public sealed partial class MainWindow
                 if (b.Mark is WifiFan fan)
                 {
                     var on = _shelf.Text.Color;
-                    fan.Update(left + bh / 2, cy, 12, 3, on, PanelInk.A(on, 0.28));
+                    fan.Update(left + BtnD / 2, cy, 12, 3, on, _shelf.Track.Color);
+                }
+                else if (b.Mark is BatteryGlyph battery)
+                {
+                    battery.Update(Design.IconWideWidth, _shelf.Text.Color, look.Percent, look.Charging);
+                    Canvas.SetLeft(battery, left + 10 + (24 - battery.Width) / 2);
+                    Canvas.SetTop(battery, cy - battery.Height / 2);
                 }
                 else
                 {
-                    Box((TextBlock)b.Mark, b.Label != null ? left + 10 : left, cy - bh / 2, b.Label != null ? 24 : bh, bh);
+                    Put(b.Mark, left, cy - BtnD / 2, BtnD, BtnD);
                 }
 
-                if (b.Label != null)
+                if (b.Label is not null)
                 {
                     b.Label.Opacity = b.Alpha;
                     b.Label.Visibility = b.Mark.Visibility;
-                    Box(b.Label, left + 36, cy - bh / 2, Math.Max(0, b.Width - 44), bh);
+                    Box(b.Label, left + 36, cy - BtnD / 2, Math.Max(0, b.Width - 44), BtnD);
                 }
             }
             // The tray's divider, before its button.
@@ -310,11 +319,12 @@ public sealed partial class MainWindow
             Put(_divider, w - _dividerX - 0.5, cy - 12, 1, 24);
 
             // The account, in what is left.
+            const double Av = Design.ControlAvatarStandard;
             double x0 = edge, room = w - r;
-            double nw = Math.Clamp(TextWidth(_user.Text, 14, true), 0, Math.Max(0, room - x0 - 70));
-            Put(_avatar, x0 + 8, cy - 14, 28, 28);
-            Box(_initial, x0 + 8, cy - 14, 28, 28);
-            Box(_user, x0 + 36 + 10, cy - barH / 2, nw + 2, barH);
+            double nw = Math.Clamp(TextWidth(_user.Text, Design.TypeBody, true), 0, Math.Max(0, room - x0 - 70));
+            Put(_avatar, x0 + Design.SpaceS, cy - Av / 2, Av, Av);
+            Box(_initial, x0 + Design.SpaceS, cy - Av / 2, Av, Av);
+            Box(_user, x0 + Design.SpaceS + Av + Design.SpaceS, cy - barH / 2, nw + 2, barH);
             return moving;
         }
     }
@@ -323,23 +333,27 @@ public sealed partial class MainWindow
 
     private sealed class StatusScene : ModuleScene
     {
-        private const double CW = 340, CGap = 10, TopH = 150, SliderH = 70, ModuleH = 70, Pad = 14;
+        private const double CW = Design.PopupWidth, CGap = Design.PopupGap, ModuleH = Design.RowXl,
+            TopH = 2 * ModuleH + CGap, SliderH = Design.RowXl, Pad = Design.PopupPadModule;
+        // control::kLeadX, kTextX: every module's leading column (36 wide) and where its words start.
+        private const double LeadW = 36, LeadX = Pad + LeadW / 2, TextX = Pad + LeadW + Design.SpaceM;
         private const double Loop = 12000, LevelShowMs = 1500;
         // Pieces: connections, battery, casting, brightness, sound, then the modules' tiles in their order.
         private readonly PanelInk[] _inks = [.. Enumerable.Range(0, 5 + BarSettings.ControlModuleIds.Length).Select(_ => new PanelInk())];
         // Connections.
-        private readonly Ellipse[] _discs = [new() { Fill = AccentBrush, IsHitTestVisible = false }, new() { Fill = AccentBrush, IsHitTestVisible = false }];
+        private readonly Ellipse _wifiDisc;
         private readonly WifiFan _wifi = new();
-        private readonly TextBlock _bt = Symbol("\uE702", 15, WhiteInk);
+        private readonly FrameworkElement _btBtn;
         private readonly TextBlock[] _rowTitle = new TextBlock[2], _rowSub = new TextBlock[2];
         // Battery (or power), casting, Stage Manager.
         private readonly Path _battTrack = RingPath(4), _battLevel = RingPath(4);
-        private readonly TextBlock _battGlyph, _battTitle, _battSub, _castGlyph, _castTitle, _castSub;
+        private readonly IconView _battIcon, _castIcon;
+        private readonly TextBlock _battTitle, _battSub, _castTitle, _castSub;
         // The optional modules (controlRows), a tile or round button for each place.
         private readonly ModuleTile[] _tiles;
         // The sliders.
         private readonly LevelRow _bright, _sound;
-        private readonly Border _chevron; private readonly TextBlock _chevronGlyph;
+        private readonly FrameworkElement _chevron;
         // The levels the demonstration moves, and the ring's motion (BarPainter's StatusMotion).
         private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _tick;
         private StatusLook? _lastReal;
@@ -347,74 +361,91 @@ public sealed partial class MainWindow
         private int _volume = 40, _brightness = 45;
 
         private sealed record Frame(double Left, double Top);
-        private sealed class LevelRow { public required TextBlock Title, Value, Glyph; public required Border Track, Fill; }
-        private sealed class ModuleTile { public required Ellipse Disc; public required Border Lit; public required TextBlock Glyph, Title, Sub; }
+        private sealed class LevelRow { public required TextBlock Title, Value; public required LevelBarView Bar; }
+        private sealed class ModuleTile
+        {
+            public required Ellipse Disc;
+            public required Border Lit;
+            public required IconView Icon;
+            public required TextBlock Title, Sub;
+        }
 
         public StatusScene(MainWindow m) : base(m, m.StatusStage, m.StatusCanvas)
         {
             var conn = _inks[0];
-            foreach (var d in _discs) Marks.Children.Add(d);
+            _wifiDisc = new() { Fill = conn.Accent, IsHitTestVisible = false };
+            _btBtn = SceneKit.IconButton(conn, Icon.Bluetooth, LeadW, KitStyle.Accent);
+            Marks.Children.Add(_wifiDisc);
             Marks.Children.Add(_wifi);
-            Marks.Children.Add(_bt);
+            Marks.Children.Add(_btBtn);
             for (int i = 0; i < 2; i++)
             {
-                Marks.Children.Add(_rowTitle[i] = Words(13.5, conn.Text, true));
-                Marks.Children.Add(_rowSub[i] = Words(11.5, conn.Sub));
+                Marks.Children.Add(_rowTitle[i] = Words(Design.TypeBody, conn.Text, true));
+                Marks.Children.Add(_rowSub[i] = Words(Design.TypeFootnote, conn.Sub));
             }
             _rowTitle[0].Text = "Wi-Fi";
             _rowSub[0].Text = Loc.T("Connected");
             _rowTitle[1].Text = Loc.T("Bluetooth");
             _rowSub[1].Text = Loc.T("On");
             var batt = _inks[1];
-            _battTrack.Stroke = batt.Ring;
-            _battGlyph = Symbol("\uE945", 11, batt.Text);
-            _battTitle = Words(15, batt.Text, true);
-            _battSub = Words(11.5, batt.Sub);
-            foreach (var e in new UIElement[] { _battTrack, _battLevel, _battGlyph, _battTitle, _battSub }) Marks.Children.Add(e);
+            _battTrack.Stroke = batt.Track;
+            _battIcon = Symbol(Icon.Bolt, IconSize.Sm, batt.Text);
+            _battTitle = Words(Design.TypeHeadline, batt.Text, true);
+            _battSub = Words(Design.TypeFootnote, batt.Sub);
+            foreach (var e in new UIElement[] { _battTrack, _battLevel, _battIcon, _battTitle, _battSub })
+            {
+                Marks.Children.Add(e);
+            }
             var cast = _inks[2];
-            _castGlyph = Symbol("\uE7F4", 24, cast.Text);
-            _castTitle = Words(13.5, cast.Text, true);
+            _castIcon = Symbol(Icon.DeviceDesktop, IconSize.Lg, cast.Text);
+            _castTitle = Words(Design.TypeBody, cast.Text, true);
             _castTitle.Text = Loc.T("Cast");
-            _castSub = Words(11.5, cast.Sub);
+            _castSub = Words(Design.TypeFootnote, cast.Sub);
             _castSub.Text = Loc.T("Wireless display");
-            foreach (var e in new UIElement[] { _castGlyph, _castTitle, _castSub }) Marks.Children.Add(e);
+            foreach (var e in new UIElement[] { _castIcon, _castTitle, _castSub })
+            {
+                Marks.Children.Add(e);
+            }
             _tiles = [.. Enumerable.Range(0, BarSettings.ControlModuleIds.Length).Select(i =>
             {
                 var ink = _inks[5 + i];
+                var icon = Symbol(Icon.AccessPoint, IconSize.Lg, ink.Text);
+                icon.RenderTransformOrigin = new Point(0.5, 0.5);
+                icon.RenderTransform = new ScaleTransform();
                 var tile = new ModuleTile
                 {
-                    Disc = new Ellipse { IsHitTestVisible = false }, Lit = Plate(AccentBrush, 22), Glyph = Symbol("", 24, ink.Text),
-                    Title = Words(13.5, ink.Text, true), Sub = Words(11.5, ink.Sub),
+                    Disc = new Ellipse { IsHitTestVisible = false }, Lit = Plate(ink.Accent, Design.RadiusXl), Icon = icon,
+                    Title = Words(Design.TypeBody, ink.Text, true), Sub = Words(Design.TypeFootnote, ink.Sub),
                 };
                 tile.Lit.Opacity = 0.85;
-                foreach (var e in new UIElement[] { tile.Lit, tile.Disc, tile.Glyph, tile.Title, tile.Sub }) Marks.Children.Add(e);
+                foreach (var e in new UIElement[] { tile.Lit, tile.Disc, tile.Icon, tile.Title, tile.Sub })
+                {
+                    Marks.Children.Add(e);
+                }
                 return tile;
             })];
-            _bright = NewRow(_inks[3], Loc.T("Displays"), "\uE706");
-            _sound = NewRow(_inks[4], Loc.T("Sound"), "\uE994");
-            _chevron = Plate(_inks[4].Chevron, 12);
-            _chevronGlyph = Symbol("\uE76C", 9.5, _inks[4].Text);
+            _bright = NewRow(_inks[3], Loc.T("Displays"), Icon.Sun);
+            _sound = NewRow(_inks[4], Loc.T("Sound"), Icon.Volume2);
+            _chevron = SceneKit.IconButton(_inks[4], Icon.ChevronRight, Design.ControlIconButtonSmall, KitStyle.Tinted);
             Marks.Children.Add(_chevron);
-            Marks.Children.Add(_chevronGlyph);
             _tick = m.DispatcherQueue.CreateTimer();
             _tick.Interval = TimeSpan.FromMilliseconds(250);
             _tick.Tick += (_, _) => { if (NeedsKick(Environment.TickCount64, StatusLook.Current())) Kick(); };
         }
 
-        private LevelRow NewRow(PanelInk ink, string title, string glyph)
+        private LevelRow NewRow(PanelInk ink, string title, Icon icon)
         {
             var row = new LevelRow
             {
-                Title = Words(12.5, ink.Text, true),
-                Value = Words(11.5, ink.Sub, false, TextAlignment.Right),
-                Glyph = Symbol(glyph, 11, ink.OnFill),
-                Track = Plate(ink.Track, 12),
-                Fill = Plate(ink.Level, 12),
+                Title = Words(Design.TypeBody, ink.Text, true),
+                Value = Words(Design.TypeFootnote, ink.Sub, false, TextAlignment.Right),
+                Bar = SceneKit.LevelBar(ink, 0, icon),
             };
-            row.Fill.BorderBrush = ink.LevelEdge;
-            row.Fill.BorderThickness = new Thickness(0.75);
             row.Title.Text = title;
-            foreach (var e in new UIElement[] { row.Title, row.Value, row.Track, row.Fill, row.Glyph }) Marks.Children.Add(e);
+            foreach (var e in new UIElement[] { row.Title, row.Value, row.Bar })
+            {
+                Marks.Children.Add(e);
+            }
             return row;
         }
 
@@ -507,7 +538,7 @@ public sealed partial class MainWindow
         {
             get
             {
-                double col = (CW - CGap) / 2, sliders = TopH + CGap + Math.Max(0, _modH), r = Math.Min(Radius, 22);
+                double col = (CW - CGap) / 2, sliders = TopH + CGap + Math.Max(0, _modH), r = Math.Min(Radius, Design.RadiusXl);
                 var shapes = new List<(Rect, double)>
                 {
                     (new(0, 0, col, TopH), r), (new(col + CGap, 0, col, (TopH - CGap) / 2), r),
@@ -612,24 +643,32 @@ public sealed partial class MainWindow
 
             ArrangeConnections();
             ArrangeTiles(real);
-            ArrangeRow(_bright, Shapes[3], _brightness, laptop, laptop ? $"{_brightness}%" : Loc.T("Not adjustable"), _inks[3], false);
-            _sound.Glyph.Text = StatusGlyph.VolumeGlyph(Look());
-            ArrangeRow(_sound, Shapes[4], _volume, true, $"{_volume}%", _inks[4], true);
+            ArrangeRow(_bright, Shapes[3], _brightness, Icon.Sun, laptop, laptop ? $"{_brightness}%" : Loc.T("Not adjustable"), _inks[3], false);
+            ArrangeRow(_sound, Shapes[4], _volume, StatusGlyph.VolumeIcon(Look()), true, $"{_volume}%", _inks[4], true);
             return moving;
         }
 
         private void ArrangeConnections()
         {
             var c = Shapes[0];
-            double rh = (TopH - 16) / 2;
+            // PaintMainConnections: each row's plate 8 in from the module, the two 4 apart; the disc on the leading column.
+            const double Inset = Design.SpaceS, Between = Design.SpaceXs, Disc = LeadX - LeadW / 2, Words = TextX;
+            double rh = (TopH - 2 * Inset - Between) / 2;
             for (int i = 0; i < 2; i++)
             {
-                double cy = c.Y + 8 + i * rh + rh / 2;
-                Put(_discs[i], c.X + 14, cy - 18, 36, 36);
-                Box(_rowTitle[i], c.X + 60, cy - 18, c.Width - 70, 18);
-                Box(_rowSub[i], c.X + 60, cy, c.Width - 70, 18);
-                if (i == 0) _wifi.Update(c.X + 32, cy, 13, 3, WhiteInk.Color, WhiteInk.Color);
-                else Box(_bt, c.X + 14, cy - 18, 36, 36);
+                double cy = c.Y + Inset + i * (rh + Between) + rh / 2;
+                Box(_rowTitle[i], c.X + Words, cy - 18, c.Width - Words - Pad, 18);
+                Box(_rowSub[i], c.X + Words, cy, c.Width - Words - Pad, 18);
+                if (i == 0)
+                {
+                    Put(_wifiDisc, c.X + Disc, cy - LeadW / 2, LeadW, LeadW);
+                    var on = _inks[0].AccentText.Color;
+                    _wifi.Update(c.X + Disc + LeadW / 2, cy, 13, 3, on, on);
+                }
+                else
+                {
+                    Put(_btBtn, c.X + Disc, cy - LeadW / 2, LeadW, LeadW);
+                }
             }
         }
 
@@ -638,40 +677,39 @@ public sealed partial class MainWindow
             // Battery: the level's ring (its size kept), the level and the state; a desktop's power instead.
             var b = Shapes[1];
             var ink = _inks[1];
-            double cx = b.X + (real.Battery ? 32 : 30), cy = b.Y + b.Height / 2;
+            double cx = b.X + LeadX, cy = b.Y + b.Height / 2;
             _battTrack.Visibility = _battLevel.Visibility = real.Battery ? Visibility.Visible : Visibility.Collapsed;
             if (real.Battery)
             {
                 int pct = Math.Clamp(real.Percent, 0, 100);
                 _battTrack.Data = new EllipseGeometry { Center = new Point(cx, cy), RadiusX = 15, RadiusY = 15 };
                 _battLevel.Data = StatusGlyph.Arc(cx, cy, 15, -90, Math.Max(0.01, Math.Min(359.99, 360 * pct / 100.0)));
-                _battLevel.Stroke = real.Charging ? new SolidColorBrush(Color.FromArgb(255, 0x30, 0xD1, 0x58))
-                                  : pct <= 20 ? new SolidColorBrush(Color.FromArgb(255, 0xFF, 0x45, 0x3A)) : ink.Text;
-                _battGlyph.Visibility = real.Charging ? Visibility.Visible : Visibility.Collapsed;
-                _battGlyph.FontSize = 11;
-                Box(_battGlyph, cx - 12, cy - 12, 24, 24);
-                _battTitle.FontSize = 15;
+                _battLevel.Stroke = real.Charging ? ink.Green : pct <= 20 ? ink.Red : ink.Text;
+                _battIcon.Visibility = real.Charging ? Visibility.Visible : Visibility.Collapsed;
+                if (_battIcon.Size != IconSize.Sm) _battIcon.Size = IconSize.Sm;
+                Put(_battIcon, cx - 12, cy - 12, 24, 24);
+                _battTitle.FontSize = Design.TypeHeadline;
                 _battTitle.Text = $"{pct}%";
                 _battSub.Text = real.Charging ? (pct >= 100 ? Loc.T("Fully charged") : Loc.T("Charging")) : Loc.T("On battery");
             }
             else
             {
-                _battGlyph.Visibility = Visibility.Visible;
-                _battGlyph.FontSize = 24;
-                Box(_battGlyph, cx - 20, cy - 20, 40, 40);
-                _battTitle.FontSize = 13.5;
+                _battIcon.Visibility = Visibility.Visible;
+                if (_battIcon.Size != IconSize.Lg) _battIcon.Size = IconSize.Lg;
+                Put(_battIcon, cx - 20, cy - 20, 40, 40);
+                _battTitle.FontSize = Design.TypeBody;
                 _battTitle.Text = Loc.T("Power");
                 _battSub.Text = Loc.T("Plugged in");
             }
-            Box(_battTitle, cx + 24, cy - 18, b.Right - 8 - cx - 24, 19);
-            Box(_battSub, cx + 24, cy + 1, b.Right - 8 - cx - 24, 17);
+            Box(_battTitle, b.X + TextX, cy - 18, b.Width - TextX - Pad, 19);
+            Box(_battSub, b.X + TextX, cy + 1, b.Width - TextX - Pad, 17);
 
             // Casting.
             var k = Shapes[2];
-            double kx = k.X + 30, ky = k.Y + k.Height / 2;
-            Box(_castGlyph, kx - 20, ky - 20, 40, 40);
-            Box(_castTitle, kx + 24, ky - 18, k.Right - 8 - kx - 24, 19);
-            Box(_castSub, kx + 24, ky + 1, k.Right - 8 - kx - 24, 17);
+            double kx = k.X + LeadX, ky = k.Y + k.Height / 2;
+            Put(_castIcon, kx - 20, ky - 20, 40, 40);
+            Box(_castTitle, k.X + TextX, ky - 18, k.Width - TextX - Pad, 19);
+            Box(_castSub, k.X + TextX, ky + 1, k.Width - TextX - Pad, 17);
 
             ArrangeModules();
         }
@@ -686,7 +724,7 @@ public sealed partial class MainWindow
             {
                 var tile = _tiles[i];
                 bool visible = i < shown.Count;
-                foreach (var e in new UIElement[] { tile.Disc, tile.Lit, tile.Glyph, tile.Title, tile.Sub })
+                foreach (var e in new UIElement[] { tile.Disc, tile.Lit, tile.Icon, tile.Title, tile.Sub })
                     e.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
                 if (!visible) continue;
                 string id = shown[i];
@@ -694,63 +732,64 @@ public sealed partial class MainWindow
                 var ink = _inks[5 + i];
                 var motion = _moving[id];
                 double fade = Math.Clamp((motion.Grow - 0.35) / 0.65, 0, 1);
-                foreach (var e in new UIElement[] { tile.Disc, tile.Glyph, tile.Title, tile.Sub }) e.Opacity = fade;
+                foreach (var e in new UIElement[] { tile.Disc, tile.Icon, tile.Title, tile.Sub }) e.Opacity = fade;
                 bool stage = id == "stage", on = stage && M.CurrentSettings.StageManager, wide = r.Width > CW / 2;
                 bool action = BarSettings.ControlActionIds.Contains(id), round = motion.Round > 0.5;
-                tile.Glyph.Text = ModuleGlyph(id);
-                tile.Glyph.Foreground = on ? WhiteInk : ink.Text;
-                tile.Glyph.FontSize = Math.Max(1, 24 * Math.Min(1, motion.Grow));
+                var wantIcon = ModuleIcon(id);
+                if (tile.Icon.Icon != wantIcon) tile.Icon.Icon = wantIcon;
+                var wantBrush = on ? ink.AccentText : ink.Text;
+                if (tile.Icon.Foreground != wantBrush) tile.Icon.Foreground = wantBrush;
+                double grow = Math.Clamp(motion.Grow, 0.05, 1);
+                var scale = (ScaleTransform)tile.Icon.RenderTransform;
+                scale.ScaleX = scale.ScaleY = grow;
                 tile.Lit.Opacity = 0.85 * fade;
                 if (round)
                 {
                     // Off, a faint plate under the symbol; on, the whole button lit. The symbol as large as the tiles'.
                     double cx0 = r.X + r.Width / 2, cy0 = r.Y + r.Height / 2;
                     tile.Lit.Visibility = Visibility.Collapsed;
-                    tile.Disc.Fill = on ? AccentBrush : ink.Track;
+                    tile.Disc.Fill = on ? ink.Accent : ink.Card;
+                    tile.Disc.Opacity = (on ? 0.85 : 1) * fade;
                     Put(tile.Disc, r.X, r.Y, r.Width, r.Height);
-                    Box(tile.Glyph, cx0 - 20, cy0 - 20, 40, 40);
+                    Put(tile.Icon, cx0 - 20, cy0 - 20, 40, 40);
                     tile.Title.Visibility = tile.Sub.Visibility = Visibility.Collapsed;
                     continue;
                 }
                 // A tile: the symbol bare, the whole tile lit when on, its words white.
                 tile.Disc.Visibility = Visibility.Collapsed;
                 tile.Lit.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-                tile.Lit.CornerRadius = new CornerRadius(Math.Min(Radius, 22));
+                tile.Lit.CornerRadius = new CornerRadius(Math.Min(Radius, Design.RadiusXl));
                 Put(tile.Lit, r.X, r.Y, r.Width, r.Height);
-                double cx = r.X + 30, cy = r.Y + r.Height / 2;
-                Box(tile.Glyph, cx - 20, cy - 20, 40, 40);
+                double cx = r.X + LeadX, cy = r.Y + r.Height / 2; // the leading column
+                Put(tile.Icon, cx - 20, cy - 20, 40, 40);
                 tile.Title.Text = Loc.T(ModuleTitle(id));
-                tile.Title.Foreground = on ? WhiteInk : ink.Text;
-                tile.Sub.Foreground = on ? WhiteInk : ink.Sub;
+                tile.Title.Foreground = on ? ink.AccentText : ink.Text;
+                tile.Sub.Foreground = on ? ink.AccentText : ink.Sub;
+                tile.Sub.Opacity = (on ? 0.8 : 1) * fade;
                 tile.Sub.Text = action ? Loc.T(ModuleNote(id))
                     : !on ? Loc.T("Off")
                     : !wide ? Loc.T("On")
                     : Loc.T(M.CurrentSettings.StageOnRight ? "On · recent apps on the right" : "On · recent apps on the left");
-                Box(tile.Title, cx + 24, cy - 18, Math.Max(0, r.Right - Pad - cx - 24), 18);
-                Box(tile.Sub, cx + 24, cy, Math.Max(0, r.Right - Pad - cx - 24), 18);
+                Box(tile.Title, r.X + TextX, cy - 18, Math.Max(0, r.Width - TextX - Pad), 18);
+                Box(tile.Sub, r.X + TextX, cy, Math.Max(0, r.Width - TextX - Pad), 18);
             }
         }
 
         // PaintSlider: the title, the value on the right, a wide pill filled from the left with the symbol at its start.
-        private void ArrangeRow(LevelRow row, Rect card, int value, bool enabled, string right, PanelInk ink, bool more)
+        private void ArrangeRow(LevelRow row, Rect card, int value, Icon icon, bool enabled, string right, PanelInk ink, bool more)
         {
-            row.Title.Foreground = enabled ? ink.Text : ink.Disabled;
-            row.Value.Foreground = enabled ? ink.Sub : ink.Disabled;
+            row.Title.Foreground = enabled ? ink.Text : ink.Faint;
+            row.Value.Foreground = enabled ? ink.Sub : ink.Faint;
             row.Value.Text = right;
-            Box(row.Title, card.X + Pad, card.Y + 9, card.Width - 130 - Pad, 20);
-            Box(row.Value, card.Right - 130, card.Y + 9, 130 - Pad - (more ? 30 : 0), 20);
-            var track = new Rect(card.X + Pad, card.Y + 35, card.Width - 2 * Pad, 24);
-            Put(row.Track, track.X, track.Y, track.Width, track.Height);
-            row.Track.Background = enabled ? ink.Track : ink.DisabledTrack;
-            row.Fill.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-            double k = Math.Clamp(value, 0, 100) / 100.0;
-            Put(row.Fill, track.X, track.Y, track.Height + (track.Width - track.Height) * k, track.Height);
-            row.Glyph.Foreground = enabled ? ink.OnFill : ink.DisabledGlyph;
-            Box(row.Glyph, track.X + 2, track.Y, track.Height, track.Height);
+            Box(row.Title, card.X + Pad, card.Y + Pad, card.Width - 130 - Pad, Design.TypeBodyLine);
+            Box(row.Value, card.Right - 130, card.Y + Pad, 130 - Pad - (more ? 32 : 0), Design.TypeBodyLine);
+            const double BarH = Design.ControlSliderLevelBar;
+            Put(row.Bar, card.X + Pad, card.Bottom - Pad - BarH, card.Width - 2 * Pad, BarH);
+            row.Bar.Set(value / 100.0, icon, enabled);
             if (more)
             {
-                Put(_chevron, card.Right - Pad - 24, card.Y + 7, 24, 24);
-                Box(_chevronGlyph, card.Right - Pad - 24, card.Y + 7, 24, 24);
+                const double D = Design.ControlIconButtonSmall;
+                Put(_chevron, card.Right - Pad - D, card.Y + Pad - 2, D, D);
             }
         }
     }

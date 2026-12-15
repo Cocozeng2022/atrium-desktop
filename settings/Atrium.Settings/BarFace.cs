@@ -24,7 +24,8 @@ internal sealed class BarFace
     [DllImport("kernel32.dll")] private static extern bool GetSystemPowerStatus(out PowerStatus status);
 
     // The bar's inks (BarPainter::DrawContent): white 96 % on dark glass, near-black 92 % on light.
-    public static readonly Color LightInk = Color.FromArgb(245, 255, 255, 255), DarkInk = Color.FromArgb(235, 18, 18, 23);
+    public static readonly Color LightInk = PanelInk.WithAlpha(Design.ColorInk.Dark, Design.InkText.Light),
+                                 DarkInk = PanelInk.WithAlpha(Design.ColorInk.Light, Design.InkText.Dark);
 
     // MusicBars: the silhouette (kShape) over the shortest bar (kRest), here at 60 % of its reach.
     private static readonly double[] BarShape = [0.58, 0.86, 1, 0.80, 0.52];
@@ -39,10 +40,10 @@ internal sealed class BarFace
     private readonly List<Ellipse> _dots = [];
     private readonly Border _plate = new() { IsHitTestVisible = false };
     private readonly Rectangle _sep = new() { IsHitTestVisible = false }, _desk = new() { IsHitTestVisible = false };
-    private readonly FontIcon _tray = Glyph("\uE70E"), _bell = Glyph("\uEA8F");
+    private readonly Grid _tray = new() { IsHitTestVisible = false }, _bell = new() { IsHitTestVisible = false };
     private readonly TextBlock _ime = Ime(), _imePrev = Ime();
     private readonly Path _imePath = new() { IsHitTestVisible = false }, _imePrevPath = new() { IsHitTestVisible = false };
-    private readonly Border _badge = new() { IsHitTestVisible = false, Background = new SolidColorBrush(Color.FromArgb(255, 10, 133, 255)) };
+    private readonly Border _badge = new() { IsHitTestVisible = false, Background = new SolidColorBrush(PanelInk.FromArgb(Design.ColorAccent)) };
     private readonly TextBlock _badgeText = new()
     {
         Text = "3",
@@ -176,15 +177,6 @@ internal sealed class BarFace
         IsTextScaleFactorEnabled = false,
         TextWrapping = TextWrapping.NoWrap,
         FontFamily = (FontFamily)Application.Current.Resources["TextFont"],
-    };
-
-    private static FontIcon Glyph(string glyph) => new()
-    {
-        Glyph = glyph,
-        IsHitTestVisible = false,
-        FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
     };
 
     // Time: Semibold; date: the regular face (MiSans Medium). Figures tabular.
@@ -335,20 +327,21 @@ internal sealed class BarFace
             Canvas.SetTop(_desk, Y(l.BarY + (l.BarH - h) / 2));
         }
 
-        // Glyph entries: Segoe Fluent Icons at 62 % of the icon square.
-        void Entry(FontIcon view, double plateLeft)
+        // Bar icon entries: live = 54 % of the icon square (Icons.Derived, matching bar_painter.cpp).
+        void Entry(Grid host, Icon icon, double plateLeft)
         {
-            view.Visibility = plateLeft < 0 ? Visibility.Collapsed : Visibility.Visible;
+            host.Visibility = plateLeft < 0 ? Visibility.Collapsed : Visibility.Visible;
             if (plateLeft < 0) return;
             var (x, y, size) = Item(plateLeft);
-            view.Width = view.Height = size;
-            view.FontSize = Math.Max(4, size * 0.62);
-            view.Foreground = ink;
-            Canvas.SetLeft(view, x);
-            Canvas.SetTop(view, y);
+            host.Width = host.Height = size;
+            var (live, stroke) = Atrium.Settings.Icons.Derived(Math.Max(4, size * 0.54));
+            host.Children.Clear();
+            host.Children.Add(Atrium.Settings.Icons.Create(icon, live, stroke, ink));
+            Canvas.SetLeft(host, x);
+            Canvas.SetTop(host, y);
         }
-        Entry(_tray, l.TrayX);
-        Entry(_bell, l.BellX);
+        Entry(_tray, Icon.ChevronUp, l.TrayX);
+        Entry(_bell, Icon.Bell, l.BellX);
         LayoutExtras(l, Item, inkColor);
 
         _ime.Visibility = _imePrev.Visibility = _imePath.Visibility = _imePrevPath.Visibility = Visibility.Collapsed;
@@ -360,15 +353,16 @@ internal sealed class BarFace
             ShowIme(_imeState.Glyph, _imeState.Prev, _imeState.Fade);
         }
 
-        // The bell's count: an accent disc, max(9, 46 % of the icon) across, on its upper right.
+        // The bell's count (CONTROLS.md, Badge): accent capsule, max(16, 44 % of the icon) tall, on its upper right.
         _badge.Visibility = l.BellX < 0 ? Visibility.Collapsed : Visibility.Visible;
         if (l.BellX >= 0)
         {
             var (x, y, size) = Item(l.BellX);
-            double d = Math.Max(9 * l.S * zoom, size * 0.46);
-            _badge.Width = _badge.Height = d;
+            double d = Math.Max(Design.ControlBadgeHeight * l.S * zoom, size * 0.44);
+            _badge.MinWidth = _badge.Height = d;
+            _badge.Width = d;
             _badge.CornerRadius = new CornerRadius(d / 2);
-            _badgeText.FontSize = Math.Max(3, d * 0.62);
+            _badgeText.FontSize = Math.Max(3, d * Design.TypeCaption / Design.ControlBadgeHeight);
             Canvas.SetLeft(_badge, x + size - d * 0.35 - d / 2);
             Canvas.SetTop(_badge, y + d * 0.15 - d / 2);
         }
@@ -395,7 +389,7 @@ internal sealed class BarFace
             double cx = X(l.ClockX + l.ClockW / 2), w = Math.Max(l.ClockW, l.TimePx * 4) * zoom;
             double top = Y(l.BarY + l.BarH / 2 - (lineT + lineD) / 2);
             double halo = Math.Max(0.6 * l.S, 0.5) * zoom;
-            _haloBrush.Color = darkInk ? Color.FromArgb(89, 255, 255, 255) : Color.FromArgb(82, 0, 0, 0);
+            _haloBrush.Color = PanelInk.WithAlpha(darkInk ? 0xFFFFFFFFu : 0xFF000000u, darkInk ? Design.InkHalo.Dark : Design.InkHalo.Light);
             var haloBrush = _haloBrush;
             void Place(TextBlock t, double size, double line, double y, Brush brush)
             {
@@ -607,7 +601,7 @@ internal sealed partial class StatusGlyph : Canvas
 {
     private readonly Path _track = Stroke(), _level = Stroke(), _bolt = new() { IsHitTestVisible = false };
     private readonly WifiFan _fan = new();
-    private readonly TextBlock _wired = Symbol(), _speaker = Symbol(), _sun = Symbol(), _gapSpeaker = Symbol();
+    private readonly Grid _wired = Mark(), _speaker = Mark(), _sun = Mark(), _gapSpeaker = Mark();
     private readonly SolidColorBrush _trackBrush = new(), _levelBrush = new(), _boltBrush = new();
 
     public StatusGlyph()
@@ -618,14 +612,20 @@ internal sealed partial class StatusGlyph : Canvas
 
     internal static Path Stroke() => new() { IsHitTestVisible = false, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
 
-    internal static TextBlock Symbol() => new()
+    internal static Grid Mark() => new() { IsHitTestVisible = false };
+
+    // A mark of the status item centred on (cx, cy), as BarPainter's StatusMark draws it: the look of the Windows
+    // status glyph it was at `em`, as wide as it and a sixteenth of it thick.
+    internal static void PlaceMark(Grid host, Icon icon, double cx, double cy, double em, Color color)
     {
-        IsHitTestVisible = false,
-        Foreground = new SolidColorBrush(Colors.Transparent),
-        FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-        TextAlignment = TextAlignment.Center,
-        IsTextScaleFactorEnabled = false,
-    };
+        host.Visibility = color.A < 1 ? Visibility.Collapsed : Visibility.Visible;
+        if (color.A < 1) return;
+        double live = em, stroke = em / 16, half = 12 * (live - stroke) / 18;
+        host.Children.Clear();
+        host.Children.Add(Icons.Create(icon, live, stroke, new SolidColorBrush(color)));
+        SetLeft(host, cx - half);
+        SetTop(host, cy - half);
+    }
 
     // A glyph centred in the w x w square at (x, y).
     internal static void Place(TextBlock t, string glyph, double x, double y, double w, double size, Color color)
@@ -658,10 +658,10 @@ internal sealed partial class StatusGlyph : Canvas
 
     internal static Color Fade(Color c, double a) => Color.FromArgb((byte)Math.Round(c.A * Math.Clamp(a, 0, 1)), c.R, c.G, c.B);
 
-    internal static Color Red(Color ink) => ink.R < 128 ? Color.FromArgb(255, 0xE0, 0x35, 0x2B) : Color.FromArgb(255, 0xFF, 0x45, 0x3A);
+    internal static Color Red(Color ink) => PanelInk.FromArgb(ink.R < 128 ? Design.ColorRed.Light : Design.ColorRed.Dark);
 
-    internal static string VolumeGlyph(StatusLook s) =>
-        s.Muted || s.Volume == 0 ? "\uE74F" : s.Volume < 34 ? "\uE993" : s.Volume < 67 ? "\uE994" : "\uE995";
+    internal static Icon VolumeIcon(StatusLook s) =>
+        s.Muted || s.Volume == 0 ? Icon.Volume3 : s.Volume < 34 ? Icon.Volume1 : s.Volume < 67 ? Icon.Volume2 : Icon.Volume;
 
     // The bolt (BarPainter's chargingBolt_): six points in a unit square.
     // battery_glyph.cpp's bolt, its height 1.
@@ -682,7 +682,7 @@ internal sealed partial class StatusGlyph : Canvas
             if (alpha <= 0.003) return;
             if (wired)
             {
-                Place(_wired, "\uE839", cx - size, cy - size / 2, 2 * size, size * 0.62, Fade(ink, alpha));
+                PlaceMark(_wired, Icon.Ethernet, cx, cy, size * 0.62, Fade(ink, alpha));
             }
             else
             {
@@ -730,11 +730,11 @@ internal sealed partial class StatusGlyph : Canvas
         // Inside: the connection, or the speaker or the sun while a level shows.
         double speaker = s.Battery ? s.VolumeMix : 0;
         Connection(h * 0.6, 1 - Math.Min(1, speaker + s.BrightMix));
-        Place(_speaker, VolumeGlyph(s), 0, 0, h, h * 0.40, Fade(ink, speaker));
-        Place(_sun, "\uE706", 0, 0, h, h * 0.40, Fade(ink, s.BrightMix));
+        PlaceMark(_speaker, VolumeIcon(s), cx, cy, h * 0.40, Fade(ink, speaker));
+        PlaceMark(_sun, Icon.Sun, cx, cy, h * 0.40, Fade(ink, s.BrightMix));
         // No battery: the ring is the volume, a small speaker in its gap (gone while the brightness shows).
         double gap = !s.Battery ? 1 - s.BrightMix : 0;
-        Place(_gapSpeaker, VolumeGlyph(s), cx - h / 4, cy + rad - h / 4, h / 2, h * 0.22, Fade(ink, gap));
+        PlaceMark(_gapSpeaker, VolumeIcon(s), cx, cy + rad, h * 0.22, Fade(ink, gap));
     }
 }
 
@@ -787,7 +787,7 @@ internal sealed partial class WifiFan : Canvas
 internal sealed partial class StatusIcons : Canvas
 {
     private readonly WifiFan _fan = new();
-    private readonly TextBlock _wired = StatusGlyph.Symbol();
+    private readonly Grid _wired = StatusGlyph.Mark();
     private readonly Path _cone = new() { IsHitTestVisible = false, StrokeLineJoin = PenLineJoin.Round };
     private readonly Path[] _waves = [StatusGlyph.Stroke(), StatusGlyph.Stroke(), StatusGlyph.Stroke()];
     private readonly Path _cross = StatusGlyph.Stroke();
@@ -825,7 +825,7 @@ internal sealed partial class StatusIcons : Canvas
         _wired.Visibility = wired ? Visibility.Visible : Visibility.Collapsed;
         if (wired)
         {
-            StatusGlyph.Place(_wired, "\uE839", x - h, cy - h / 2, netW + 2 * h, h * 0.62, ink);
+            StatusGlyph.PlaceMark(_wired, Icon.Ethernet, x + netW / 2, cy, h * 0.62, ink);
         }
         else
         {

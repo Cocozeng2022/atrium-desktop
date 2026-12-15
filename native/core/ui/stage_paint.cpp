@@ -19,7 +19,7 @@ constexpr float kShadowDrop = 6, kShadowAlpha = 0.5f;
 constexpr double kFlightHoldMs = 150, kFlightFadeMs = 150, kFlightStepMs = 34;
 constexpr float kRestoreAt = 0.86f;
 constexpr UINT kFlightIdleMs = 60000;
-constexpr float kCloseR = 11; // DIP
+constexpr float kCloseR = design::kControlIconButtonSmall / 2; // DIP
 
 D2D1::Matrix4x4F Tilt(float cx, float cy, float ox, float oy, float angle, float depth, float z)
 {
@@ -161,17 +161,10 @@ void StageManager::PaintClose(Canvas& c, Entry& e, int index, D2D1_POINT_2F corn
     e.closeAt = at;
     if (!closeButton_ || shown < 0.01f)
         return;
-    const bool hot = index == closeHot_, down = index == closePressed_;
-    const float a = std::clamp(shown, 0.f, 1.f);
-    // White, as macOS's close buttons over pictures: a soft shadow under it, the cross dark; greyer pressed.
-    const float face = down ? 0.84f : hot ? 0.93f : 1.f;
-    c.Circle(corner.x, corner.y + 1, kCloseR + 1.5f, D2D1::ColorF(0, 0, 0, 0.16f * a));
-    c.Circle(corner.x, corner.y, kCloseR, D2D1::ColorF(face, face, face, 0.97f * a));
-    const bool halo = c.halo;
-    c.halo = false;
-    c.Glyph(L"\uE711", D2D1::RectF(corner.x - kCloseR, corner.y - kCloseR, corner.x + kCloseR, corner.y + kCloseR), 9,
-            D2D1::ColorF(0.11f, 0.11f, 0.13f, 0.9f * a));
-    c.halo = halo;
+    const kit::State s = states_.Of(c, L"close:" + std::to_wstring(index), index == closeHot_, index == closePressed_);
+    c.BeginGroup(std::clamp(shown, 0.f, 1.f), 1, corner.x, corner.y);
+    kit::IconButton(c, c.theme, corner, 2 * kCloseR, Icon::X, kit::Style::Raised, s);
+    c.EndGroup();
 }
 
 void StageManager::PaintEntryIcons(Canvas& c, Entry& e, const Pose& front, D2D1_RECT_F box, float slide, float k, float hv, int index, bool live, bool icons)
@@ -216,16 +209,15 @@ void StageManager::PaintEntry(Canvas& c, Entry& e, int index, bool live, int fad
         return;
     const D2D1_RECT_F box = Box(e);
     const float cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
-    const float k = (0.9f + 0.1f * e.appear) * (1 + 0.06f * hv + 0.04f * into) * (live && index == pressed_ ? 0.96f : 1.f);
+    const std::wstring cardId = e.keys.empty() ? std::wstring() : L"card:" + e.keys.front();
+    const kit::State ps = cardId.empty() ? kit::State{} : states_.Of(c, cardId, false, live && index == pressed_);
+    const float k = (0.9f + 0.1f * e.appear) * (1 + 0.06f * hv + 0.04f * into) * kit::PressScale(ps.press, true);
     // Out of the screen's edge, turning to the eye as it comes.
     const float slide = onRight_ ? (size_.width - box.left + 24) * (1 - rv) : -(box.right + 24) * (1 - rv);
     const float angle = dir * (kTilt * (1 - kHoverTilt * hv) + kComeTilt * (1 - rv));
     c.BeginGroup(opacity, k, cx, cy, slide, 0);
-    if (into > 0.004f) {
-        const D2D1_RECT_F ring = D2D1::RectF(box.left - 10, box.top - 10, box.right + 10, box.bottom + 10);
-        c.Fill(ring, 14, D2D1::ColorF(c.theme.accent.r, c.theme.accent.g, c.theme.accent.b, 0.14f * into));
-        c.Stroke(ring, 14, D2D1::ColorF(c.theme.accent.r, c.theme.accent.g, c.theme.accent.b, 0.85f * into), 2.f);
-    }
+    if (into > 0.004f)
+        kit::DropTarget(c, c.theme, D2D1::RectF(box.left - 10, box.top - 10, box.right + 10, box.bottom + 10), design::kRadiusL, into);
     // Back to front: the windows behind the most recent one a step inwards, up and away.
     Pose front{};
     bool hasFront = false;

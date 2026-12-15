@@ -6,6 +6,7 @@
 #pragma once
 
 #include "motion.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 
 #include <dwrite.h>
@@ -77,8 +78,8 @@ private:
     uint64_t sessionGen_ = 0;
     int hover_ = -1, pressed_ = -1;
     float scroll_ = 0, contentH_ = 0, viewH_ = 0; // DIP: a menu taller than the work area scrolls
-    bool tracking_ = false, marks_ = false;
-    std::map<int, motion::Follow> hoverAnim_;
+    bool tracking_ = false, icons_ = false, checks_ = false;
+    kit::States states_;
 };
 
 } // namespace atrium

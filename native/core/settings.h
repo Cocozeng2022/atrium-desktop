@@ -68,9 +68,9 @@ struct Settings {
     double cornerRadius = 30;        // clamped to half the bar height when drawn
     double width = 1200;             // maximum width when autoWidth
     double height = 60;
-    double margin = 10;              // gap above the bottom of the work area
+    double margin = 12;              // gap above the bottom of the work area (DIP, on the 4 grid)
     double iconSize = 30;
-    double iconSpacing = 5;          // gap between neighbouring icon plates (bar and right-hand entries)
+    double iconSpacing = 4;          // gap between neighbouring icon plates (bar and right-hand entries), DIP
     double magnify = 1.7;            // dock magnification under the pointer: icon scale, 1 = off
     bool showStart = true;           // the start button at the left of the taskbar
     bool startTray = true;           // the tray's button in the start menu's capsule
@@ -140,7 +140,7 @@ struct Settings {
     std::vector<std::wstring> menuBarItems{std::begin(kMenuBarDefaultItems), std::end(kMenuBarDefaultItems)}; // shown on its right (kMenuBarItems)
     std::vector<PinnedApp> menuBarApps; // apps kept on the menu bar, left of its entries (max 16)
     std::vector<std::wstring> controlRows{L"wide:stage"}; // the control centre's optional modules in rows (control_rows.h)
-    int controlButtonSize = 60; // a round button's diameter there, DIP (56..70; its row is 70 tall)
+    int controlButtonSize = 56; // a round button's diameter there, DIP (56, 64 or 72; its row is 72 tall)
     // One Dock, summoned at another display's bottom edge, as on macOS.
     std::wstring dockDisplayMode = L"follow"; // follow (at the active display) | primary | fixed | all
     double dockDisplayDelay = 450;   // milliseconds at another display's bottom edge (100..2000)

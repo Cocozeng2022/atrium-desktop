@@ -1,4 +1,5 @@
 #include "ui/widget_faces_internal.h"
+#include "design_tokens.h"
 
 #include "localization.h"
 
@@ -32,11 +33,11 @@ Sky SkyOf(int code)
 
 // The symbols' colours over each ink. White that is not the glass's ink stays white over bright
 // glass (InkAt only switches the theme's own ink).
-struct IconInk {
+struct WeatherColors {
     D2D1_COLOR_F sun, moon, cloud, grey, rain, arrow;
 };
 
-IconInk IconColors(WidgetInk ink)
+WeatherColors IconColors(WidgetInk ink)
 {
     switch (ink) {
     case WidgetInk::Dark:
@@ -73,7 +74,7 @@ void Sun(Canvas& c, float cx, float cy, float s, D2D1_COLOR_F gold)
 
 void Moon(Canvas& c, float cx, float cy, float s, D2D1_COLOR_F ink) { c.Crescent(cx, cy, 0.3f * s, 0.17f * s, -0.12f * s, 0.25f * s, ink); }
 
-void PaintSunEvent(Canvas& c, float cx, float cy, float s, int event, const IconInk& k)
+void PaintSunEvent(Canvas& c, float cx, float cy, float s, int event, const WeatherColors& k)
 {
     c.Clip(D2D1::RectF(cx - s, cy - s, cx + s, cy + 0.12f * s));
     Sun(c, cx, cy + 0.12f * s, s * 0.9f, k.sun);
@@ -86,7 +87,7 @@ void PaintSunEvent(Canvas& c, float cx, float cy, float s, int event, const Icon
     c.Capsule(cx + 0.1f * s, back, cx, tip, k.arrow, w);
 }
 
-void PaintPrecipitation(Canvas& c, Sky sky, float cx, float cy, float s, WidgetInk ink, const IconInk& k)
+void PaintPrecipitation(Canvas& c, Sky sky, float cx, float cy, float s, WidgetInk ink, const WeatherColors& k)
 {
     const bool snow = sky == Sky::Snow, storm = sky == Sky::Storm;
     Cloud(c, cx, cy - 0.16f * s, s, storm ? k.grey : k.cloud);
@@ -110,9 +111,9 @@ void PaintPrecipitation(Canvas& c, Sky sky, float cx, float cy, float s, WidgetI
 // (IconColors: grey clouds over bright glass, all white on the dimmed glass).
 // event: 1 a sunrise, 2 a sunset (a half sun on the horizon, an arrow up or down). `colors`: other
 // colours than the ink's.
-void WeatherIcon(Canvas& c, int code, bool day, float cx, float cy, float s, int event, WidgetInk ink, const IconInk* colors = nullptr)
+void WeatherIcon(Canvas& c, int code, bool day, float cx, float cy, float s, int event, WidgetInk ink, const WeatherColors* colors = nullptr)
 {
-    const IconInk k = colors ? *colors : IconColors(ink);
+    const WeatherColors k = colors ? *colors : IconColors(ink);
     if (event) {
         PaintSunEvent(c, cx, cy, s, event, k);
         return;
@@ -164,10 +165,11 @@ void PaintWeatherHourly(Canvas& c, const Weather& w, const WidgetPal& p, float f
     for (size_t i = 0; i < w.hours.size() && i < 6; ++i) {
         const WeatherHour& h = w.hours[i];
         float x0 = pad + colW * float(i), cx = x0 + colW / 2;
-        c.Text(h.label, D2D1::RectF(x0 - 4, hy, x0 + colW + 4, hy + 16), 11.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        c.Text(h.label, D2D1::RectF(x0 - 4, hy, x0 + colW + 4, hy + 16), design::kTypeFootnote, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
         WeatherIcon(c, h.code, h.day, cx, hy + 31, 22, h.event, ink);
         const std::wstring val = h.event ? (h.event == 1 ? Tr(L"Sunrise") : Tr(L"Sunset")) : Degrees(h.temp);
-        c.Text(val, D2D1::RectF(x0 - 4, hy + 46, x0 + colW + 4, hy + 64), h.event ? 12.f : 13.5f, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        c.Text(val, D2D1::RectF(x0 - 4, hy + 46, x0 + colW + 4, hy + 64), h.event ? design::kTypeFootnote : design::kTypeBody, p.text,
+               DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     }
 }
 
@@ -183,9 +185,9 @@ void PaintWeatherDaily(Canvas& c, const Weather& w, const WidgetPal& p, float fw
     for (size_t i = 0; i < n; ++i) {
         const WeatherDay& d = w.days[i];
         float y = top + rowH * float(i), cy = y + rowH / 2;
-        c.Text(d.label, D2D1::RectF(pad, y, pad + 60, y + rowH), 14, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        c.Text(d.label, D2D1::RectF(pad, y, pad + 60, y + rowH), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         WeatherIcon(c, d.code, true, pad + 84, cy, 22, 0, ink);
-        c.Text(Degrees(d.lo), D2D1::RectF(barL - 46, y, barL - 8, y + rowH), 14, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
+        c.Text(Degrees(d.lo), D2D1::RectF(barL - 46, y, barL - 8, y + rowH), design::kTypeBody, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
         c.Fill(D2D1::RectF(barL, cy - 2.5f, barR, cy + 2.5f), 2.5f, p.track);
         float x0 = barL + (barR - barL) * (d.lo - weekLo) / span, x1 = barL + (barR - barL) * (d.hi - weekLo) / span;
         x1 = std::max(x1, x0 + 5);
@@ -196,10 +198,10 @@ void PaintWeatherDaily(Canvas& c, const Weather& w, const WidgetPal& p, float fw
         if (i == 0) {
             // Today: where it is now on the span.
             float x = barL + (barR - barL) * (std::clamp(w.temp, d.lo, d.hi) - weekLo) / span;
-            c.Circle(x, cy, 4.5f, dark ? WidgetRgba(0xFFFFFF, 1) : WidgetRgba(0x1C2333, 0.55f));
-            c.Circle(x, cy, 3.2f, dark ? WidgetRgba(0x1C2333, 0.9f) : WidgetRgba(0xFFFFFF, 1));
+            c.Circle(x, cy, 4.5f, dark ? WidgetRgba(0x1C2333, 0.55f) : WidgetRgba(0xFFFFFF, 1));
+            c.Circle(x, cy, 3.2f, dark ? WidgetRgba(0xFFFFFF, 1) : WidgetRgba(0x1C2333, 0.9f));
         }
-        c.Text(Degrees(d.hi), D2D1::RectF(barR + 6, y, fw - pad, y + rowH), 14, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
+        c.Text(Degrees(d.hi), D2D1::RectF(barR + 6, y, fw - pad, y + rowH), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
     }
 }
 
@@ -215,7 +217,7 @@ D2D1_COLOR_F WeatherTempColor(float celsius) { return TempColor(celsius); }
 void PaintWeatherSymbol(Canvas& c, int code, bool day, float cx, float cy, float size, D2D1_COLOR_F ink)
 {
     // Full ink for clear skies. Dim the sun only where a cloud needs to stand out over it.
-    const IconInk k{
+    const WeatherColors k{
         SkyOf(code) == Sky::Clear ? ink : WidgetAlpha(ink, 0.72f), WidgetAlpha(ink, 0.9f), ink, WidgetAlpha(ink, 0.8f), WidgetAlpha(ink, 0.85f), ink};
     // Fit the menu bar's square by the symbol's visible extent, including precipitation.
     // WeatherIcon uses a larger design box (the rain cloud spans -0.47 to +0.395).
@@ -266,24 +268,24 @@ void PaintWeatherFace(Canvas& c, WidgetSize size, const WidgetWorld& world, cons
     const WidgetInk ink = p.icon;
     const float pad = 16;
     const std::wstring city = w.city.empty() ? (world.city.empty() ? Tr(L"Weather") : world.city) : w.city;
-    c.Text(city, D2D1::RectF(pad, 12, fw - pad - (size == WidgetSize::Small ? 0 : 120), 32), 14.5f, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(city, D2D1::RectF(pad, 12, fw - pad - (size == WidgetSize::Small ? 0 : 120), 32), design::kTypeHeadline, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     if (!w.ok) {
-        c.Text(w.error.empty() ? Tr(L"Fetching weather…") : w.error, D2D1::RectF(pad, fh / 2 - 10, fw - pad, fh / 2 + 10), 13, p.sub,
+        c.Text(w.error.empty() ? Tr(L"Fetching weather…") : w.error, D2D1::RectF(pad, fh / 2 - 10, fw - pad, fh / 2 + 10), design::kTypeBody, p.sub,
                DWRITE_FONT_WEIGHT_SEMI_BOLD, size == WidgetSize::Small ? 0 : 1);
         return;
     }
-    c.Text(Degrees(w.temp), D2D1::RectF(pad - 2, 30, fw / 2 + 40, 82), 44, p.text, DWRITE_FONT_WEIGHT_NORMAL);
+    c.Text(Degrees(w.temp), D2D1::RectF(pad - 2, 30, fw / 2 + 40, 82), design::kTypeHero, p.text, DWRITE_FONT_WEIGHT_NORMAL);
     const std::wstring range = TrFormat(L"H %s  L %s", Degrees(w.hi).c_str(), Degrees(w.lo).c_str());
     if (size == WidgetSize::Small) {
         WeatherIcon(c, w.code, w.day, pad + 11, fh - 62, 22, 0, ink);
-        c.Text(WeatherCondition(w.code), D2D1::RectF(pad, fh - 48, fw - pad, fh - 30), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-        c.Text(range, D2D1::RectF(pad, fh - 30, fw - pad, fh - 12), 12, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        c.Text(WeatherCondition(w.code), D2D1::RectF(pad, fh - 48, fw - pad, fh - 30), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        c.Text(range, D2D1::RectF(pad, fh - 30, fw - pad, fh - 12), design::kTypeFootnote, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         return;
     }
     // The sky and the day's span at the top right.
     WeatherIcon(c, w.code, w.day, fw - pad - 10, 24, 20, 0, ink);
-    c.Text(WeatherCondition(w.code), D2D1::RectF(fw / 2, 40, fw - pad, 58), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
-    c.Text(range, D2D1::RectF(fw / 2 - 20, 58, fw - pad, 76), 12.5f, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
+    c.Text(WeatherCondition(w.code), D2D1::RectF(fw / 2, 40, fw - pad, 58), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
+    c.Text(range, D2D1::RectF(fw / 2 - 20, 58, fw - pad, 76), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
     // The next hours.
     const float hy = size == WidgetSize::Large ? 92.f : 90.f;
     if (size == WidgetSize::Large)

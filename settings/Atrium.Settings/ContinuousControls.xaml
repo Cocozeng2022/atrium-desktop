@@ -7,7 +7,8 @@
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives">
     <!-- WinUI templates adapted from Microsoft.WindowsAppSDK.WinUI 2.6.4.
  Original layout, states, resource colors and animation durations are retained.
- Only the rounded drawing properties are routed through ContinuousCorners.
+ Only the rounded drawing properties are routed through ContinuousCorners, and the
+ combo box's chevron is Atrium's icon (DESIGN.md 4.1.1).
 
  Copyright (c) Microsoft Corporation. All rights reserved.
  MIT License
@@ -67,9 +68,6 @@
                                                                         TargetNullValue={ThemeResource ComboBoxPlaceHolderForegroundPointerOver}}" />
                             </ObjectAnimationUsingKeyFrames>
                         </Storyboard>
-                        <VisualState.Setters>
-                            <Setter Target="DropDownGlyph.(controls:AnimatedIcon.State)" Value="PointerOver" />
-                        </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Pressed">
                         <Storyboard>
@@ -88,9 +86,6 @@
                                                                         TargetNullValue={ThemeResource ComboBoxPlaceHolderForegroundPressed}}" />
                             </ObjectAnimationUsingKeyFrames>
                         </Storyboard>
-                        <VisualState.Setters>
-                            <Setter Target="DropDownGlyph.(controls:AnimatedIcon.State)" Value="Pressed" />
-                        </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">
                         <Storyboard>
@@ -253,24 +248,17 @@
                      x:Load="False" CornerRadius="{TemplateBinding CornerRadius}" />
             <Border x:Name="DropDownOverlay" Grid.Row="1" Grid.Column="1" Background="Transparent" Margin="4,4,4,4" Visibility="Collapsed"
                     CornerRadius="{StaticResource ComboBoxDropDownButtonBackgroundCornerRadius}" Width="30" HorizontalAlignment="Right" x:Load="False" />
-            <controls:AnimatedIcon x:Name="DropDownGlyph" controls:AnimatedIcon.State="Normal" MinHeight="{ThemeResource ComboBoxMinHeight}" Grid.Row="1"
-                                   Grid.Column="1" IsHitTestVisible="False" Margin="0,0,14,0" Foreground="{ThemeResource ComboBoxDropDownGlyphForeground}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" Width="12" Height="12">
-                <animatedvisuals:AnimatedChevronDownSmallVisualSource xmlns:animatedVisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
-                                                                      xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals" />
-                <controls:AnimatedIcon.FallbackIconSource>
-                    <controls:FontIconSource Foreground="{ThemeResource ComboBoxDropDownGlyphForeground}" FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                             FontSize="12" Glyph="" />
-                </controls:AnimatedIcon.FallbackIconSource>
-            </controls:AnimatedIcon>
+            <local:IconView x:Name="DropDownGlyph" Icon="ChevronDown" Size="Sm" Grid.Row="1" Grid.Column="1" Margin="0,0,12,0"
+                            Foreground="{ThemeResource ComboBoxDropDownGlyphForeground}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw" />
             <ContentPresenter x:Name="DescriptionPresenter" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
                               Foreground="{ThemeResource SystemControlDescriptionTextForegroundBrush}" Content="{TemplateBinding Description}" x:Load="False" />
             <Popup x:Name="Popup">
-                <!-- The row is the same 32 / R16 capsule as the closed field.
-                     Border 1 + padding 7 = 8; outer R24 = inner R16 + inset 8. -->
+                <!-- The menu (CONTROLS.md): rows the 32 / R16 capsule of the closed field,
+                     border 1 + padding 3 = 4 from the edge; outer R20 = R16 + 4. -->
                 <Border x:Name="PopupBorder" local:ContinuousCorners.Enabled="True" Background="{ThemeResource ComboBoxDropDownBackground}"
-                        BackgroundSizing="InnerBorderEdge" BorderBrush="{ThemeResource ComboBoxDropDownBorderBrush}" BorderThickness="1" Padding="7"
-                        HorizontalAlignment="Stretch" CornerRadius="24">
+                        BackgroundSizing="InnerBorderEdge" BorderBrush="{ThemeResource ComboBoxDropDownBorderBrush}" BorderThickness="1" Padding="3"
+                        HorizontalAlignment="Stretch" CornerRadius="20">
                     <ScrollViewer x:Name="ScrollViewer" Foreground="{ThemeResource ComboBoxDropDownForeground}"
                                   MinWidth="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.DropDownContentMinWidth}"
                                   HorizontalContentAlignment="Stretch"

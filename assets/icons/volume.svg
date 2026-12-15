@@ -1,0 +1,19 @@
+<!-- Atrium: the speaker and three waves, drawn after the Windows status glyph (the taskbar's status item keeps its look); the volume set shares one speaker. -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  class="icon icon-tabler icons-tabler-outline icon-atrium-volume"
+>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path d="M3 10.287a0.856 0.856 0 0 1 0.856 -0.856H6.769L10.366 5.833V18.167L6.769 14.569H3.856a0.856 0.856 0 0 1 -0.856 -0.856Z" />
+  <path d="M13.535 9.088A3.64 3.64 0 0 1 13.535 14.912" />
+  <path d="M15.333 6.69A6.766 6.766 0 0 1 15.333 17.31" />
+  <path d="M17.817 4.206A11.134 11.134 0 0 1 17.817 19.794" />
+</svg>

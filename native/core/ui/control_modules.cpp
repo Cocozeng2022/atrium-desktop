@@ -5,6 +5,7 @@
 // centre opens and flipped on the slow worker, shown flipped at once; the actions (a screenshot, a
 // recording, the calculator, Windows' Settings) close the centre and start.
 #include "ui/control_center.h"
+#include "design_tokens.h"
 
 #include "localization.h"
 #include "log.h"
@@ -24,28 +25,28 @@ using control::kModuleH;
 using control::kPad;
 using control::kTopH;
 using control::kW;
-// The modules' symbols: one size everywhere (the round buttons' and the tiles'), a tile's centred kIconLeft in.
-constexpr float kIcon = 24, kIconLeft = 30;
+// The modules' symbols: one size everywhere (the round buttons' and the tiles'), a tile's on the leading column.
+constexpr float kIcon = design::kIconLgBox;
 
 struct ModuleSpec {
     const wchar_t* id;
-    const wchar_t* glyph;
+    Icon icon;
     const wchar_t* title;
     const wchar_t* action = nullptr; // what it starts (a URI); none: a switch
     uint32_t tint = 0;               // its colour when on, as iOS's (airplane mode orange, Do Not Disturb indigo); 0: the accent
 };
 constexpr ModuleSpec kSpecs[] = {
-    {L"stage", L"\uE7C4", L"Stage Manager"},
-    {L"energysaver", L"\uEC0A", L"Energy saver"},
-    {L"darkmode", L"\uE708", L"Dark mode"},
-    {L"hotspot", L"\uE88A", L"Mobile hotspot"},
-    {L"dnd", L"\uE7ED", L"Do Not Disturb", nullptr, 0x5E5CE6},
-    {L"airplane", L"\uE709", L"Airplane mode", nullptr, 0xFF9F0A},
-    {L"hideicons", L"\uED1A", L"Hide desktop icons"},
-    {L"screenshot", L"\uE8C6", L"Screenshot", L"ms-screenclip:"},
-    {L"record", L"\uE7C8", L"Screen recording", L"ms-screenclip://capture/video?user-agent=Atrium"},
-    {L"calculator", L"\uE8EF", L"Calculator", L"calculator:"},
-    {L"settings", L"\uE713", L"Settings", L"ms-settings:"},
+    {L"stage", Icon::WindowStack, L"Stage Manager"},
+    {L"energysaver", Icon::Leaf, L"Energy saver"},
+    {L"darkmode", Icon::Moon, L"Dark mode"},
+    {L"hotspot", Icon::AccessPoint, L"Mobile hotspot"},
+    {L"dnd", Icon::BellOff, L"Do Not Disturb", nullptr, design::kColorIndigo},
+    {L"airplane", Icon::Plane, L"Airplane mode", nullptr, design::kColorOrange},
+    {L"hideicons", Icon::EyeOff, L"Hide desktop icons"},
+    {L"screenshot", Icon::Scissors, L"Screenshot", L"ms-screenclip:"},
+    {L"record", Icon::Record, L"Screen recording", L"ms-screenclip://capture/video?user-agent=Atrium"},
+    {L"calculator", Icon::Calculator, L"Calculator", L"calculator:"},
+    {L"settings", Icon::Settings, L"Settings", L"ms-settings:"},
 };
 
 const ModuleSpec* Spec(const std::wstring& id)
@@ -54,9 +55,9 @@ const ModuleSpec* Spec(const std::wstring& id)
     return it == std::end(kSpecs) ? nullptr : &*it;
 }
 
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
+using kit::Alpha;
 
-D2D1_COLOR_F Lit(const ModuleSpec& spec, const Theme& t) { return spec.tint ? D2D1::ColorF(spec.tint) : t.accent; }
+D2D1_COLOR_F Lit(const ModuleSpec& spec, const Theme& t) { return spec.tint ? kit::Argb(spec.tint) : t.accent; }
 
 // The system's switches; may block (worker thread).
 std::optional<bool> ReadSwitch(const std::wstring& id)
@@ -160,8 +161,8 @@ std::optional<bool> ControlCenter::ModuleOn(const std::wstring& id, bool& known)
 
 std::vector<ShapeDip> ControlCenter::ModuleShapes() const
 {
-    // Four cells to a row; a round button is a circle in its cell's middle (buttonSize_ across, its row 70 tall).
-    const float cellW = (kW - 3 * kGap) / 4, modR = std::min(radius_, 22.f), d = buttonSize_;
+    // Four cells to a row; a round button is a circle in its cell's middle (buttonSize_ across, its row kModuleH tall).
+    const float cellW = (kW - 3 * kGap) / 4, modR = std::min(radius_, design::kRadiusXl), d = buttonSize_;
     std::vector<ShapeDip> shapes;
     for (const ControlPlace& p : places_) {
         const float left = float(p.cell) * (cellW + kGap), top = kTopH + kGap + float(p.row) * (kModuleH + kGap);
@@ -190,9 +191,9 @@ void ControlCenter::PaintModule(Canvas& c, const Theme& t, const ControlPlace& p
     const std::optional<bool> on = ModuleOn(place.id, known);
     const bool live = place.id == L"stage" || place.id == L"dnd" || on.has_value(); // unknown yet or unavailable: nothing to press
     const std::wstring hit = place.id == L"stage" ? std::wstring(L"stage") : L"mod:" + place.id;
-    const float h = live ? Hover(c, hit, hover_ == hit) : 0;
-    const bool lit = on.value_or(false), down = pressed_ == hit;
-    const D2D1_COLOR_F mark = lit ? D2D1::ColorF(1, 1, 1, 0.98f) : known && !on ? t.faint : t.text;
+    const kit::State s = live ? states_.Of(c, hit, hover_ == hit, pressed_ == hit) : kit::State{};
+    const bool lit = on.value_or(false);
+    const D2D1_COLOR_F mark = lit ? t.accentText : known && !on ? t.faint : t.text;
     if (live)
         hits_.push_back({r, hit});
     const D2D1_COLOR_F tint = Lit(spec, t);
@@ -201,27 +202,35 @@ void ControlCenter::PaintModule(Canvas& c, const Theme& t, const ControlPlace& p
         // As macOS's: off, a faint plate under the symbol; on, the whole button in its colour. Its name and
         // state show over it (PaintModuleTip).
         const float cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, rad = (r.right - r.left) / 2;
-        if (lit)
-            c.Circle(cx, cy, rad, Alpha(tint, down ? 0.7f : 0.85f));
-        else
-            c.Circle(cx, cy, rad, down ? t.press : Alpha(t.text, 0.1f + 0.06f * h));
+        if (lit) {
+            c.Circle(cx, cy, rad, Alpha(tint, 0.85f));
+            if (s.press > 0.005f)
+                c.Circle(cx, cy, rad, kit::Plate(t, kit::State{0.f, s.press}));
+        } else {
+            c.Circle(cx, cy, rad, kit::Mix(kit::Mix(t.card, t.cardHot, s.hover), t.press, s.press));
+        }
         c.halo = halo && !lit;
-        c.Glyph(spec.glyph, D2D1::RectF(cx - kIcon, cy - kIcon, cx + kIcon, cy + kIcon), kIcon, mark);
+        c.BeginGroup(1, kit::PressScale(s.press), cx, cy);
+        c.Icon(spec.icon, D2D1::RectF(cx - kIcon, cy - kIcon, cx + kIcon, cy + kIcon), kIconLg, mark);
+        c.EndGroup();
         c.halo = halo;
         return;
     }
     // A tile: on, the whole of it lit (as Windows' quick settings), its words and symbol white.
-    if (lit)
-        c.Fill(r, shape.radius, Alpha(tint, down ? 0.7f : 0.85f));
-    else if (h > 0.001f || down)
-        c.Fill(r, shape.radius, down ? t.press : Alpha(t.hover, h));
-    const float ix = r.left + kIconLeft, cy = (r.top + r.bottom) / 2;
+    if (lit) {
+        c.Fill(r, shape.radius, Alpha(tint, 0.85f));
+        if (s.press > 0.005f)
+            c.Fill(r, shape.radius, kit::Plate(t, kit::State{0.f, s.press}));
+    } else {
+        c.Fill(r, shape.radius, kit::Plate(t, s));
+    }
+    const float ix = r.left + control::kLeadX, cy = (r.top + r.bottom) / 2;
     c.halo = halo && !lit;
-    c.Glyph(spec.glyph, D2D1::RectF(ix - kIcon, cy - kIcon, ix + kIcon, cy + kIcon), kIcon, mark);
+    c.Icon(spec.icon, D2D1::RectF(ix - kIcon, cy - kIcon, ix + kIcon, cy + kIcon), kIconLg, mark);
     const std::wstring state = ModuleStateText(spec, place.form == ModuleForm::Wide, stageOn_, stageRight_, known, on);
-    const float tx = ix + kIcon / 2 + 12;
-    c.Text(Tr(spec.title), D2D1::RectF(tx, cy - 18, r.right - kPad, cy), 13.5f, lit ? D2D1::ColorF(1, 1, 1, 0.98f) : t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(state, D2D1::RectF(tx, cy, r.right - kPad, cy + 18), 11.5f, lit ? D2D1::ColorF(1, 1, 1, 0.8f) : t.subtext);
+    const float tx = r.left + control::kTextX;
+    c.Text(Tr(spec.title), D2D1::RectF(tx, cy - 18, r.right - kPad, cy), design::kTypeBody, lit ? t.accentText : t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(state, D2D1::RectF(tx, cy, r.right - kPad, cy + 18), design::kTypeFootnote, lit ? kit::AccentSubtext(t) : t.subtext);
     c.halo = halo;
 }
 
@@ -231,25 +240,27 @@ void ControlCenter::PaintModuleTip(Canvas& c, const Theme& t)
     const std::vector<ShapeDip> shapes = ModuleShapes();
     for (size_t i = 0; i < shapes.size() && i < places_.size(); ++i) {
         const ControlPlace& place = places_[i];
-        const std::wstring hit = place.id == L"stage" ? std::wstring(L"stage") : L"mod:" + place.id;
-        const auto anim = hoverAnim_.find(hit);
-        if (place.form != ModuleForm::Circle || anim == hoverAnim_.end() || anim->second.value < 0.01f)
+        if (place.form != ModuleForm::Circle)
             continue;
-        const ModuleSpec& spec = *Spec(place.id);
         bool known = false;
         const std::optional<bool> on = ModuleOn(place.id, known);
+        const bool live = place.id == L"stage" || place.id == L"dnd" || on.has_value();
+        const std::wstring hit = place.id == L"stage" ? std::wstring(L"stage") : L"mod:" + place.id;
+        const float hv = live ? states_.Hover(c, hit, hover_ == hit) : 0.f;
+        if (hv < 0.01f)
+            continue;
+        const ModuleSpec& spec = *Spec(place.id);
         std::wstring text = Tr(spec.title);
         if (!spec.action)
             text += L" · " + ModuleStateText(spec, false, stageOn_, stageRight_, known, on);
         const D2D1_RECT_F r = shapes[i].rect;
-        const float w = c.TextWidth(text, 12) + 24, cx = std::clamp((r.left + r.right) / 2, w / 2 + 2, kW - w / 2 - 2);
-        const D2D1_RECT_F tip = D2D1::RectF(cx - w / 2, r.top - 34, cx + w / 2, r.top - 8);
-        c.BeginGroup(anim->second.value, 1, cx, tip.bottom);
-        c.Fill(tip, 13, t.light ? D2D1::ColorF(1, 1, 1, 0.97f) : D2D1::ColorF(0.17f, 0.17f, 0.19f, 0.97f));
-        const bool halo = c.halo;
-        c.halo = false;
-        c.Text(text, tip, 12, t.light ? D2D1::ColorF(0.08f, 0.08f, 0.1f, 1) : D2D1::ColorF(1, 1, 1, 0.95f), DWRITE_FONT_WEIGHT_NORMAL, 1);
-        c.halo = halo;
+        const D2D1_SIZE_F sz = kit::TooltipSize(c, text);
+        const float w = sz.width, h = sz.height;
+        const float cx = std::clamp((r.left + r.right) / 2, w / 2 + 2, kW - w / 2 - 2);
+        const float bottom = r.top - design::kControlTooltipGap;
+        const D2D1_RECT_F tip = D2D1::RectF(cx - w / 2, bottom - h, cx + w / 2, bottom);
+        c.BeginGroup(hv, 1, cx, tip.bottom);
+        kit::Tooltip(c, t, tip, text);
         c.EndGroup();
     }
 }

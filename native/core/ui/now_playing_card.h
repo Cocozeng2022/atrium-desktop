@@ -9,6 +9,8 @@
 #include "motion.h"
 #include "render/music_bars.h"
 #include "shell/media_snapshot.h"
+#include "design_tokens.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 
 #include <windows.h>
@@ -34,8 +36,8 @@ void PaintMediaMark(Canvas& c, D2D1_POINT_2F o, bool isPlay, bool playing, int d
 // is 360 x 150 with the panels' 14 of padding; the music widget is the same rows in a grid cell.
 struct NowPlayingLayout {
     float w = 0, h = 0, pad = 0, art = 0, artRadius = 0, textX = 0;
-    float barsW = 20, barsRight = 0, barsY = 0, trackY = 0, controlsY = 0, controlStep = 58, playR = 20, controlR = 16;
-    float body = 13.5f, caption = 11;
+    float barsW = 20, barsRight = 0, barsY = 0, trackY = 0, controlsY = 0, controlStep = 56, playR = 20, controlR = 16;
+    float body = design::kTypeBody, caption = design::kTypeCaption;
     D2D1_RECT_F Art() const { return D2D1::RectF(pad, pad, pad + art, pad + art); }
     D2D1_POINT_2F Control(int i) const { return D2D1::Point2F(w / 2 + float(i) * controlStep, controlsY); }
 };
@@ -62,17 +64,16 @@ public:
     void WakeBars();
     // The playing app's level and the motion setting, as the bar's entry reads them.
     void SetFeed(std::shared_ptr<const MusicFeed> feed) { feed_ = std::move(feed); }
-    // The bar's popup corner, made rounder (the Dynamic Island's): at least kMinRadius.
+    // Follows the bar's popup corner (DESIGN.md §6: clamped to at least Radius S).
     void SetRadius(float dip)
     {
-        radius_ = std::max(dip, kMinRadius);
+        radius_ = std::max(dip, design::kRadiusS);
         surface_.SetRadius(radius_);
     }
     std::function<void(MediaCommand, int64_t positionUs)> onCommand;
     std::function<void()> onClose;
 
 private:
-    static constexpr float kMinRadius = 34;
     enum class Part { None, Track, Previous, Play, Next, Session, Art, Like, Lyrics };
 
     void Place(bool show);
@@ -80,7 +81,6 @@ private:
     void PaintHeader(Canvas& c, const Theme& t);
     void PaintProgress(Canvas& c, const Theme& t);
     void PaintControls(Canvas& c, const Theme& t);
-    D2D1_RECT_F BeginControl(Canvas& c, const Theme& t, Part part, int at, float r, bool enabled, float plateMin = 0.f);
     bool Message(UINT m, WPARAM w, LPARAM l, LRESULT& result);
     Part HitAt(POINT pt) const;
     void Send(MediaCommand command, int64_t positionUs = 0);
@@ -91,7 +91,6 @@ private:
     int64_t ShownPositionUs(double now) const;
     float TrackFraction(float x) const; // a point along the progress bar, 0..1
     D2D1_RECT_F TrackRect() const;      // where the bar takes a press
-    float Hover(Canvas& c, Part part, bool on);
     void TakeArtwork(); // the rounded art and its colour, once per picture
 
     Surface surface_;
@@ -121,7 +120,7 @@ private:
     Part hover_ = Part::None, pressed_ = Part::None;
     bool tracking_ = false;
     ULONGLONG lastClosed_ = 0;
-    std::map<Part, motion::Follow> hoverAnim_;
+    kit::States states_;
 };
 
 } // namespace atrium

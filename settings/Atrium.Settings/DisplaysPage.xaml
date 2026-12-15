@@ -16,8 +16,8 @@
         <ItemsControl x:Name="ConnectedDisplayList">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border Style="{StaticResource TileStyle}" Margin="0,0,0,10">
-                        <StackPanel Spacing="6">
+                    <Border Style="{StaticResource TileStyle}" Margin="0,0,0,8">
+                        <StackPanel Spacing="8">
                             <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitleStyle}" />
                             <TextBlock Text="{Binding Details}" Style="{StaticResource RowNoteStyle}" />
                         </StackPanel>

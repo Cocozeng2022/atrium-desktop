@@ -13,6 +13,7 @@
 #include "bar_extras_painter.h"
 #include "glass_panel.h"
 #include "hover_wave.h"
+#include "icon.h"
 #include "ime_glyph.h"
 #include "round_stroke.h"
 #include "wifi_glyph.h"
@@ -23,6 +24,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -41,7 +43,7 @@ struct SceneItem {
     bool running = false;
     bool active = false;
     bool attention = false;
-    std::wstring glyph;        // Segoe Fluent Icons glyph instead of an image (bar entries)
+    std::optional<Icon> symbol; // an Atrium icon instead of an image (bar entries)
     int badge = 0;             // > 0: count badge on the icon (unread notifications)
     double bounceMs = 0;       // ClockMs() when a launch bounce started; 0 = none
 };
@@ -215,6 +217,7 @@ private:
     std::map<std::tuple<int, int, std::wstring>, winrt::com_ptr<IDWriteTextFormat>> formats_;
     RoundStrokeCache roundStroke_;
     WifiGlyphCache wifiGlyphs_;
+    IconCache icons_;
     uint64_t lastSceneGen_ = 0;
     bool lastAnimActive_ = true;
     double lastMs_ = 0;

@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wynter-yaxley/atrium-desktop/releases/latest"><b>下载</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#功能"><b>功能</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#开始使用"><b>开始使用</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README_EN.md"><b>English</b></a>
+  <a href="https://github.com/wynter-yaxley/atrium-desktop/releases/latest"><b>下载</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#功能"><b>功能</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#开始使用"><b>开始使用</b></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="README_EN.md"><b>English</b></a><br>
+  <a href="docs/DESIGN.md">设计规范</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="docs/DESIGN_EN.md">Design Guidelines</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="docs/CONTROLS.md">控件库</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="docs/CONTROLS_EN.md">Control Library</a>
 </p>
 
 <p align="center">
@@ -259,7 +260,18 @@ Atrium 的发布包没有代码签名，每个新版本的文件在 Windows 那�
 ./tools/build.ps1          # 输出到 dist/Atrium，加 -Zip 同时打包
 ```
 
-核心是 C++20（Win32、Direct3D 11、DirectComposition），设置中心是 WinUI 3。设计规范见 [docs/DESIGN.md](docs/DESIGN.md)。
+核心是 C++20（Win32、Direct3D 11、DirectComposition），设置中心是 WinUI 3。
+
+## 设计
+
+所有界面共用一套设计语言，数值只有一个来源：
+
+- **设计规范**：[docs/DESIGN.md](docs/DESIGN.md)。网格、排版、色彩、材质、层级、形状、图标、动效、状态与各组件的规则。
+- **控件库**：[docs/CONTROLS.md](docs/CONTROLS.md)。每种控件的结构、尺寸与状态，原生界面与设置中心按同一份定义实现。
+- **图标**：[assets/icons](assets/icons)。Atrium 自己维护的 SVG 母版，不使用图标字体；网格、描边与图标框见 [设计规范 §7](docs/DESIGN.md#7-图标)。
+- **设计 token**：[docs/design-tokens.json](docs/design-tokens.json)。原生与设置中心的常量都由它生成。
+
+设置中心的“设计语言”页可以直接查看与试用这些规则。
 
 ## 参与贡献
 

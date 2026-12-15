@@ -1,4 +1,5 @@
 #include "ui/calendar_panel.h"
+#include "design_tokens.h"
 
 #include "bar_edge.h"
 #include "localization.h"
@@ -18,11 +19,12 @@ namespace atrium {
 
 namespace {
 
-constexpr float kW = 336, kPad = 14, kGap = 10, kMonthH = 48, kWeekH = 26, kCellH = 46, kFooter = 40;
+// The right-hand popups' width and content padding (DESIGN.md §10); a day is a list row tall.
+constexpr float kW = design::kPopupWidth, kPad = design::kPopupPadContent, kGap = design::kPopupGap, kMonthH = 48, kWeekH = 24, kCellH = design::kRowM,
+                kFooter = design::kRowM;
 constexpr UINT_PTR kTickTimer = 1;
 constexpr double kMonthMs = 260;
 
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
 bool In(const D2D1_RECT_F& r, float x, float y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 const wchar_t* const kWeekNamesEn[] = {L"M", L"T", L"W", L"T", L"F", L"S", L"S"};
 const wchar_t* WeekHeader(int wd) { return LanguageIsEnglish() ? kWeekNamesEn[wd] : kCalendarWeekNames[wd]; }
@@ -94,7 +96,7 @@ void CalendarPanel::Open(RECT anchor, RECT bar)
     bar_ = bar;
     hover_.clear();
     pressed_.clear();
-    hoverAnim_.clear();
+    states_.Clear();
     GetLocalTime(&selected_);
     ShowMonth(selected_.wYear, selected_.wMonth, 0);
     Place();
@@ -109,15 +111,6 @@ void CalendarPanel::Close()
     KillTimer(surface_.Hwnd(), kTickTimer);
     surface_.Hide();
     lastClosed_ = GetTickCount64();
-}
-
-float CalendarPanel::Hover(Canvas& c, const std::wstring& id, bool on)
-{
-    auto& f = hoverAnim_[id];
-    float v = f.Step(on, c.now);
-    if (f.moving)
-        c.Continue();
-    return v;
 }
 
 void CalendarPanel::Paint(Canvas& c)
@@ -138,15 +131,13 @@ void CalendarPanel::Paint(Canvas& c)
     PaintCapsule(c, t, cap);
 }
 
-void CalendarPanel::PaintNavButton(Canvas& c, const Theme& t, const std::wstring& id, D2D1_RECT_F b, const std::wstring& glyph, const std::wstring& label)
+void CalendarPanel::PaintNavButton(Canvas& c, const Theme& t, const std::wstring& id, D2D1_RECT_F b, std::optional<Icon> icon, const std::wstring& label)
 {
-    const float hv = Hover(c, id, hover_ == id);
-    if (hv > 0.001f || pressed_ == id)
-        c.Fill(b, (b.bottom - b.top) / 2, pressed_ == id ? t.press : Alpha(t.hover, hv));
-    if (!glyph.empty())
-        c.Glyph(glyph, b, 11, t.text);
+    const kit::State s = states_.Of(c, id, hover_ == id, pressed_ == id);
+    if (icon)
+        kit::IconButton(c, t, D2D1::Point2F((b.left + b.right) / 2, (b.top + b.bottom) / 2), design::kControlIconButtonStandard, *icon, kit::Style::Plain, s);
     else
-        c.Text(label, b, 12.5f, t.text, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        kit::Button(c, t, b, label, std::nullopt, kit::Style::Plain, s);
     hits_.push_back({b, id});
 }
 
@@ -155,18 +146,19 @@ void CalendarPanel::PaintMonthHeader(Canvas& c, const Theme& t, D2D1_RECT_F card
     const float w = card.right - card.left;
     const std::wstring title = LanguageIsEnglish() ? std::wstring(kCalendarMonthsEn[std::clamp(month_, 1, 12) - 1]) + L" " + std::to_wstring(year_) :
                                                      std::to_wstring(year_) + L"年" + std::to_wstring(month_) + L"月";
-    c.Text(title, D2D1::RectF(kPad + 6, card.top, w / 2 + 20, card.top + kMonthH), 16, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    const float by = card.top + kMonthH / 2;
-    const D2D1_RECT_F next = D2D1::RectF(w - kPad - 34, by - 17, w - kPad, by + 17);
-    const D2D1_RECT_F prev = D2D1::RectF(next.left - 38, by - 17, next.left - 4, by + 17);
-    PaintNavButton(c, t, L"prev", prev, L"\uE76B", L"");
-    PaintNavButton(c, t, L"next", next, L"\uE76C", L"");
+    c.Text(title, D2D1::RectF(kPad, card.top, w / 2 + 20, card.top + kMonthH), design::kTypeHeadline, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    const float by = card.top + kMonthH / 2, d = design::kControlIconButtonStandard;
+    const D2D1_RECT_F next = D2D1::RectF(w - kPad - d, by - d / 2, w - kPad, by + d / 2);
+    const D2D1_RECT_F prev = D2D1::RectF(next.left - design::kSpaceXs - d, by - d / 2, next.left - design::kSpaceXs, by + d / 2);
+    PaintNavButton(c, t, L"prev", prev, Icon::ChevronLeft, L"");
+    PaintNavButton(c, t, L"next", next, Icon::ChevronRight, L"");
     const bool away =
         year_ != now.wYear || month_ != now.wMonth || selected_.wYear != now.wYear || selected_.wMonth != now.wMonth || selected_.wDay != now.wDay;
     if (away) {
         const std::wstring label = Tr(L"Today");
-        const float bw = c.TextWidth(label, 12.5f) + 26;
-        PaintNavButton(c, t, L"today", D2D1::RectF(prev.left - 8 - bw, by - 15, prev.left - 8, by + 15), L"", label);
+        const float bw = kit::ButtonWidth(c, label, std::nullopt, false, kit::Style::Plain), bh = design::kControlButtonHeight;
+        PaintNavButton(c, t, L"today", D2D1::RectF(prev.left - design::kSpaceS - bw, by - bh / 2, prev.left - design::kSpaceS, by + bh / 2), std::nullopt,
+                       label);
     }
 }
 
@@ -176,27 +168,24 @@ void CalendarPanel::PaintDayCell(Canvas& c, const Theme& t, const SYSTEMTIME& no
     const std::wstring id = L"day:" + std::to_wstring(index);
     const bool inMonth = d.m == month_, today = d.y == now.wYear && d.m == now.wMonth && d.d == now.wDay;
     const bool sel = d.y == selected_.wYear && d.m == selected_.wMonth && d.d == selected_.wDay;
-    const float hv = Hover(c, id, hover_ == id);
-    constexpr float kRadius = 12;
+    const kit::State s = states_.Of(c, id, hover_ == id, pressed_ == id);
+    constexpr float kRadius = design::kRadiusM;
     if (today)
-        c.Fill(cell, kRadius, pressed_ == id ? Alpha(t.accent, 0.8f) : t.accent);
-    else if (pressed_ == id)
-        c.Fill(cell, kRadius, t.press);
-    else if (hv > 0.001f)
-        c.Fill(cell, kRadius, Alpha(t.hover, hv));
+        c.Fill(cell, kRadius, kit::Mix(kit::Mix(t.accent, kit::Argb(design::kColorAccentHover), s.hover), kit::Argb(design::kColorAccentPressed), s.press));
+    else
+        c.Fill(cell, kRadius, kit::Plate(t, s));
     if (sel && !today)
-        c.Stroke(cell, kRadius, Alpha(t.accent, 0.95f), 1.5f);
-    const float fade = inMonth ? 1.f : 0.38f;
-    const D2D1_COLOR_F ink = today ? t.accentText : Alpha(t.text, fade);
-    const D2D1_COLOR_F under = today ? t.accentText : d.festival ? Alpha(t.accent, fade) : Alpha(t.subtext, fade);
+        kit::FocusRing(c, t, cell, kRadius);
+    const D2D1_COLOR_F ink = today ? t.accentText : inMonth ? t.text : t.faint;
+    const D2D1_COLOR_F under = today ? t.accentText : !inMonth ? t.faint : d.festival ? t.accent : t.subtext;
     const bool halo = c.halo;
     if (today)
         c.halo = false;
     const bool lunar = !d.lunar.empty();
-    c.Text(std::to_wstring(d.d), D2D1::RectF(cell.left, cell.top + (lunar ? 3 : 0), cell.right, lunar ? cell.top + 24 : cell.bottom), 14.5f, ink,
-           today ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, 1);
+    c.Text(std::to_wstring(d.d), D2D1::RectF(cell.left, cell.top + (lunar ? 3 : 0), cell.right, lunar ? cell.top + 24 : cell.bottom), design::kTypeHeadline,
+           ink, today ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, 1);
     if (lunar)
-        c.Text(d.lunar, D2D1::RectF(cell.left - 2, cell.top + 23, cell.right + 2, cell.bottom - 2), 9.5f, under, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        c.Text(d.lunar, D2D1::RectF(cell.left - 2, cell.top + 23, cell.right + 2, cell.bottom - 2), design::kTypeCaption, under, DWRITE_FONT_WEIGHT_NORMAL, 1);
     c.halo = halo;
     hits_.push_back({cell, id});
 }
@@ -207,8 +196,8 @@ void CalendarPanel::PaintMonthGrid(Canvas& c, const Theme& t, D2D1_RECT_F card, 
     const float w = card.right - card.left, cellW = (w - 2 * kPad) / 7, top = card.top + kMonthH;
     for (int i = 0; i < 7; ++i) {
         const int wd = (firstWeekday_ + i) % 7;
-        c.Text(WeekHeader(wd), D2D1::RectF(kPad + float(i) * cellW, top, kPad + float(i + 1) * cellW, top + kWeekH), 12, wd >= 5 ? t.subtext : t.faint,
-               DWRITE_FONT_WEIGHT_NORMAL, 1);
+        c.Text(WeekHeader(wd), D2D1::RectF(kPad + float(i) * cellW, top, kPad + float(i + 1) * cellW, top + kWeekH), design::kTypeFootnote,
+               wd >= 5 ? t.subtext : t.faint, DWRITE_FONT_WEIGHT_NORMAL, 1);
     }
     const float e = motion::EaseOut(float((c.now - monthMs_) / kMonthMs));
     if (e < 1)
@@ -231,11 +220,10 @@ void CalendarPanel::PaintMonthFooter(Canvas& c, const Theme& t, D2D1_RECT_F card
     const float w = card.right - card.left, fy = card.top + kMonthH + kWeekH + 6 * kCellH + 8;
     c.Line(kPad + 8, fy, w - kPad - 8, fy, t.divider);
     const std::wstring settingsLabel = Tr(L"Date & time settings");
-    const D2D1_RECT_F link = D2D1::RectF(kPad, fy + 5, kPad + c.TextWidth(settingsLabel, 12.5f) + 28, fy + kFooter - 5);
-    const float lh = Hover(c, L"settings", hover_ == L"settings");
-    if (lh > 0.001f)
-        c.Fill(link, (link.bottom - link.top) / 2, Alpha(t.hover, lh));
-    c.Text(settingsLabel, link, 12.5f, t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 1);
+    const float bw = kit::ButtonWidth(c, settingsLabel, std::nullopt, false, kit::Style::Plain), bh = design::kControlButtonHeight;
+    const D2D1_RECT_F link = D2D1::RectF(kPad, fy + (kFooter - bh) / 2, kPad + bw, fy + (kFooter + bh) / 2);
+    const kit::State s = states_.Of(c, L"settings", hover_ == L"settings", pressed_ == L"settings");
+    kit::Button(c, t, link, settingsLabel, std::nullopt, kit::Style::Plain, s);
     hits_.push_back({link, L"settings"});
 }
 
@@ -255,19 +243,19 @@ void CalendarPanel::PaintCapsule(Canvas& c, const Theme& t, D2D1_RECT_F cap)
     const float h = cap.bottom - cap.top, edge = std::max(16.f, h / 2 - 4);
     wchar_t time[16];
     swprintf_s(time, L"%02d:%02d:%02d", now.wHour, now.wMinute, now.wSecond);
-    float tw = c.TextWidth(time, 20, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(time, D2D1::RectF(cap.left + edge, cap.top, cap.left + edge + tw + 4, cap.bottom), 20, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    float tw = c.TextWidth(time, design::kTypeTitle, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(time, D2D1::RectF(cap.left + edge, cap.top, cap.left + edge + tw + 4, cap.bottom), design::kTypeTitle, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     // The selected day (today unless another was picked).
     int wd = Weekday(selected_.wYear, selected_.wMonth, selected_.wDay);
     std::wstring date = CalendarCapsuleDate(selected_.wYear, selected_.wMonth, selected_.wDay, wd, now.wYear, LanguageIsEnglish());
     std::wstring lunar = lunar_.Line(selected_.wYear, selected_.wMonth, selected_.wDay);
     D2D1_RECT_F text = D2D1::RectF(cap.left + edge + tw + 16, cap.top, cap.right - edge, cap.bottom);
     if (lunar.empty()) {
-        c.Text(date, text, 13, t.text, DWRITE_FONT_WEIGHT_NORMAL, 2);
+        c.Text(date, text, design::kTypeBody, t.text, DWRITE_FONT_WEIGHT_NORMAL, 2);
     } else {
         float mid = (cap.top + cap.bottom) / 2;
-        c.Text(date, D2D1::RectF(text.left, mid - 19, text.right, mid + 1), 13, t.text, DWRITE_FONT_WEIGHT_NORMAL, 2);
-        c.Text(lunar, D2D1::RectF(text.left, mid, text.right, mid + 18), 11.5f, t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 2);
+        c.Text(date, D2D1::RectF(text.left, mid - 19, text.right, mid + 1), design::kTypeBody, t.text, DWRITE_FONT_WEIGHT_NORMAL, 2);
+        c.Text(lunar, D2D1::RectF(text.left, mid, text.right, mid + 18), design::kTypeFootnote, t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 2);
     }
 }
 

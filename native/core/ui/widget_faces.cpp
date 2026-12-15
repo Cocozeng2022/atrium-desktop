@@ -1,4 +1,6 @@
 #include "ui/widget_faces.h"
+#include "design_tokens.h"
+#include "ui/kit.h"
 #include "ui/widget_faces_internal.h"
 
 #include "localization.h"
@@ -16,20 +18,20 @@ using Ink = WidgetInk;
 using Pal = WidgetPal;
 
 D2D1_COLOR_F Rgba(uint32_t rgb, float a) { return WidgetRgba(rgb, a); }
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return WidgetAlpha(c, a); }
+using kit::Alpha;
 
 Pal GlassPal(const Theme& t)
 {
     return {t.text,
             t.subtext,
             t.faint,
-            Alpha(t.text, 0.10f),
-            Rgba(0xFF453A, 0.98f),
-            Rgba(0xFF9F0A, 0.98f),
-            Rgba(0x30D158, 0.98f),
-            Alpha(t.text, 0.18f),
-            Rgba(0x0A84FF, 0.98f),
-            Rgba(0xFFFFFF, 0.98f),
+            t.card,
+            Alpha(kit::PairColor(design::kColorRed, t.light), 0.98f),
+            Alpha(kit::Argb(design::kColorOrange), 0.98f),
+            Alpha(kit::Argb(design::kColorGreen), 0.98f),
+            t.track,
+            Alpha(kit::Argb(design::kColorAccent), 0.98f),
+            Alpha(kit::Argb(design::kColorInk.dark), 0.98f),
             Rgba(0x000000, 0.42f),
             t.light ? Ink::Dark : Ink::Light};
 }
@@ -37,36 +39,36 @@ Pal GlassPal(const Theme& t)
 // Dusk: white only, the accents too (macOS's dimmed widgets are monochrome); a disc's ink is dark.
 Pal DuskPal()
 {
-    const D2D1_COLOR_F white = Rgba(0xFFFFFF, 0.96f);
+    const D2D1_COLOR_F white = Alpha(kit::Argb(design::kColorInk.dark), design::kInkText.light);
     return {white,
-            Rgba(0xFFFFFF, 0.72f),
-            Rgba(0xFFFFFF, 0.50f),
-            Rgba(0xFFFFFF, 0.12f),
+            Alpha(white, 0.72f),
+            Alpha(white, 0.50f),
+            Alpha(white, 0.12f),
             white,
             white,
             white,
-            Rgba(0xFFFFFF, 0.22f),
+            Alpha(white, 0.22f),
             white,
-            Rgba(0x1C1C1E, 0.92f),
+            Alpha(kit::Argb(design::kSurfacePage.dark), 0.92f),
             Rgba(0x000000, 0.32f),
             Ink::Mono};
 }
 
-// Color, on a white face: dark ink and macOS's light-mode accents.
+// Color, on a white face: dark ink and macOS's light-mode accents (DESIGN.md §16).
 Pal PaperPal()
 {
-    const D2D1_COLOR_F ink = Rgba(0x1D1D1F, 0.94f);
-    return {ink,
-            Rgba(0x1D1D1F, 0.58f),
-            Rgba(0x1D1D1F, 0.36f),
-            Rgba(0x1D1D1F, 0.05f),
+    const D2D1_COLOR_F base = kit::Argb(design::kSurfaceInk.light);
+    return {Alpha(base, 0.94f),
+            Alpha(base, 0.58f),
+            Alpha(base, 0.36f),
+            Alpha(base, 0.05f),
             Rgba(0xFF3B30, 1),
             Rgba(0xFF9500, 1),
             Rgba(0x34C759, 1),
-            Rgba(0x1D1D1F, 0.10f),
+            Alpha(base, 0.10f),
             Rgba(0x007AFF, 1),
-            Rgba(0xFFFFFF, 0.98f),
-            Rgba(0x1C1C1E, 1),
+            Alpha(kit::Argb(design::kColorInk.dark), 0.98f),
+            kit::Argb(design::kSurfacePage.dark),
             Ink::Dark};
 }
 
@@ -241,7 +243,7 @@ void ClockFace(Canvas& c, float cx, float cy, float rad, const SYSTEMTIME& t, co
     c.Circle(cx, cy, std::max(0.8f, rad * 0.016f), face);
 }
 
-constexpr float kPad = 14.f;
+constexpr float kPad = design::kWidgetPad;
 
 void PaintClock(Canvas& c, WidgetSize size, const WidgetContent& content, const WidgetWorld& w, const Pal& p, float fw, float fh)
 {
@@ -261,9 +263,9 @@ void PaintClock(Canvas& c, WidgetSize size, const WidgetContent& content, const 
         float cx = kPad + colW * (float(i) + 0.5f), cy = (fh - 2 * rad - 42) / 2 + rad - 2;
         D2D1_COLOR_F face = night ? p.nightFace : p.face, ink = night ? Rgba(0xFFFFFF, 0.96f) : p.text;
         ClockFace(c, cx, cy, rad, ct, p, face, ink, false, {}, ink);
-        c.Text(Tr(cities[size_t(i)].c_str()), D2D1::RectF(cx - colW / 2, cy + rad + 8, cx + colW / 2, cy + rad + 26), 12.5f, p.text,
+        c.Text(Tr(cities[size_t(i)].c_str()), D2D1::RectF(cx - colW / 2, cy + rad + 8, cx + colW / 2, cy + rad + 26), design::kTypeBody, p.text,
                DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-        c.Text(when, D2D1::RectF(cx - colW / 2, cy + rad + 26, cx + colW / 2, cy + rad + 42), 10.5f, p.sub, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        c.Text(when, D2D1::RectF(cx - colW / 2, cy + rad + 26, cx + colW / 2, cy + rad + 42), design::kTypeCaption, p.sub, DWRITE_FONT_WEIGHT_NORMAL, 1);
     }
 }
 
@@ -273,17 +275,18 @@ void PaintDigital(Canvas& c, WidgetSize size, const WidgetContent& content, cons
 {
     const int wd = Weekday(w.now.wYear, w.now.wMonth, w.now.wDay);
     const float leftW = size == WidgetSize::Small ? fw - 2 * kPad : 150;
-    c.Text(Tr(w.city.empty() ? L"Local" : w.city.c_str()), D2D1::RectF(kPad + 2, kPad, kPad + leftW, kPad + 18), 12.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(Tr(w.city.empty() ? L"Local" : w.city.c_str()), D2D1::RectF(kPad + 2, kPad, kPad + leftW, kPad + 18), design::kTypeBody, p.sub,
+           DWRITE_FONT_WEIGHT_SEMI_BOLD);
     // Keep one size all day. Leave one DIP for glyph placement / rounding:
     // tabular figures can still differ slightly at the exact trimming boundary.
-    const float fit = c.TextWidth(L"00:00", 50, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    const float fit = c.TextWidth(L"00:00", design::kTypeHero, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     const float timeW = leftW - 1;
-    const float timeSize = fit > timeW ? 50 * timeW / fit : 50.f;
+    const float timeSize = fit > timeW ? design::kTypeHero * timeW / fit : design::kTypeHero;
     c.Text(HourMinute(w.now), D2D1::RectF(kPad, kPad + 22, kPad + leftW, kPad + 84), timeSize, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-    c.Text(WeekLong(wd), D2D1::RectF(kPad + 2, fh - kPad - 40, kPad + leftW, fh - kPad - 20), 13, p.blue, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(WeekLong(wd), D2D1::RectF(kPad + 2, fh - kPad - 40, kPad + leftW, fh - kPad - 20), design::kTypeBody, p.blue, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     const std::wstring dateText = LanguageIsEnglish() ? std::wstring(kMonthsEn[std::clamp(int(w.now.wMonth), 1, 12) - 1]) + L" " + std::to_wstring(w.now.wDay) :
                                                         std::to_wstring(w.now.wMonth) + L"月" + std::to_wstring(w.now.wDay) + L"日";
-    c.Text(dateText, D2D1::RectF(kPad + 2, fh - kPad - 20, kPad + leftW, fh - kPad), 13, p.text, DWRITE_FONT_WEIGHT_NORMAL);
+    c.Text(dateText, D2D1::RectF(kPad + 2, fh - kPad - 20, kPad + leftW, fh - kPad), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_NORMAL);
     if (size == WidgetSize::Small)
         return;
     const float x0 = kPad + leftW + 8, rowH = (fh - 2 * kPad) / 3;
@@ -295,10 +298,11 @@ void PaintDigital(Canvas& c, WidgetSize size, const WidgetContent& content, cons
         SYSTEMTIME ct = CityTime(cities[size_t(i)], w.now, utc, when);
         float y = kPad + rowH * float(i);
         if (i > 0)
-            c.Line(x0, y, fw - kPad, y, Alpha(p.text, 0.12f));
-        c.Text(Tr(cities[size_t(i)].c_str()), D2D1::RectF(x0, y + 4, fw - kPad - 70, y + rowH / 2 + 2), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-        c.Text(when, D2D1::RectF(x0, y + rowH / 2, fw - kPad - 70, y + rowH - 4), 10.5f, p.sub);
-        c.Text(HourMinute(ct), D2D1::RectF(fw - kPad - 80, y, fw - kPad, y + rowH), 22, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
+            c.Line(x0, y, fw - kPad, y, WidgetTheme(p).divider);
+        c.Text(Tr(cities[size_t(i)].c_str()), D2D1::RectF(x0, y + 4, fw - kPad - 70, y + rowH / 2 + 2), design::kTypeBody, p.text,
+               DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        c.Text(when, D2D1::RectF(x0, y + rowH / 2, fw - kPad - 70, y + rowH - 4), design::kTypeCaption, p.sub);
+        c.Text(HourMinute(ct), D2D1::RectF(fw - kPad - 80, y, fw - kPad, y + rowH), design::kTypeTitle, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
     }
 }
 
@@ -325,24 +329,26 @@ void PaintCalendarLargeCell(Canvas& c, const WidgetWorld& w, const Pal& p, int f
     const float x0 = gx + float(cell % 7) * cw, y0 = y + float(row) * rh, cx = x0 + cw / 2;
     const bool today = d == now.wDay, weekend = (first + cell % 7) % 7 >= 5;
     if (today)
-        c.Fill(D2D1::RectF(cx - 18, y0 + 1, cx + 18, y0 + rh - 1), 10, p.blue);
+        c.Fill(D2D1::RectF(cx - 18, y0 + 1, cx + 18, y0 + rh - 1), design::kRadiusS, p.blue);
     const D2D1_COLOR_F ink = today ? p.onAccent : weekend ? p.sub : p.text;
-    c.Text(std::to_wstring(d), D2D1::RectF(x0, y0, x0 + cw, y0 + rh * 0.56f), 14, ink, today ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+    c.Text(std::to_wstring(d), D2D1::RectF(x0, y0, x0 + cw, y0 + rh * 0.56f), design::kTypeBody, ink,
+           today ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     bool festival = false;
     const std::wstring label = w.lunar ? w.lunar->DayLabel(now.wYear, now.wMonth, WORD(d), &festival) : std::wstring();
-    const D2D1_COLOR_F lunarInk = today ? Alpha(p.onAccent, 0.85f) : festival ? p.blue : p.sub;
-    c.Text(label, D2D1::RectF(x0, y0 + rh * 0.48f, x0 + cw, y0 + rh - 5), 9, lunarInk, DWRITE_FONT_WEIGHT_NORMAL, 1);
+    const D2D1_COLOR_F lunarInk = today ? kit::AccentSubtext(WidgetTheme(p)) : festival ? p.blue : p.sub;
+    c.Text(label, D2D1::RectF(x0, y0 + rh * 0.48f, x0 + cw, y0 + rh - 5), design::kTypeCaption, lunarInk, DWRITE_FONT_WEIGHT_NORMAL, 1);
 }
 
 void PaintCalendarLarge(Canvas& c, const WidgetWorld& w, const Pal& p, int first, int lead, int days, float fw, float fh)
 {
     const SYSTEMTIME& now = w.now;
-    c.Text(MonthName(now.wMonth), D2D1::RectF(kPad + 4, kPad, fw / 2, kPad + 22), 16, p.blue, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(CalendarLargeHead(w, now), D2D1::RectF(fw / 2 - 40, kPad, fw - kPad - 4, kPad + 22), 11.5f, p.sub, DWRITE_FONT_WEIGHT_NORMAL, 2);
+    c.Text(MonthName(now.wMonth), D2D1::RectF(kPad + 4, kPad, fw / 2, kPad + 22), design::kTypeHeadline, p.blue, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(CalendarLargeHead(w, now), D2D1::RectF(fw / 2 - 40, kPad, fw - kPad - 4, kPad + 22), design::kTypeFootnote, p.sub, DWRITE_FONT_WEIGHT_NORMAL, 2);
     const float gx = kPad, gw = fw - 2 * kPad, cw = gw / 7;
     float y = kPad + 28;
     for (int i = 0; i < 7; ++i)
-        c.Text(WeekShort((first + i) % 7), D2D1::RectF(gx + float(i) * cw, y, gx + float(i + 1) * cw, y + 16), 10.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        c.Text(WeekShort((first + i) % 7), D2D1::RectF(gx + float(i) * cw, y, gx + float(i + 1) * cw, y + 16), design::kTypeCaption, p.sub,
+               DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     y += 20;
     const int rows = (lead + days + 6) / 7;
     const float rh = (fh - kPad - y) / float(std::max(rows, 5));
@@ -354,17 +360,17 @@ void PaintCalendarLeft(Canvas& c, const WidgetWorld& w, const Pal& p, float left
 {
     const SYSTEMTIME& now = w.now;
     const int wd = Weekday(now.wYear, now.wMonth, now.wDay);
-    c.Text(WeekLong(wd), D2D1::RectF(kPad + 2, kPad, kPad + leftW, kPad + 20), 14, p.blue, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(std::to_wstring(now.wDay), D2D1::RectF(kPad, kPad + 16, kPad + leftW, kPad + 80), 54, p.text, DWRITE_FONT_WEIGHT_NORMAL);
+    c.Text(WeekLong(wd), D2D1::RectF(kPad + 2, kPad, kPad + leftW, kPad + 20), design::kTypeBody, p.blue, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(std::to_wstring(now.wDay), D2D1::RectF(kPad, kPad + 16, kPad + leftW, kPad + 80), design::kTypeHero, p.text, DWRITE_FONT_WEIGHT_NORMAL);
     bool festival = false;
     const std::wstring label = w.lunar ? w.lunar->DayLabel(now.wYear, now.wMonth, now.wDay, &festival) : std::wstring();
     const std::wstring lunar = w.lunar ? w.lunar->MonthDay(now.wYear, now.wMonth, now.wDay) : std::wstring();
     const std::wstring lunarLine = LanguageIsEnglish() ? lunar : (lunar.empty() ? std::wstring() : L"农历" + lunar);
-    c.Text(lunar.empty() ? std::wstring(MonthName(now.wMonth)) : lunarLine, D2D1::RectF(kPad + 2, fh - kPad - 40, kPad + leftW, fh - kPad - 20), 12.5f, p.text,
-           DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(lunar.empty() ? std::wstring(MonthName(now.wMonth)) : lunarLine, D2D1::RectF(kPad + 2, fh - kPad - 40, kPad + leftW, fh - kPad - 20),
+           design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     const std::wstring yearMonth =
         LanguageIsEnglish() ? std::to_wstring(now.wYear) + L" " + MonthName(now.wMonth) : std::to_wstring(now.wYear) + L"年" + MonthName(now.wMonth);
-    c.Text(festival ? label : yearMonth, D2D1::RectF(kPad + 2, fh - kPad - 20, kPad + leftW, fh - kPad), 12, festival ? p.blue : p.sub,
+    c.Text(festival ? label : yearMonth, D2D1::RectF(kPad + 2, fh - kPad - 20, kPad + leftW, fh - kPad), design::kTypeFootnote, festival ? p.blue : p.sub,
            DWRITE_FONT_WEIGHT_NORMAL);
 }
 
@@ -372,10 +378,11 @@ void PaintCalendarCompactMonth(Canvas& c, const SYSTEMTIME& now, const Pal& p, i
 {
     // The month: weekday initials, the days, today in a red disc.
     const float cw = gw / 7;
-    c.Text(MonthName(now.wMonth), D2D1::RectF(gx + 4, kPad - 1, gx + gw, kPad + 17), 12.5f, p.blue, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(MonthName(now.wMonth), D2D1::RectF(gx + 4, kPad - 1, gx + gw, kPad + 17), design::kTypeBody, p.blue, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     float y = kPad + 20;
     for (int i = 0; i < 7; ++i)
-        c.Text(WeekShort((first + i) % 7), D2D1::RectF(gx + float(i) * cw, y, gx + float(i + 1) * cw, y + 14), 9.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        c.Text(WeekShort((first + i) % 7), D2D1::RectF(gx + float(i) * cw, y, gx + float(i + 1) * cw, y + 14), design::kTypeCaption, p.sub,
+               DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     y += 16;
     const int rows = (lead + days + 6) / 7;
     const float rh = std::min(17.f, (fh - kPad - y) / float(rows));
@@ -389,7 +396,7 @@ void PaintCalendarCompactMonth(Canvas& c, const SYSTEMTIME& now, const Pal& p, i
         const D2D1_COLOR_F ink = today ? p.onAccent : weekend ? p.sub : p.text;
         // MiSans centres its figures in the line box (ascent 1.044, descent 0.282, figures 0.76
         // high): the box centred on the disc centres the digits.
-        c.Text(std::to_wstring(d), D2D1::RectF(x0, cy - rh / 2, x0 + cw, cy + rh / 2), 10.5f, ink,
+        c.Text(std::to_wstring(d), D2D1::RectF(x0, cy - rh / 2, x0 + cw, cy + rh / 2), design::kTypeCaption, ink,
                today ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     }
 }
@@ -417,23 +424,25 @@ void PaintCalendarFace(Canvas& c, WidgetSize size, const WidgetWorld& w, const P
 // Batteries: a ring round the computer, the level under it.
 void PaintBattery(Canvas& c, const WidgetWorld& w, const Pal& p, float fw, float fh)
 {
+    const Theme t = WidgetTheme(p);
     const float cx = fw / 2, cy = fh / 2 - 12, rad = 44;
-    c.Arc(cx, cy, rad, -90, 270, p.track, 9);
     if (w.status.battery) {
         int pct = std::clamp(w.status.batteryPercent, 0, 100);
         D2D1_COLOR_F level = pct <= 20 && !w.status.charging ? p.red : p.green;
-        c.Arc(cx, cy, rad, -90, -90 + 360.f * float(pct) / 100.f, level, 9);
-        c.Glyph(L"\uE7F8", D2D1::RectF(cx - 22, cy - 22, cx + 22, cy + 22), 24, p.text);
+        kit::Ring(c, t, D2D1::Point2F(cx, cy), rad, float(pct) / 100.f, level);
+        c.Icon(Icon::DeviceLaptop, D2D1::RectF(cx - 22, cy - 22, cx + 22, cy + 22), kIconLg, p.text);
         // The level, with a bolt before it while charging.
         std::wstring n = std::to_wstring(pct) + L"%";
-        float tw = c.TextWidth(n, 19, DWRITE_FONT_WEIGHT_SEMI_BOLD), bolt = w.status.charging ? 16.f : 0.f, x0 = (fw - tw - bolt) / 2;
+        float tw = c.TextWidth(n, design::kTypeTitle, DWRITE_FONT_WEIGHT_SEMI_BOLD), bolt = w.status.charging ? 16.f : 0.f, x0 = (fw - tw - bolt) / 2;
         if (w.status.charging)
-            c.Glyph(L"\uE945", D2D1::RectF(x0 - 2, cy + rad + 10, x0 + bolt, cy + rad + 36), 13, level);
-        c.Text(n, D2D1::RectF(x0 + bolt, cy + rad + 10, x0 + bolt + tw + 4, cy + rad + 36), 19, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+            c.Icon(Icon::Bolt, D2D1::RectF(x0 - 2, cy + rad + 10, x0 + bolt, cy + rad + 36), kIconSm, level);
+        c.Text(n, D2D1::RectF(x0 + bolt, cy + rad + 10, x0 + bolt + tw + 4, cy + rad + 36), design::kTypeTitle, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     } else {
-        c.Arc(cx, cy, rad, -90, 270, p.green, 9);
-        c.Glyph(L"\uE83E", D2D1::RectF(cx - 22, cy - 22, cx + 22, cy + 22), 22, p.text);
-        c.Text(Tr(L"Plugged in"), D2D1::RectF(0, cy + rad + 12, fw, cy + rad + 34), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        kit::Ring(c, t, D2D1::Point2F(cx, cy), rad, 1.f, p.green);
+        c.Battery(
+            D2D1::RectF(cx - design::kIconWideWidth / 2, cy - design::kIconWideHeight / 2, cx + design::kIconWideWidth / 2, cy + design::kIconWideHeight / 2),
+            100, true, p.text);
+        c.Text(Tr(L"Plugged in"), D2D1::RectF(0, cy + rad + 12, fw, cy + rad + 34), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     }
 }
 
@@ -453,12 +462,12 @@ void PaintSystem(Canvas& c, WidgetSize size, const WidgetWorld& w, const Pal& p,
     auto colour = [&](float v) { return v >= 0.9f ? p.red : v >= 0.7f ? p.orange : p.green; };
     auto pct = [](float v) { return std::to_wstring(int(std::lround(std::clamp(v, 0.f, 1.f) * 100))) + L"%"; };
     if (size == WidgetSize::Small) {
-        c.Text(Tr(L"System"), D2D1::RectF(kPad + 2, kPad - 2, fw - kPad, kPad + 16), 12.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        c.Text(Tr(L"System"), D2D1::RectF(kPad + 2, kPad - 2, fw - kPad, kPad + 16), design::kTypeBody, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         const float rowH = (fh - 2 * kPad - 18) / 3;
         for (int i = 0; i < 3; ++i) {
             float y = kPad + 18 + rowH * float(i);
-            c.Text(gauges[i].name, D2D1::RectF(kPad + 2, y + 2, fw / 2, y + 22), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-            c.Text(pct(gauges[i].value), D2D1::RectF(fw / 2, y + 2, fw - kPad - 2, y + 22), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
+            c.Text(gauges[i].name, D2D1::RectF(kPad + 2, y + 2, fw / 2, y + 22), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+            c.Text(pct(gauges[i].value), D2D1::RectF(fw / 2, y + 2, fw - kPad - 2, y + 22), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
             D2D1_RECT_F track = D2D1::RectF(kPad + 2, y + 26, fw - kPad - 2, y + 32);
             c.Fill(track, 3, p.track);
             float v = std::clamp(gauges[i].value, 0.f, 1.f);
@@ -467,41 +476,42 @@ void PaintSystem(Canvas& c, WidgetSize size, const WidgetWorld& w, const Pal& p,
         }
         return;
     }
+    const Theme t = WidgetTheme(p);
     const float colW = (fw - 2 * kPad) / 3, rad = 34, cy = kPad + 6 + rad;
     for (int i = 0; i < 3; ++i) {
         float cx = kPad + colW * (float(i) + 0.5f), v = std::clamp(gauges[i].value, 0.f, 1.f);
-        c.Arc(cx, cy, rad, -90, 270, p.track, 8);
-        if (v > 0.005f)
-            c.Arc(cx, cy, rad, -90, -90 + 360.f * v, colour(v), 8);
-        c.Text(pct(v), D2D1::RectF(cx - rad, cy - 12, cx + rad, cy + 12), 17, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-        c.Text(gauges[i].name, D2D1::RectF(cx - colW / 2, cy + rad + 8, cx + colW / 2, cy + rad + 26), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-        c.Text(gauges[i].detail, D2D1::RectF(cx - colW / 2, cy + rad + 26, cx + colW / 2, cy + rad + 42), 10.5f, p.sub, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        kit::Ring(c, t, D2D1::Point2F(cx, cy), rad, v, colour(v));
+        c.Text(pct(v), D2D1::RectF(cx - rad, cy - 12, cx + rad, cy + 12), design::kTypeHeadline, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        c.Text(gauges[i].name, D2D1::RectF(cx - colW / 2, cy + rad + 8, cx + colW / 2, cy + rad + 26), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+               1);
+        c.Text(gauges[i].detail, D2D1::RectF(cx - colW / 2, cy + rad + 26, cx + colW / 2, cy + rad + 42), design::kTypeCaption, p.sub,
+               DWRITE_FONT_WEIGHT_NORMAL, 1);
     }
 }
 
 // Bluetooth devices' batteries (macOS's Batteries widget): small, four rings, each the device's
 // symbol over its level; medium, four rows of symbol, name, bar and level. Red at 20 % or less.
-const wchar_t* BluetoothGlyph(BluetoothKind k)
+Icon BluetoothIcon(BluetoothKind k)
 {
     switch (k) {
-    case BluetoothKind::Headset: return L"\uE7F6";
-    case BluetoothKind::Gamepad: return L"\uE7FC";
-    case BluetoothKind::Keyboard: return L"\uE765";
-    case BluetoothKind::Mouse: return L"\uE962";
-    case BluetoothKind::Pen: return L"\uEDC6";
-    case BluetoothKind::Phone: return L"\uE8EA";
-    default: return L"\uE702";
+    case BluetoothKind::Headset: return Icon::Headphones;
+    case BluetoothKind::Gamepad: return Icon::DeviceGamepad2;
+    case BluetoothKind::Keyboard: return Icon::Keyboard;
+    case BluetoothKind::Mouse: return Icon::Mouse;
+    case BluetoothKind::Pen: return Icon::Pencil;
+    case BluetoothKind::Phone: return Icon::DeviceMobile;
+    default: return Icon::Bluetooth;
     }
 }
 
 void PaintBluetooth(Canvas& c, WidgetSize size, const WidgetWorld& w, const Pal& p, float fw, float fh)
 {
+    const Theme t = WidgetTheme(p);
     const auto& devices = w.bluetooth;
     const size_t n = std::min<size_t>(devices.size(), 4);
     auto colour = [&](int pct) { return pct <= 20 ? p.red : p.green; };
     if (w.bluetoothRead && n == 0) {
-        c.Glyph(L"\uE702", D2D1::RectF(0, fh / 2 - 40, fw, fh / 2 - 4), 26, p.sub);
-        c.Text(Tr(L"No connected devices"), D2D1::RectF(kPad, fh / 2 + 4, fw - kPad, fh / 2 + 24), 12.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        kit::EmptyState(c, t, D2D1::RectF(0, 0, fw, fh), {Icon::Bluetooth, Tr(L"No connected devices")});
         return;
     }
     if (size == WidgetSize::Small) {
@@ -509,15 +519,15 @@ void PaintBluetooth(Canvas& c, WidgetSize size, const WidgetWorld& w, const Pal&
         for (size_t i = 0; i < 4; ++i) {
             const size_t row = i / 2;
             const float cx = kPad + cw * (float(i % 2) + 0.5f), cy = kPad + ch * float(row) + 26;
-            c.Arc(cx, cy, rad, -90, 270, p.track, 5);
-            if (i >= n)
+            if (i >= n) {
+                kit::Ring(c, t, D2D1::Point2F(cx, cy), rad, 0.f, t.track);
                 continue;
+            }
             const int pct = std::clamp(devices[i].percent, 0, 100);
-            if (pct > 0)
-                c.Arc(cx, cy, rad, -90, -90 + 360.f * float(pct) / 100.f, colour(pct), 5);
-            c.Glyph(BluetoothGlyph(devices[i].kind), D2D1::RectF(cx - rad, cy - rad, cx + rad, cy + rad), 15, p.text);
-            c.Text(std::to_wstring(pct) + L"%", D2D1::RectF(cx - cw / 2, cy + rad + 4, cx + cw / 2, cy + rad + 20), 11.5f, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                   1);
+            kit::Ring(c, t, D2D1::Point2F(cx, cy), rad, float(pct) / 100.f, colour(pct));
+            c.Icon(BluetoothIcon(devices[i].kind), D2D1::RectF(cx - rad, cy - rad, cx + rad, cy + rad), kIconSm, p.text);
+            c.Text(std::to_wstring(pct) + L"%", D2D1::RectF(cx - cw / 2, cy + rad + 4, cx + cw / 2, cy + rad + 20), design::kTypeFootnote, p.text,
+                   DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
         }
         return;
     }
@@ -525,14 +535,15 @@ void PaintBluetooth(Canvas& c, WidgetSize size, const WidgetWorld& w, const Pal&
     for (size_t i = 0; i < n; ++i) {
         const float y = kPad + rowH * float(i), mid = y + rowH / 2;
         const int pct = std::clamp(devices[i].percent, 0, 100);
-        c.Glyph(BluetoothGlyph(devices[i].kind), D2D1::RectF(kPad, mid - 12, kPad + 26, mid + 12), 16, p.text);
-        c.Text(devices[i].name, D2D1::RectF(kPad + 34, mid - 10, fw - kPad - 112, mid + 10), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        c.Icon(BluetoothIcon(devices[i].kind), D2D1::RectF(kPad, mid - 12, kPad + 26, mid + 12), kIconSm, p.text);
+        c.Text(devices[i].name, D2D1::RectF(kPad + 34, mid - 10, fw - kPad - 112, mid + 10), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         const D2D1_RECT_F track = D2D1::RectF(fw - kPad - 106, mid - 3, fw - kPad - 50, mid + 3);
         c.Fill(track, 3, p.track);
         if (pct > 0)
             c.Fill(D2D1::RectF(track.left, track.top, track.left + std::max(6.f, (track.right - track.left) * float(pct) / 100.f), track.bottom), 3,
                    colour(pct));
-        c.Text(std::to_wstring(pct) + L"%", D2D1::RectF(fw - kPad - 46, mid - 10, fw - kPad, mid + 10), 13, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
+        c.Text(std::to_wstring(pct) + L"%", D2D1::RectF(fw - kPad - 46, mid - 10, fw - kPad, mid + 10), design::kTypeBody, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+               2);
     }
 }
 
@@ -586,17 +597,6 @@ std::wstring LinkText(double mbps)
     return b;
 }
 
-// A rate's arrow: a shaft and two head strokes, down for what comes in, up for what goes out.
-void RateArrow(Canvas& c, float cx, float cy, float r, bool down, D2D1_COLOR_F ink)
-{
-    const float w = std::max(1.2f, r * 0.34f);
-    const float tip = down ? cy + r : cy - r, tail = down ? cy - r : cy + r;
-    const float head = down ? tip - r * 0.6f : tip + r * 0.6f;
-    c.Capsule(cx, tail, cx, tip, ink, w);
-    c.Capsule(cx, tip, cx - r * 0.62f, head, ink, w);
-    c.Capsule(cx, tip, cx + r * 0.62f, head, ink, w);
-}
-
 // The top of the graph: the fastest second of the window, rounded up to 1, 2 or 5 times a power of
 // ten. An idle link keeps a floor, so its few hundred bytes do not fill the chart.
 float GraphTop(const std::vector<NetworkRate>& h)
@@ -625,16 +625,16 @@ void GraphLine(Canvas& c, const std::vector<NetworkRate>& h, bool out, float l, 
     c.Circle(r, y(h[n - 1]), 1.8f, ink);
 }
 
-// A rate: its arrow, then the value at `font` with the unit on the same baseline. MiSans' line
-// box is 1.326 em and its baseline 1.044 em down, so the unit is centred that much lower.
-void PaintRateLine(Canvas& c, D2D1_COLOR_F textInk, D2D1_COLOR_F subInk, float left, float right, float top, float bottom, double bps, bool out, float arrow,
-                   float font, float unitSize, D2D1_COLOR_F seriesInk)
+// A rate: its arrow (down for what comes in), then the value at `font` with the unit on the same baseline.
+// MiSans' line box is 1.326 em and its baseline 1.044 em down, so the unit is centred that much lower.
+void PaintRateLine(Canvas& c, D2D1_COLOR_F textInk, D2D1_COLOR_F subInk, float left, float right, float top, float bottom, double bps, bool out, float font,
+                   float unitSize, D2D1_COLOR_F seriesInk)
 {
     std::wstring value, unit;
     RateParts(bps, value, unit);
-    const float cy = (top + bottom) / 2, x0 = left + 2;
-    RateArrow(c, x0 + arrow, cy, arrow, !out, seriesInk);
-    const float x = x0 + 2 * arrow + 9;
+    const float aw = Canvas::ArrowWidth(font);
+    c.Arrow(left + aw / 2, (top + bottom) / 2, font, !out, seriesInk);
+    const float x = left + aw + design::kSpaceXs;
     c.Text(value, D2D1::RectF(x, top, right, bottom), font, textInk, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     const float tw = c.TextWidth(value, font, DWRITE_FONT_WEIGHT_SEMI_BOLD), shift = 0.381f * (font - unitSize);
     c.Text(unit, D2D1::RectF(x + tw + 4, top + shift, x + tw + 4 + unitSize * 5, bottom + shift), unitSize, subInk, DWRITE_FONT_WEIGHT_SEMI_BOLD);
@@ -651,26 +651,26 @@ void PaintNetworkFace(Canvas& c, WidgetSize size, const WidgetWorld& w, const Pa
     const bool mono = p.icon == Ink::Mono;
     const D2D1_COLOR_F down = mono ? Alpha(p.text, 0.95f) : p.blue;
     const D2D1_COLOR_F up = mono ? Alpha(p.text, 0.5f) : p.orange;
-    c.Text(Tr(L"Network"), D2D1::RectF(pad + 1, pad - 2, fw - pad - 40, pad + 16), compact ? 12.5f : 13.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(Tr(L"Network"), D2D1::RectF(pad + 1, pad - 2, fw - pad - 40, pad + 16), compact ? design::kTypeFootnote : design::kTypeBody, p.sub,
+           DWRITE_FONT_WEIGHT_SEMI_BOLD);
     if (!n || !n->Linked()) {
-        c.Glyph(L"\uE774", D2D1::RectF(0, fh / 2 - 48, fw, fh / 2 - 14), 24, p.sub);
-        c.Text(Tr(L"No network available"), D2D1::RectF(pad, fh / 2 - 6, fw - pad, fh / 2 + 14), 12.5f, p.sub, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        kit::EmptyState(c, WidgetTheme(p), D2D1::RectF(0, 20, fw, fh), {Icon::World, Tr(L"No network available")});
         return;
     }
     if (!compact) {
         const std::wstring speed = LinkText(n->LinkMbps());
-        c.Text(speed.empty() ? n->Name() : n->Name() + L" · " + speed, D2D1::RectF(fw / 2 - 60, pad - 1, fw - pad - 1, pad + 16), 11, p.sub,
+        c.Text(speed.empty() ? n->Name() : n->Name() + L" · " + speed, D2D1::RectF(fw / 2 - 60, pad - 1, fw - pad - 1, pad + 16), design::kTypeCaption, p.sub,
                DWRITE_FONT_WEIGHT_NORMAL, 2);
     }
     if (compact) {
         const std::vector<NetworkRate>& history = n->History();
         const float top = GraphTop(history);
-        PaintRateLine(c, p.text, p.sub, pad, fw - pad, 32, 60, n->DownBps(), false, 6.5f, 20, 10.5f, down);
-        PaintRateLine(c, p.text, p.sub, pad, fw - pad, 62, 84, n->UpBps(), true, 5, 14.5f, 9.5f, up);
+        PaintRateLine(c, p.text, p.sub, pad, fw - pad, 32, 60, n->DownBps(), false, design::kTypeTitle, design::kTypeCaption, down);
+        PaintRateLine(c, p.text, p.sub, pad, fw - pad, 62, 84, n->UpBps(), true, design::kTypeHeadline, design::kTypeCaption, up);
         c.Line(pad, 126, fw - pad, 126, p.track);
         GraphLine(c, history, false, pad, 90, fw - pad, 126, top, down);
         GraphLine(c, history, true, pad, 90, fw - pad, 126, top, up);
-        c.Text(n->Name(), D2D1::RectF(pad + 1, fh - pad - 14, fw - pad, fh - pad + 1), 10, p.sub);
+        c.Text(n->Name(), D2D1::RectF(pad + 1, fh - pad - 14, fw - pad, fh - pad + 1), design::kTypeCaption, p.sub);
         return;
     }
     PaintNetworkCardBody(c, n->Snapshot(), D2D1::RectF(pad, 34, fw - pad, 154), p.text, p.sub, p.track, down, up);
@@ -681,10 +681,10 @@ void PaintNetworkFace(Canvas& c, WidgetSize size, const WidgetWorld& w, const Pa
 // caret here, where the text's layout is.
 void PaintNotes(Canvas& c, WidgetContent& n, const Pal& p, float fw, float fh, std::vector<WidgetHit>& hits)
 {
-    c.Text(Tr(L"Notes"), D2D1::RectF(kPad + 2, kPad - 2, fw - kPad, kPad + 18), 13.5f, p.orange, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(Tr(L"Notes"), D2D1::RectF(kPad + 2, kPad - 2, fw - kPad, kPad + 18), design::kTypeBody, p.orange, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     const D2D1_RECT_F box = D2D1::RectF(kPad + 2, kPad + 24, fw - kPad - 2, fh - kPad);
     hits.push_back({D2D1::RectF(0, 0, fw, fh), L"text"});
-    const float size = 13.5f;
+    const float size = design::kTypeBody;
     if (n.text.empty() && !n.editing) {
         c.Text(Tr(L"Tap to write…"), box, size, p.faint, DWRITE_FONT_WEIGHT_NORMAL, 0, true);
         return;
@@ -709,7 +709,7 @@ void PaintNotes(Canvas& c, WidgetContent& n, const Pal& p, float fw, float fh, s
     c.Clip(box);
     if (n.anchor != kNoSelection && n.anchor != n.caret)
         for (D2D1_RECT_F r : c.TextRange(n.text, box, size, DWRITE_FONT_WEIGHT_NORMAL, std::min(n.anchor, n.caret), std::max(n.anchor, n.caret)))
-            c.Fill(D2D1::RectF(r.left, r.top - scroll, r.right, r.bottom - scroll), 2.f, WidgetAlpha(p.orange, 0.28f));
+            c.Fill(D2D1::RectF(r.left, r.top - scroll, r.right, r.bottom - scroll), 2.f, WidgetAlpha(p.orange, 0.24f));
     c.Text(n.text, D2D1::RectF(box.left, box.top - scroll, box.right, box.bottom + scroll + 64.f), size, p.text, DWRITE_FONT_WEIGHT_NORMAL, 0, true);
     caret.top -= scroll;
     caret.bottom -= scroll;
@@ -724,8 +724,9 @@ void PaintNotes(Canvas& c, WidgetContent& n, const Pal& p, float fw, float fh, s
 void PaintReminders(Canvas& c, const WidgetContent& r, const Pal& p, float fw, float fh, std::vector<WidgetHit>& hits)
 {
     int open = int(std::count_if(r.items.begin(), r.items.end(), [](const Reminder& i) { return !i.done; }));
-    c.Text(Tr(L"Reminders"), D2D1::RectF(kPad + 2, kPad - 2, fw - kPad - 40, kPad + 18), 13.5f, p.orange, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    c.Text(std::to_wstring(open), D2D1::RectF(fw - kPad - 48, kPad - 6, fw - kPad - 2, kPad + 22), 22, p.orange, DWRITE_FONT_WEIGHT_SEMI_BOLD, 2);
+    c.Text(Tr(L"Reminders"), D2D1::RectF(kPad + 2, kPad - 2, fw - kPad - 40, kPad + 18), design::kTypeBody, p.orange, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    c.Text(std::to_wstring(open), D2D1::RectF(fw - kPad - 48, kPad - 6, fw - kPad - 2, kPad + 22), design::kTypeTitle, p.orange, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+           2);
     const float bottom = fh - kReminderBottom, view = bottom - kReminderTop;
     const float limit = std::max(0.f, float(r.items.size() + 1) * kReminderRow - view);
     const float scroll = std::clamp(r.scroll, 0.f, limit);
@@ -735,28 +736,25 @@ void PaintReminders(Canvas& c, const WidgetContent& r, const Pal& p, float fw, f
         if (rect.bottom > rect.top)
             hits.push_back({rect, id});
     };
+    Theme rt = WidgetTheme(p);
+    rt.accent = p.orange;
     c.Clip(D2D1::RectF(kPad - 4, kReminderTop, fw - kPad, bottom));
     int first = int(scroll / kReminderRow);
     int last = std::min(int(r.items.size()), int(std::ceil((scroll + view) / kReminderRow)));
     for (int idx = first; idx < last; ++idx) {
         const Reminder& it = r.items[size_t(idx)];
         float y = kReminderTop + kReminderRow * float(idx) - scroll;
-        float cx = kPad + 9, cy = y + kReminderRow / 2;
-        if (it.done) {
-            c.Circle(cx, cy, 8, p.orange);
-            c.Circle(cx, cy, 3.2f, p.onAccent);
-        } else {
-            c.Arc(cx, cy, 7.4f, -90, 270, p.sub, 1.5f);
-        }
+        float cy = y + kReminderRow / 2;
+        kit::Checkbox(c, rt, D2D1::Point2F(kPad, cy - design::kControlCheckboxSize / 2), it.done, {});
         hit(D2D1::RectF(kPad - 4, y, kPad + 22, y + kReminderRow), L"toggle:" + std::to_wstring(idx));
         D2D1_RECT_F text = D2D1::RectF(kPad + 26, y, fw - kPad, y + kReminderRow);
         bool editing = r.editing && r.item == idx;
-        c.Text(it.text.empty() && !editing ? Tr(L"New Reminder") : it.text, text, 13.5f, it.done ? p.sub : it.text.empty() ? p.faint : p.text);
+        c.Text(it.text.empty() && !editing ? Tr(L"New Reminder") : it.text, text, design::kTypeBody, it.done ? p.sub : it.text.empty() ? p.faint : p.text);
         if (it.done && !it.text.empty())
-            c.Line(text.left, cy, std::min(text.right, text.left + c.TextWidth(it.text, 13.5f)), cy, p.sub);
+            c.Line(text.left, cy, std::min(text.right, text.left + c.TextWidth(it.text, design::kTypeBody)), cy, p.sub);
         if (editing) {
             // One line: the caret after the text up to it.
-            float x = text.left + c.TextWidth(it.text.substr(0, std::min(r.caret, it.text.size())), 13.5f);
+            float x = text.left + c.TextWidth(it.text.substr(0, std::min(r.caret, it.text.size())), design::kTypeBody);
             D2D1_RECT_F caret = D2D1::RectF(std::min(x, text.right - 2), cy - 9, std::min(x, text.right - 2) + 1.5f, cy + 9);
             if (r.caretOn)
                 c.Fill(caret, 0.75f, p.orange);
@@ -767,9 +765,9 @@ void PaintReminders(Canvas& c, const WidgetContent& r, const Pal& p, float fw, f
     if (!r.editing) {
         float y = kReminderTop + kReminderRow * float(r.items.size()) - scroll;
         if (y < bottom) {
-            c.Text(L"+", D2D1::RectF(kPad - 1, y, kPad + 19, y + kReminderRow), 17, p.faint, DWRITE_FONT_WEIGHT_NORMAL, 1);
-            c.Text(r.items.empty() ? Tr(L"Tap to add a reminder") : Tr(L"New Reminder"), D2D1::RectF(kPad + 26, y, fw - kPad, y + kReminderRow), 13.5f,
-                   p.faint);
+            c.Text(L"+", D2D1::RectF(kPad - 1, y, kPad + 19, y + kReminderRow), design::kTypeHeadline, p.faint, DWRITE_FONT_WEIGHT_NORMAL, 1);
+            c.Text(r.items.empty() ? Tr(L"Tap to add a reminder") : Tr(L"New Reminder"), D2D1::RectF(kPad + 26, y, fw - kPad, y + kReminderRow),
+                   design::kTypeBody, p.faint);
             hit(D2D1::RectF(kPad - 4, y, fw - kPad, y + kReminderRow), L"add");
         }
     }
@@ -777,7 +775,7 @@ void PaintReminders(Canvas& c, const WidgetContent& r, const Pal& p, float fw, f
     if (limit > 0) {
         float thumb = std::max(18.f, view * view / (view + limit));
         float y = kReminderTop + (view - thumb) * scroll / limit;
-        c.Fill(D2D1::RectF(fw - 7, y, fw - 5, y + thumb), 1, p.faint);
+        kit::Scrollbar(c, rt, fw, y, thumb, 1.f, false, {});
     }
 }
 
@@ -788,9 +786,7 @@ void PaintPhotos(Canvas& c, const WidgetContent& ph, const Pal& p, float fw, flo
         c.Image(ph.imageKey, *ph.image, D2D1::RectF(0, 0, fw, fh)); // the widget masks its complete content once
         return;
     }
-    c.Glyph(L"\uE91B", D2D1::RectF(0, fh / 2 - 46, fw, fh / 2 - 6), 30, p.sub);
-    c.Text(Tr(L"Photos"), D2D1::RectF(0, fh / 2, fw, fh / 2 + 20), 14, p.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-    c.Text(Tr(L"Right-click to choose a photo folder"), D2D1::RectF(0, fh / 2 + 20, fw, fh / 2 + 38), 11.5f, p.sub, DWRITE_FONT_WEIGHT_NORMAL, 1);
+    kit::EmptyState(c, WidgetTheme(p), D2D1::RectF(0, 0, fw, fh), {Icon::Photo, Tr(L"Photos"), Tr(L"Right-click to choose a photo folder")});
 }
 
 // The material's face under the content and the ink over it. Faces cover the largest size: while
@@ -855,13 +851,13 @@ void PaintNetworkCardBody(Canvas& c, const NetworkSnapshot& net, D2D1_RECT_F box
 {
     const float y0 = box.top;
     const float top = GraphTop(net.history);
-    PaintRateLine(c, text, sub, box.left, box.right, y0, y0 + 38, net.downBps, false, 8, 32, 12.5f, downInk);
-    PaintRateLine(c, text, sub, box.left, box.right, y0 + 40, y0 + 62, net.upBps, true, 6, 18, 11, upInk);
+    PaintRateLine(c, text, sub, box.left, box.right, y0, y0 + 38, net.downBps, false, design::kTypeLargeTitle, design::kTypeFootnote, downInk);
+    PaintRateLine(c, text, sub, box.left, box.right, y0 + 40, y0 + 62, net.upBps, true, design::kTypeTitle, design::kTypeCaption, upInk);
     c.Line(box.left, y0 + 102, box.right, y0 + 102, track);
     GraphLine(c, net.history, false, box.left, y0 + 68, box.right, y0 + 102, top, downInk);
     GraphLine(c, net.history, true, box.left, y0 + 68, box.right, y0 + 102, top, upInk);
     c.Text(TrFormat(L"Received %s · sent %s", BytesText(net.downBytes).c_str(), BytesText(net.upBytes).c_str()),
-           D2D1::RectF(box.left, y0 + 106, box.right, y0 + 120), 10, sub);
+           D2D1::RectF(box.left, y0 + 106, box.right, y0 + 120), design::kTypeCaption, sub);
 }
 
 void PaintWidget(Canvas& c, WidgetKind kind, WidgetSize size, WidgetMaterial material, WidgetContent& content, const WidgetWorld& world,

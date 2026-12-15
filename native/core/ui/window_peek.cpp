@@ -1,4 +1,6 @@
 #include "ui/window_peek.h"
+#include "design_tokens.h"
+#include "ui/kit.h"
 
 #include "clock.h"
 
@@ -10,7 +12,6 @@ namespace atrium {
 namespace {
 
 constexpr double kFadeMs = 180;
-constexpr float kVeil = 0.62f; // how much of the other windows the veil hides
 
 bool AppsLight()
 {
@@ -102,10 +103,10 @@ void WindowPeek::Paint(Canvas& c)
     const float t = float(std::clamp((c.now - since_) / kFadeMs, 0.0, 1.0));
     if (t < 1)
         c.Continue();
-    const float a = kVeil * (1 - (1 - t) * (1 - t)); // ease out
+    const D2D1_COLOR_F veil = kit::PairColor(design::kColorScrimPeek, light_);
+    const float a = veil.a * (1 - (1 - t) * (1 - t)); // ease out
     const RECT r = surface_.Rect();
-    const float v = light_ ? 0.96f : 0.08f;
-    c.Fill(D2D1::RectF(0, 0, float(r.right - r.left) / c.scale, float(r.bottom - r.top) / c.scale), 0, D2D1::ColorF(v, v, v, a));
+    c.Fill(D2D1::RectF(0, 0, float(r.right - r.left) / c.scale, float(r.bottom - r.top) / c.scale), 0, kit::Alpha(veil, a));
 }
 
 } // namespace atrium

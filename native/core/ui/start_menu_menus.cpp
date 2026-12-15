@@ -1,5 +1,6 @@
 // Start menu's popup menus and Windows Start sync.
 #include "ui/start_menu.h"
+#include "design_tokens.h"
 #include "ui/start_menu_power_geom.h"
 
 #include "localization.h"
@@ -14,7 +15,7 @@ namespace atrium {
 
 namespace {
 
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
+using kit::Alpha;
 
 constexpr int kOpen = 1, kPinBar = 2, kPinStart = 3, kRemove = 4, kOutOfFolder = 5, kRename = 6, kUngroup = 7, kRemoveFolder = 8, kReset = 9, kHide = 10,
               kUnhide = 11, kShowHidden = 12, kAdmin = 13, kLocation = 14, kSyncPins = 15, kSyncFolders = 16, kSyncBoth = 17, kSize = 18,
@@ -396,25 +397,13 @@ void StartMenu::PaintHoverTip(Canvas& c, const Theme& /*t*/)
         (folder_ >= 0 && (folderGrow_ < 0.99f || std::fabs(folderPageShown_ - float(folderPage_)) > 0.01f)))
         return;
     const D2D1_RECT_F b = MainRect();
-    const float sz = std::max(11.5f, LabelSize());
-    const float capH = (c.Caret(L"A", b, sz, DWRITE_FONT_WEIGHT_NORMAL, 0).bottom - b.top) + 8.f;
-    const float capW = std::min(std::max(40.f, (b.right - b.left) - 16.f), c.TextWidth(tipText_, sz) + 20.f);
+    const float maxW = std::min(320.f, std::max(40.f, (b.right - b.left) - 16.f));
+    const D2D1_SIZE_F sz = kit::TooltipSize(c, tipText_, maxW);
+    const float capW = std::max(40.f, sz.width), capH = sz.height;
     const float left = std::clamp((tipRect_.left + tipRect_.right - capW) / 2.f, b.left + 8.f, b.right - 8.f - capW);
     const float top = std::clamp(tipRect_.top - 2.f, b.top + 8.f, b.bottom - 8.f - capH);
     const D2D1_RECT_F cap = D2D1::RectF(left, top, left + capW, top + capH);
-    const bool lightTip = c.DarkAt(cap) >= 0.5f;
-    const D2D1_COLOR_F back = lightTip ? D2D1::ColorF(0xF7F7FA, 0.97f) : D2D1::ColorF(0x1D1E23, 0.97f);
-    const D2D1_COLOR_F edge = lightTip ? D2D1::ColorF(0x000000, 0.14f) : D2D1::ColorF(0xFFFFFF, 0.22f);
-    const D2D1_COLOR_F shadow = D2D1::ColorF(0x000000, lightTip ? 0.14f : 0.36f);
-    const D2D1_COLOR_F ink = lightTip ? D2D1::ColorF(0x111317, 0.98f) : D2D1::ColorF(0xFFFFFF, 0.98f);
-    const float r = capH / 2.f;
-    c.Fill(D2D1::RectF(cap.left, cap.top + 1.5f, cap.right, cap.bottom + 2.5f), r, shadow);
-    c.Fill(cap, r, back);
-    c.Stroke(cap, r, edge, 1.f);
-    const bool halo = c.halo;
-    c.halo = false;
-    c.Text(tipText_, D2D1::RectF(cap.left + 10.f, cap.top, cap.right - 10.f, cap.bottom), sz, ink, DWRITE_FONT_WEIGHT_NORMAL, 1);
-    c.halo = halo;
+    kit::Tooltip(c, Theme::For(c.DarkAt(cap) >= 0.5f), cap, tipText_);
 }
 
 bool StartMenu::DismissPowerCard()
@@ -468,16 +457,14 @@ void StartMenu::PaintPower(Canvas& c, const Theme& t)
     // The rows grow with the card from its corner; they fade in a little behind it.
     c.BeginGroup(std::clamp((powerGrow_ - 0.15f) / 0.6f, 0.f, 1.f), k, card.right, card.bottom);
     constexpr float kRowInset = 8;
-    const float rowR = std::max(4.f, PowerRadius() - kRowInset); // nested in the card's corners
+    const float rowR = std::max(design::kRadiusConcentricMin, PowerRadius() - kRowInset); // nested in the card's corners
     for (int i = 0; i < int(power_.size()); ++i) {
         D2D1_RECT_F row = D2D1::RectF(card.left + kRowInset, card.top + kPowerPad + kPowerRowH * float(i), card.right - kRowInset,
                                       card.top + kPowerPad + kPowerRowH * float(i + 1));
         std::wstring id = L"pw:" + std::to_wstring(i);
-        float hv = Hover(c, id, hover_ == id || powerSel_ == i);
-        if (hv > 0)
-            c.Fill(row, rowR, powerSel_ == i && hover_ != id ? Alpha(t.accent, 0.24f * hv) : Alpha(t.hover, hv));
-        c.Glyph(power_[size_t(i)].glyph, D2D1::RectF(row.left + 6, row.top, row.left + 38, row.bottom), 15, t.text);
-        c.Text(power_[size_t(i)].name, D2D1::RectF(row.left + 44, row.top, row.right - 8, row.bottom), 14, t.text);
+        kit::State s = states_.Of(c, id, hover_ == id, pressed_ == id);
+        s.selected = powerSel_ == i;
+        kit::Row(c, t, row, rowR, {power_[size_t(i)].icon, power_[size_t(i)].name, {}}, s);
         if (powerOpen_)
             hits_.push_back({ScaleRectAbout(row, card.right, card.bottom, k), id});
     }

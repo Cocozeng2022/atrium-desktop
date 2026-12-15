@@ -251,9 +251,12 @@ internal static class Loc
         return languages;
     }
 
+    // Tag for a element whose text is a name, not a phrase (a type style, a token): Localize leaves it as it is.
+    public static readonly object Verbatim = new();
+
     public static void Localize(DependencyObject root)
     {
-        if (Tag == "en") return;
+        if (Tag == "en" || root is FrameworkElement { Tag: var tag } && ReferenceEquals(tag, Verbatim)) return;
         ApplyTo(root);
         if (root is Button { Flyout: { } buttonFlyout })
             LocalizeFlyout(buttonFlyout);

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Atrium.Settings.BannerBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Atrium.Settings">
+
+    <Border x:Name="Card" Visibility="Collapsed" Opacity="0" MaxWidth="760" HorizontalAlignment="Center"
+            CornerRadius="16" Padding="16,12,12,12" BorderThickness="1"
+            Background="{ThemeResource CardBrush}" local:ContinuousCorners.Paint="{ThemeResource CardBrush}"
+            BorderBrush="{ThemeResource CardStrokeBrush}" local:ContinuousCorners.Edge="{ThemeResource CardStrokeBrush}"
+            local:ContinuousCorners.Enabled="True"
+            PointerEntered="OnPointerEntered" PointerExited="OnPointerExited">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="Slide" Y="-8" />
+        </Border.RenderTransform>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <local:IconView x:Name="Glyph" Icon="InfoCircle" Size="Md" VerticalAlignment="Center" />
+            <TextBlock x:Name="Body" Grid.Column="1" FontSize="13" LineHeight="20" LineStackingStrategy="BlockLineHeight"
+                       Foreground="{ThemeResource InkBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite">
+                <Run x:Name="TitleRun" FontFamily="{StaticResource TitleFont}" /><Run x:Name="GapRun" /><Run x:Name="MessageRun"
+                     Foreground="{ThemeResource InkSecondaryBrush}" />
+            </TextBlock>
+            <Button x:Name="CloseButton" Grid.Column="2" Style="{StaticResource SmallIconButtonStyle}" VerticalAlignment="Center"
+                    Click="OnCloseClicked" AutomationProperties.Name="Close" ToolTipService.ToolTip="Close">
+                <local:IconView Icon="X" Size="Sm" />
+            </Button>
+        </Grid>
+    </Border>
+</UserControl>

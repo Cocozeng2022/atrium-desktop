@@ -15,6 +15,7 @@
 #include "shell/app_catalog.h"
 #include "shell/file_search.h"
 #include "shell/quick_answer.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 
 #include <windows.h>
@@ -25,6 +26,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -108,6 +110,7 @@ private:
     void SetScope(Scope scope); // that one, or all again when it already is
     D2D1_RECT_F ScopeButton(int i) const; // i: Apps, Files, Settings less one
     int ScopeAt(POINT pt) const;
+    bool OnClear(POINT pt) const;
     void PaintScopes(Canvas& c, const Theme& t);
     void CopyAnswer(const std::wstring& value);
     void OnFiles(uint32_t id);
@@ -161,6 +164,8 @@ private:
     ULONGLONG lastClosed_ = 0;
     std::wstring query_, composition_;
     float caretX_ = 0;
+    std::optional<D2D1_RECT_F> clearRect_;
+    bool clearHover_ = false;
     std::vector<Result> results_;
     std::vector<Result> apps_, files_; // the catalog's matches, the files' (for query_)
     uint64_t fileTotalMatches_ = 0;    // total hits reported by indexer for query_
@@ -168,7 +173,6 @@ private:
     std::vector<quick::Answer> answers_; // the sum or the conversions query_ asks for
     Scope scope_ = Scope::All;
     int scopeHover_ = -1;
-    std::map<int, motion::Follow> scopeAnim_;
     std::vector<Row> rows_;
     int sel_ = -1, hover_ = -1, headerActionHover_ = -1;
     bool revealHover_ = false; // the pointer is on hover_'s reveal button
@@ -176,12 +180,12 @@ private:
     double scrollActiveUntil_ = 0;
     bool scrollHover_ = false, scrollDragging_ = false;
     float scrollDragOffset_ = 0;
-    motion::Follow scrollBarVis_, scrollHotAnim_;
+    motion::Follow scrollBarVis_;
     bool tracking_ = false;
     int mouseWatcherToken_ = 0;
     int iconPx_ = 0;
     std::vector<std::pair<std::wstring, int>> visibleIcons_;
-    std::map<int, motion::Follow> hoverAnim_;
+    kit::States states_;
     // File icons and Explorer reveals, run off the UI thread.
     std::map<std::wstring, CachedFileIcon> fileIcons_;
     std::mutex iconMu_;

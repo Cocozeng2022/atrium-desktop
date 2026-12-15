@@ -1,4 +1,3 @@
-using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -84,7 +83,7 @@ public sealed partial class MainWindow
     private void UpdateGallery()
     {
         bool on = SideWidgets.WidgetsOn;
-        WidgetGallery.Opacity = on ? 1 : 0.45;
+        WidgetGallery.Opacity = on ? 1 : Design.ControlDisabledContent;
         WidgetGallery.IsHitTestVisible = on;
         // Only why the gallery does not answer: the widgets are off.
         WidgetHint.Text = Loc.T("Turn on Desktop widgets first.");
@@ -108,7 +107,7 @@ public sealed partial class MainWindow
 
     private Button GalleryCard(WidgetChoice c)
     {
-        var stage = new Border { Height = 118, CornerRadius = new CornerRadius(14), Background = PhotoBrush() };
+        var stage = new Border { Height = 118, CornerRadius = new CornerRadius(16), Background = PhotoBrush() };
         var face = new Viewbox { Stretch = Stretch.Fill };
         // The bitmap and the face share the last completed viewport. While a
         // resize render is pending, XAML stretches both by the same amount.
@@ -124,22 +123,18 @@ public sealed partial class MainWindow
             Margin = new Thickness(4, 0, 4, 2),
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        var body = new StackPanel { Spacing = 10, Children = { stage, name } };
+        var body = new StackPanel { Spacing = 8, Children = { stage, name } };
         var button = new Button
         {
             Content = body,
-            Padding = new Thickness(10),
-            CornerRadius = new CornerRadius(24),
+            Padding = new Thickness(Design.ControlCardPadCorner),
+            CornerRadius = new CornerRadius(Design.ControlCardRadius),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = Tokens.Brush("CardBrush"),
             BorderBrush = Tokens.Brush("CardStrokeBrush"),
             BorderThickness = new Thickness(1),
-            // Pointer over: the card rises a little.
-            TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) }
         };
-        button.PointerEntered += (_, _) => button.Translation = new Vector3(0, -2, 0);
-        button.PointerExited += (_, _) => button.Translation = Vector3.Zero;
         AutomationProperties.SetName(button, c.Size == "small" ? Loc.F("Add {0} (small)", c.Name)
             : c.Size == "medium" ? Loc.F("Add {0} (medium)", c.Name) : Loc.F("Add {0} (large)", c.Name));
         ToolTipService.SetToolTip(button, c.Note);

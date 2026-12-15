@@ -19,13 +19,17 @@ namespace Atrium.Settings;
 // BarSettings' presets; the colours are this app's resources).
 public sealed partial class MainWindow
 {
-    // The spacing scale (DESIGN.md §4.1).
-    private static (string Name, int Value, string Use)[] Spacing =>
+    // The spacing scale (DESIGN.md §1): the design tokens.
+    private static (string Name, double Value, string Use)[] Spacing =>
     [
-        ("2xs", 4, Loc.T("Icons and badges, tight elements")), ("xs", 8, Loc.T("Adjacent elements in a group")),
-        ("s", 10, Loc.T("Cards inside a panel (kGap)")), ("m", 12, Loc.T("Popup and bar (kPopupGapDip)")),
-        ("l", 14, Loc.T("Panel padding (kPad), glass shadow")), ("xl", 16, Loc.T("Gap between widgets")),
-        ("2xl", 24, Loc.T("Widgets to the screen edge, between sections")),
+        ("Micro", Design.SpaceMicro, Loc.T("Focus offsets, tight double lines, optical icon nudges")),
+        ("XS", Design.SpaceXs, Loc.T("An icon and its number, menu padding")),
+        ("S", Design.SpaceS, Loc.T("Adjacent elements in a group")),
+        ("M", Design.SpaceM, Loc.T("Popup and bar, module padding")),
+        ("L", Design.SpaceL, Loc.T("Content padding, menu bar entries, widgets")),
+        ("XL", Design.SpaceXl, Loc.T("Screen edges, between sections")),
+        ("XXL", Design.SpaceXxl, Loc.T("Page margins, large controls")),
+        ("XXXL", Design.SpaceXxxl, Loc.T("Full-screen overlays, empty states")),
     ];
 
     private bool _designBuilt;
@@ -46,7 +50,7 @@ public sealed partial class MainWindow
         return t;
     }
 
-    private static Border Card(UIElement child) => new() { Style = StyleOf("TileStyle"), Padding = new Thickness(20, 16, 20, 16), Child = child };
+    private static Border Card(UIElement child) => new() { Style = StyleOf("TileStyle"), Padding = new Thickness(24, 16, 24, 16), Child = child };
 
     private static StackPanel Section(string label, string? note, UIElement body)
     {
@@ -83,47 +87,54 @@ public sealed partial class MainWindow
         DesignStack.Children.Add(Section(Loc.T("Spacing and colour"),
             Loc.T("One spacing scale; one accent colour, everything else neutral grey. Ink on glass follows the brightness behind it."),
             SpaceAndColour()));
+        DesignStack.Children.Add(Section(Loc.T("Icons", "design"),
+            Loc.T("Atrium draws every icon from its own set: one grid, round caps and joins, a stroke as heavy as the text beside it. Functions keep the metaphors Windows users know."),
+            IconsCard()));
+        DesignStack.Children.Add(Section(Loc.T("Controls"),
+            Loc.T("Each control is defined once and looks the same in every panel and in these settings. Hover, press and drag them."),
+            ControlsCard()));
         DesignStack.Children.Add(Section(Loc.T("Interaction"),
             Loc.T("Move the pointer over the taskbar: icons grow in a wave (the current magnification); click an icon to see the launch hop. Click a notification card to bring it back."),
             InteractionCard()));
         DesignStack.Children.Add(Section(Loc.T("Motion"),
-            Loc.T("Animations can change direction from where they are and advance in real time; springs keep velocity, while the widgets' ease-out currently restarts. Click a card to play."),
+            Loc.T("Animations can be interrupted at any moment and turn from where they are; they advance in real time, whatever the refresh rate. Click a card to play."),
             CurveGrid()));
 
         // ---- Second layer: the numbers ----
-        var toggle = new Button { HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(16, 7, 14, 8) };
+        var toggle = new Button { HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(16, 8, 16, 8) };
         var label = new TextBlock { Text = Loc.T("Show details") };
-        var chevron = new FontIcon
+        var chevronRotate = new RotateTransform();
+        var chevron = new IconView
         {
-            Glyph = "\uE70D",
-            FontSize = 11,
-            Margin = new Thickness(10, 1, 0, 0),
+            Icon = Icon.ChevronDown,
+            Size = IconSize.Sm,
+            Margin = new Thickness(8, 1, 0, 0),
             RenderTransformOrigin = new Point(0.5, 0.5),
-            RenderTransform = new RotateTransform()
+            RenderTransform = chevronRotate,
         };
         toggle.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { label, chevron } };
         AutomationProperties.SetName(toggle, Loc.T("Show details"));
-        _designDetails = new StackPanel { Spacing = 36, Visibility = Visibility.Collapsed };
+        _designDetails = new StackPanel { Spacing = 36 };
+        var detailsHost = new Border { Child = _designDetails, Visibility = Visibility.Collapsed, Opacity = 0, Height = 0 };
+        bool detailsOpen = false;
         toggle.Click += (_, _) =>
         {
             RefreshDesignDetails(true);
-            bool open = _designDetails.Visibility != Visibility.Visible;
-            _designDetails.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            label.Text = open ? Loc.T("Hide details") : Loc.T("Show details");
-            ((RotateTransform)chevron.RenderTransform).Angle = open ? 180 : 0;
-            if (open) AnimateIn(_designDetails);
+            detailsOpen = !detailsOpen;
+            label.Text = detailsOpen ? Loc.T("Hide details") : Loc.T("Show details");
+            DisclosureAnimator.Toggle(detailsHost, _designDetails, chevronRotate, detailsOpen);
         };
         var foot = new StackPanel { Spacing = 8 };
         foot.Children.Add(Text(Loc.T("Technical details"), "TitleStyle"));
         var why = Text(
-            Loc.T("Animation curves and durations, every material preset value, sizes and weights, corners and spacing: the same values Atrium runs with."),
+            Loc.T("Curves, materials, type, corners, spacing, icons, controls, states and layers: the same values Atrium runs with."),
             "RowNoteStyle");
-        why.Margin = new Thickness(0, 0, 0, 6);
+        why.Margin = new Thickness(0, 0, 0, 8);
         foot.Children.Add(why);
         foot.Children.Add(toggle);
         foot.Margin = new Thickness(4, 0, 0, 0);
         DesignStack.Children.Add(foot);
-        DesignStack.Children.Add(_designDetails);
+        DesignStack.Children.Add(detailsHost);
     }
 
     private static StackPanel Principles()
@@ -132,10 +143,11 @@ public sealed partial class MainWindow
         (string N, string Title, string Body)[] items =
         [
             ("01", Loc.T("Yield to content"),
-                Loc.T("Glass carries content. Ink follows the brightness behind it; decoration stays within what keeps text legible.")),
+                Loc.T("Glass carries content; it is not the content. Ink follows the brightness behind it, and highlights and shadows stay within what keeps text legible on any wallpaper.")),
             ("02", Loc.T("Motion behaves like real objects"),
-                Loc.T("It can change direction mid-flight with continuous position; springs keep velocity, while the widgets' ease-out currently restarts.")),
-            ("03", Loc.T("Same things, same treatment"), Loc.T("The same kind of element uses one curve, one radius and one type size.")),
+                Loc.T("Interrupted at any moment, it turns from where it is with the velocity it has, and advances in real time.")),
+            ("03", Loc.T("Same things, same treatment"),
+                Loc.T("The same kind of element uses one curve, one radius, one type size, one icon drawing and one control.")),
         ];
         foreach (var (n, title, body) in items)
         {
@@ -167,11 +179,11 @@ public sealed partial class MainWindow
         {
             Width = 30,
             Height = 30,
-            CornerRadius = new CornerRadius(15),
+            CornerRadius = new CornerRadius(16),
             Background = new SolidColorBrush(Color.FromArgb(240, 255, 255, 255)),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new FontIcon { Glyph = "\uE76F", FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(200, 0x1D, 0x1D, 0x1F)) },
+            Child = new IconView { Icon = Icon.GripVertical, Size = IconSize.Sm, Foreground = new SolidColorBrush(Color.FromArgb(200, 0x1D, 0x1D, 0x1F)) },
             Shadow = new ThemeShadow(),
             Translation = new Vector3(0, 0, 8),
         };
@@ -179,9 +191,9 @@ public sealed partial class MainWindow
         {
             HorizontalAlignment = side,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(14),
+            Margin = new Thickness(16),
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(8, 3, 8, 4),
+            Padding = new Thickness(8, 4, 8, 4),
             Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)),
             Child = new TextBlock { Text = text, FontSize = 12, Foreground = new SolidColorBrush(Colors.White) },
         };
@@ -309,7 +321,7 @@ public sealed partial class MainWindow
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         caption.MinHeight = caption.LineHeight = 22;
         face.Children.Add(caption);
-        var grid = new ResponsiveGrid { MinCellWidth = 300, MaxColumns = 2, Gap = 28 };
+        var grid = new ResponsiveGrid { MinCellWidth = 300, MaxColumns = 2, Gap = 24 };
         grid.Children.Add(face);
         grid.Children.Add(RadiusDemo());
         return Card(grid);
@@ -343,13 +355,15 @@ public sealed partial class MainWindow
 
     private static Border SpaceAndColour()
     {
-        var space = new ResponsiveGrid { MinCellWidth = 280, MaxColumns = 1, Gap = 10, DistributeRows = true };
+        var space = new ResponsiveGrid { MinCellWidth = 280, MaxColumns = 1, Gap = 8, DistributeRows = true };
         foreach (var (name, value, _) in Spacing)
         {
             var row = new Grid { ColumnSpacing = 12 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(Tabular(Text(name, "RowNoteStyle")));
+            var label = Tabular(Text(name, "RowNoteStyle"));
+            label.Tag = Loc.Verbatim;
+            row.Children.Add(label);
             var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             bar.Children.Add(new Rectangle
             {
@@ -375,16 +389,20 @@ public sealed partial class MainWindow
             ("FillBrush", Loc.T("Fill")), ("SeparatorBrush", Loc.T("Divider")), ("CardBrush", Loc.T("Card")), ("PageBrush", Loc.T("Page")),
         ];
         foreach (var (key, name) in tokens) colours.Children.Add(Chip(Tokens.Brush(key), name));
-        // The few colours widgets use (WidgetFaces.cs, widget_faces.cpp), as on macOS.
+        // The function colours (DESIGN.md §3): Red, Orange, Green, Indigo, Pink.
         (Color C, string Name)[] accents =
         [
-            (WidgetFaces.Green, Loc.T("Normal · Green")), (WidgetFaces.Orange, Loc.T("Reminder · Orange")),
-            (WidgetFaces.Red, Loc.T("Warning · Red")), (WidgetFaces.Blue, Loc.T("Calendar · Blue")),
+            (PanelInk.FromArgb(Design.ColorRed.Dark), Loc.T("Red · dark backdrop")),
+            (PanelInk.FromArgb(Design.ColorRed.Light), Loc.T("Red · light backdrop")),
+            (PanelInk.FromArgb(Design.ColorOrange), Loc.T("Orange")),
+            (PanelInk.FromArgb(Design.ColorGreen), Loc.T("Green")),
+            (PanelInk.FromArgb(Design.ColorIndigo), Loc.T("Indigo")),
+            (PanelInk.FromArgb(Design.ColorPink), Loc.T("Pink")),
         ];
         foreach (var (c, name) in accents)
             colours.Children.Add(Chip(new SolidColorBrush(c), name));
 
-        var grid = new ResponsiveGrid { MinCellWidth = 300, Gap = 28, StretchLastRow = true };
+        var grid = new ResponsiveGrid { MinCellWidth = 300, Gap = 24, StretchLastRow = true };
         grid.Children.Add(space);
         // Bring the outer colour rows in towards xs and xl, leaving room above and below.
         grid.Children.Add(new Border { Padding = new Thickness(0, 24, 0, 24), Child = colours });
@@ -393,7 +411,7 @@ public sealed partial class MainWindow
 
     private static Grid Chip(Brush brush, string name)
     {
-        var row = new Grid { ColumnSpacing = 10 };
+        var row = new Grid { ColumnSpacing = 8 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.Children.Add(new Border
@@ -438,7 +456,7 @@ public sealed partial class MainWindow
 
     private Border DockDemo()
     {
-        const double Icon = 34, Gap = 9, StageH = 190, BarH = 54;
+        const double Icon = 34, Gap = 8, StageH = 190, BarH = 54;
         var stage = new Grid { Height = StageH, Background = PhotoBrush() };
         var lane = new Canvas { Height = StageH };
         stage.Children.Add(lane);
@@ -544,7 +562,7 @@ public sealed partial class MainWindow
         stage.PointerExited += (_, _) => { pointer = null; Wake(); };
         stage.Unloaded += (_, _) => { if (ticking) { CompositionTarget.Rendering -= Tick; ticking = false; } };
 
-        var s = new StackPanel { Spacing = 10 };
+        var s = new StackPanel { Spacing = 8 };
         s.Children.Add(stage);
         s.Children.Add(Text(Loc.T("Hover magnification and launch hop"), "RowTitleStyle"));
         s.Children.Add(Text(
@@ -559,8 +577,8 @@ public sealed partial class MainWindow
         var card = new Border
         {
             Width = 300,
-            Padding = new Thickness(14, 12, 16, 13),
-            CornerRadius = new CornerRadius(22),
+            Padding = new Thickness(16, 12, 16, 12),
+            CornerRadius = new CornerRadius(24),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Background = new SolidColorBrush(Color.FromArgb(205, 250, 250, 252)),
@@ -577,7 +595,7 @@ public sealed partial class MainWindow
         text.Children.Add(new TextBlock
         {
             Text = Loc.T("Product review"),
-            FontSize = 14,
+            FontSize = 15,
             FontFamily = (FontFamily)Application.Current.Resources["EmphasisFont"],
             Foreground = new SolidColorBrush(Color.FromArgb(240, 0x1D, 0x1D, 0x1F)),
         });
@@ -595,7 +613,7 @@ public sealed partial class MainWindow
             new Vector2((float)(popup.ActualWidth - CurrentSettings.Height / 2 - 4), (float)popup.ActualHeight), card);
         AutomationProperties.SetName(stage, Loc.T("Notification popup example"));
 
-        var s = new StackPanel { Spacing = 10 };
+        var s = new StackPanel { Spacing = 8 };
         s.Children.Add(stage);
         s.Children.Add(Text(Loc.T("Notification popup"), "RowTitleStyle"));
         s.Children.Add(Text(

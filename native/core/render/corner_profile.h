@@ -1,4 +1,4 @@
-// Analytic G3 corner family. See docs/DESIGN.md §2 for the endpoint proof.
+// Analytic G3 corner family. See docs/DESIGN.md §6 for the endpoint proof.
 // F(x,y) = f(x) + f(y) - 1; f(t) = t^4 / (a + (1-a)t^2).
 // a is positive whenever straight joins exist: departure there is O(t^4).
 #pragma once

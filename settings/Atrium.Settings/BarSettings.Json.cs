@@ -408,7 +408,7 @@ internal sealed partial class BarSettings
         var menuBarItems = ReadStringArray(o, "menuBarItems", f.MenuBarItems);
         s.MenuBarItems = [.. MenuBarItemIds.Where(id => MenuBarFixedItemIds.Contains(id) || menuBarItems.Contains(id))];
         double rawButton = o?["controlButtonSize"] is JsonValue bv && bv.TryGetValue(out double bx) && double.IsFinite(bx) ? bx : f.ControlButtonSize;
-        s.ControlButtonSize = (int)Math.Round(Math.Clamp(rawButton, 56, 70), MidpointRounding.AwayFromZero);
+        s.ControlButtonSize = (int)Math.Round(Math.Clamp(rawButton, 56, 72), MidpointRounding.AwayFromZero);
         // The rows; before them, a list of modules two to a row (controlModules), read into rows.
         if (o?.ContainsKey("controlRows") == true)
             s.ControlRows = Settings.ControlRows.Normalize(ReadStringArray(o, "controlRows", f.ControlRows));

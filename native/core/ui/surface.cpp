@@ -753,6 +753,7 @@ void Surface::ResetDevice()
     swap_ = nullptr;
     brush_ = nullptr;
     calloutMask_ = nullptr;
+    calloutStrokeMask_ = nullptr;
     roundedMask_ = nullptr;
     blur_ = nullptr; // an effect belongs to the device context that made it
     bitmaps_.clear();
@@ -760,6 +761,7 @@ void Surface::ResetDevice()
     bitmapUseSeq_ = 0;
     imeGlyphs_.Clear();
     wifiGlyphs_.Clear();
+    icons_.Clear();
     roundStroke_.Clear();
     bufW_ = bufH_ = 0;
     if (shared_)

@@ -35,8 +35,8 @@ public sealed partial class MainWindow
         private readonly Ellipse _shine = new() { Fill = new SolidColorBrush(Color.FromArgb(0x90, 0xFF, 0xFF, 0xFF)) };
         private readonly TextBlock _letter = new()
         {
-            Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x1F, 0x23, 0x29)),
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(PanelInk.FromArgb(Design.ColorInk.Light)),
+            FontFamily = (FontFamily)Application.Current.Resources["TitleFont"],
             TextAlignment = TextAlignment.Center,
         };
         private readonly Ellipse[] _drops = new Ellipse[11];

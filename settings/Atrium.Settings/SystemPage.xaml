@@ -5,11 +5,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Atrium.Settings">
 
-    <StackPanel x:Name="RootStack" Spacing="28">
+    <StackPanel x:Name="RootStack" Spacing="24">
         <StackPanel>
             <TextBlock Text="Language" Style="{StaticResource SectionStyle}" />
             <Border Style="{StaticResource TileStyle}">
-                <StackPanel Spacing="10">
+                <StackPanel Spacing="8">
                     <TextBlock Text="Interface language" Style="{StaticResource RowTitleStyle}" />
                     <ComboBox x:Name="LanguagePicker" HorizontalAlignment="Stretch" SelectionChanged="OnLanguageChanged"
                               AutomationProperties.Name="Interface language">
@@ -22,7 +22,7 @@
         </StackPanel>
         <StackPanel>
             <TextBlock Text="Remote control compatibility" Style="{StaticResource SectionStyle}" />
-            <Border Style="{StaticResource TileStyle}" Padding="20,16,20,18">
+            <Border Style="{StaticResource TileStyle}" Padding="24,16,24,16">
                 <StackPanel>
                     <Grid x:Name="ModeRow" ColumnSpacing="12" SizeChanged="OnModeRowSizeChanged">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

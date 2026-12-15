@@ -17,17 +17,20 @@ public sealed partial class MainWindow
     private sealed class NowPlayingScene : ModuleScene
     {
         // ui/now_playing_card.cpp's numbers: the panels' type (body 13.5, caption 11), padding 14.
-        private const double CW = 360, Pad = 14, Body = 13.5, Caption = 11, Art = 52, ArtR = 12, TextX = Pad + Art + 12;
-        private const double BarsW = 20, BarsRight = CW - Pad - 6, BarsY = Pad + Art / 2;
-        private const double TrackY = Pad + Art + 16, TrackH = 4, TimeW = 38, TrackL = Pad + TimeW + 6, TrackR = CW - Pad - TimeW - 6;
-        private const double ControlsY = TrackY + 34, ControlStep = 58, ControlR = 16, PlayR = 20, CH = ControlsY + PlayR + Pad, MinRadius = 34;
+        private const double CW = Design.PopupWidth, Pad = Design.PopupPadContent, Body = Design.TypeBody, Caption = Design.TypeCaption,
+            Art = Design.RowL, ArtR = Design.RadiusM, TextX = Pad + Art + Design.SpaceM;
+        private const double BarsW = 20, BarsRight = CW - Pad - Design.SpaceS, BarsY = Pad + Art / 2;
+        private const double TrackY = Pad + Art + Design.SpaceL, TimeW = 40, TrackL = Pad + TimeW + 6, TrackR = CW - Pad - TimeW - 6;
+        private const double ControlsY = TrackY + Design.SpaceXxl, ControlStep = 56, ControlR = Design.ControlIconButtonStandard / 2,
+            PlayR = Design.ControlIconButtonLarge / 2, CH = ControlsY + PlayR + Pad, MinRadius = Design.RadiusS;
         private static readonly double[] Shape = [0.58, 0.86, 1.0, 0.80, 0.52];
         private static readonly double[] Rate = [0.92, 1.27, 1.71, 1.13, 0.81];
         private readonly PanelInk _ink = new();
         private readonly Border _art = new() { CornerRadius = new CornerRadius(ArtR), IsHitTestVisible = false };
-        private readonly TextBlock _title, _artist, _elapsed, _left, _heart, _lyrics;
+        private readonly TextBlock _title, _artist, _elapsed, _left, _lyrics;
+        private readonly FrameworkElement _heart;
         private readonly Border[] _bars = new Border[5];
-        private readonly Border _track, _done;
+        private readonly ScrubberView _scrubber;
         // The controls as the card draws them: pause as two bars, previous and next as two triangles.
         private readonly Border[] _pause = new Border[2];
         private readonly Microsoft.UI.Xaml.Shapes.Path _previous, _next;
@@ -56,26 +59,37 @@ public sealed partial class MainWindow
             _elapsed = Words(Caption, _ink.Sub);
             _left = Words(Caption, _ink.Sub, false, TextAlignment.Right);
             var tint = new SolidColorBrush(Color.FromArgb(255, 0xD0, 0x6C, 0xE0)); // the art's colour
-            for (int i = 0; i < _bars.Length; i++) _bars[i] = Plate(tint, BarsW / 18);
-            _track = Plate(_ink.Track, TrackH / 2);
-            _done = Plate(_ink.Text, TrackH / 2);
-            for (int i = 0; i < _pause.Length; i++) _pause[i] = Plate(_ink.Text, 1.8);
+            for (int i = 0; i < _bars.Length; i++)
+            {
+                _bars[i] = Plate(tint, BarsW / 18);
+            }
+            _scrubber = SceneKit.Scrubber(_ink, 0.25, seekable: true);
+            for (int i = 0; i < _pause.Length; i++)
+            {
+                _pause[i] = Plate(_ink.Text, 1.8);
+            }
             _previous = Triangles("M9.5,-6 L1,0 L9.5,6 Z M0,-6 L-8.5,0 L0,6 Z");
             _next = Triangles("M-9.5,-6 L-1,0 L-9.5,6 Z M0,-6 L8.5,0 L0,6 Z");
             // Either side of the controls: the heart (NetEase) and the lyrics (NetEase and QQ Music).
-            _heart = Symbol("\uEB51", 16, _ink.Text);
+            _heart = SceneKit.IconButton(_ink, Icon.Heart, Design.ControlIconButtonStandard, KitStyle.Plain);
             string lyrics = Loc.T("Lyrics", "button");
-            _lyrics = Words(lyrics.Length > 2 ? 11 : 16.5, _ink.Text, true, TextAlignment.Center);
+            _lyrics = Words(lyrics.Length > 2 ? Design.TypeCaption : Design.TypeHeadline, _ink.Text, true, TextAlignment.Center);
             _lyrics.Text = lyrics;
             foreach (var e in new UIElement[]
             {
-                _art, _title, _artist, _track, _done, _elapsed, _left, _heart, _lyrics, _previous, _next,
+                _art, _title, _artist, _scrubber, _elapsed, _left, _heart, _lyrics, _previous, _next,
             })
             {
                 Marks.Children.Add(e);
             }
-            foreach (var e in _bars) Marks.Children.Add(e);
-            foreach (var e in _pause) Marks.Children.Add(e);
+            foreach (var e in _bars)
+            {
+                Marks.Children.Add(e);
+            }
+            foreach (var e in _pause)
+            {
+                Marks.Children.Add(e);
+            }
         }
 
         private Microsoft.UI.Xaml.Shapes.Path Triangles(string markup) => new()
@@ -124,8 +138,9 @@ public sealed partial class MainWindow
             }
             // The progress: a four-minute song, a quarter in, going on; the times change once a second.
             double length = 244, pos = (61 + t) % length, done = pos / length;
-            Put(_track, TrackL, TrackY - TrackH / 2, TrackR - TrackL, TrackH);
-            Put(_done, TrackL, TrackY - TrackH / 2, Math.Max(TrackH, (TrackR - TrackL) * done), TrackH);
+            const double ScrubberH = Design.ControlSliderScrubberKnob;
+            Put(_scrubber, TrackL, TrackY - ScrubberH / 2, TrackR - TrackL, ScrubberH);
+            _scrubber.Set(done);
             if ((int)pos != _shownSecond)
             {
                 _shownSecond = (int)pos;
@@ -141,7 +156,7 @@ public sealed partial class MainWindow
             Canvas.SetTop(_previous, ControlsY);
             Canvas.SetLeft(_next, cx + ControlStep);
             Canvas.SetTop(_next, ControlsY);
-            Box(_heart, cx - 2 * ControlStep - ControlR, ControlsY - ControlR, 2 * ControlR, 2 * ControlR);
+            Put(_heart, cx - 2 * ControlStep - ControlR, ControlsY - ControlR, 2 * ControlR, 2 * ControlR);
             Box(_lyrics, cx + 2 * ControlStep - ControlR, ControlsY - ControlR, 2 * ControlR, 2 * ControlR);
             return moving; // it plays on while the bars move
         }
@@ -152,11 +167,12 @@ public sealed partial class MainWindow
     private sealed class StacksScene : ModuleScene
     {
         // ui/folder_stack_layout.h.
-        private const double Gap = 12, Icon = 40, StepY = 50, Arc = 1000, LabelH = 28, LabelPad = 12, LabelGap = 10, Margin = 16;
-        private const double ColumnW = 264, RowH = 44, ColumnPad = 8, ColumnIcon = 26;
+        private const double Gap = Design.PopupGapToBar, Icon = 40, StepY = 48, Arc = 1000, LabelH = 28,
+            LabelPad = Design.SpaceM, LabelGap = Design.SpaceS, Margin = Design.SpaceL;
+        private const double ColumnW = 256, RowH = Design.RowM, ColumnPad = Design.SpaceS, ColumnIcon = Design.IconLgBox;
         private const double OpenMs = 340, StaggerMs = 22, Tilt = 0.6;
         private readonly PanelInk _ink = new();
-        private readonly List<(Grid Icon, TextBlock Glyph, Image Picture, TextBlock Name, Border Plate)> _items = [];
+        private readonly List<(Grid Icon, IconView Glyph, Image Picture, TextBlock Name)> _items = [];
         private double _opened = double.MaxValue;
 
         private sealed record StackItem(string Name, string Path, bool IsFile);
@@ -249,34 +265,40 @@ public sealed partial class MainWindow
             turn.Angle = degrees;
         }
 
+        // Scaled and turned about its centre; the transforms kept from frame to frame.
+        private static void Placed(UIElement e, double scale, double degrees)
+        {
+            if (e.RenderTransform is not TransformGroup group || group.Children.Count != 2 ||
+                group.Children[0] is not ScaleTransform s || group.Children[1] is not RotateTransform r)
+            {
+                e.RenderTransformOrigin = new Point(0.5, 0.5);
+                s = new ScaleTransform();
+                r = new RotateTransform();
+                group = new TransformGroup { Children = { s, r } };
+                e.RenderTransform = group;
+            }
+            s.ScaleX = s.ScaleY = Math.Max(0.01, scale);
+            r.Angle = degrees;
+        }
+
         protected override bool Arrange(object state, double dt)
         {
             var f = (Frame)state;
             var items = f.Items;
             while (_items.Count < items.Length)
             {
-                var glyph = new TextBlock
-                {
-                    Text = "\U0001F4C1",
-                    FontFamily = new FontFamily("Segoe UI Emoji"),
-                    TextAlignment = TextAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    IsHitTestVisible = false,
-                };
+                var glyph = Symbol(Atrium.Settings.Icon.Folder, IconSize.Xl, _ink.Text);
                 var picture = new Image { Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
                 var icon = new Grid { IsHitTestVisible = false, Children = { glyph, picture } };
-                var name = Words(13, _ink.Text, false, TextAlignment.Center);
-                var plate = Plate(_ink.Hover, 10);
-                Marks.Children.Add(plate);
+                var name = Words(Design.TypeBody, _ink.Text, false, TextAlignment.Center);
                 Marks.Children.Add(icon);
                 Marks.Children.Add(name);
-                _items.Add((icon, glyph, picture, name, plate));
+                _items.Add((icon, glyph, picture, name));
             }
             for (int i = 0; i < _items.Count; i++)
             {
                 bool shown = i < items.Length;
                 _items[i].Icon.Visibility = _items[i].Name.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-                _items[i].Plate.Visibility = Visibility.Collapsed;
                 if (shown && !Equals(_items[i].Icon.Tag, items[i]))
                 {
                     _items[i].Icon.Tag = items[i];
@@ -287,12 +309,18 @@ public sealed partial class MainWindow
             if (!f.Fan)
             {
                 PlaceMarks(f.Left, f.Top);
-                foreach (var item in _items) item.Name.RenderTransform = item.Icon.RenderTransform = null;
+                foreach (var item in _items)
+                {
+                    item.Name.RenderTransform = item.Icon.RenderTransform = null;
+                }
                 for (int i = 0; i < items.Length; i++)
                 {
                     // Over a bottom bar the first folder is the lowest row.
                     double y = ColumnPad + (items.Length - 1 - i) * RowH, e = Motion.EaseOut((Now - _opened - 14 * i) / 240);
-                    _items[i].Glyph.FontSize = ColumnIcon * 0.8;
+                    if (_items[i].Glyph.Size != IconSize.Lg)
+                    {
+                        _items[i].Glyph.Size = IconSize.Lg;
+                    }
                     _items[i].Picture.Width = _items[i].Picture.Height = ColumnIcon;
                     Put(_items[i].Icon, ColumnPad + 10, y + 6 * (1 - Math.Clamp(e, 0, 1)), ColumnIcon, RowH);
                     _items[i].Name.TextAlignment = TextAlignment.Left;
@@ -309,10 +337,13 @@ public sealed partial class MainWindow
                 moving |= e < 1 || _opened == double.MaxValue;
                 double cx = f.Left + Lean(rise) * S, cy = f.Top - rise * S;
                 double x = f.Left + (cx - f.Left) * e, y = f.Top + (cy - f.Top) * e, k = 0.35 + 0.65 * Math.Min(e, 1);
-                _items[i].Glyph.FontSize = Math.Max(1.0, Icon * 0.78 * S * k);
-                _items[i].Picture.Width = _items[i].Picture.Height = Math.Max(0.0, Icon * S * k);
-                Put(_items[i].Icon, x - Icon / 2 * S, y - Icon / 2 * S, Icon * S, Icon * S);
-                Turned(_items[i].Icon, Turn(rise) * 180 / Math.PI * Math.Min(1, e));
+                if (_items[i].Glyph.Size != IconSize.Xl)
+                {
+                    _items[i].Glyph.Size = IconSize.Xl;
+                }
+                _items[i].Picture.Width = _items[i].Picture.Height = Icon;
+                Put(_items[i].Icon, x - Icon / 2, y - Icon / 2, Icon, Icon);
+                Placed(_items[i].Icon, S * k, Turn(rise) * 180 / Math.PI * Math.Min(1, e));
                 double lw = (i < f.LabelW.Length ? f.LabelW[i] : LabelWidth(items[i].Name)) * S;
                 double turn = Turn(rise), reach = Icon / 2 * S + LabelGap * S + lw / 2;
                 double lcx = cx - Math.Cos(turn) * reach, lcy = cy - Math.Sin(turn) * reach;

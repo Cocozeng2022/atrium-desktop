@@ -1,4 +1,6 @@
 #include "ui/spotlight.h"
+#include "design_tokens.h"
+#include "ui/kit.h"
 
 #include "clock.h"
 #include "localization.h"
@@ -23,25 +25,27 @@ namespace atrium {
 namespace {
 
 // The field and the rows (DIP), after macOS's Spotlight.
-constexpr float kW = 760, kFieldH = 56, kFieldText = 22, kGlyphX = 20, kTextX = 54;
-constexpr float kRowH = 38, kHeaderH = 26, kListPad = 6, kMaxList = 600, kFooterH = 28, kIcon = 24, kRowInset = 10;
+constexpr float kW = 768, kFieldH = design::kControlFieldHeightLarge,
+                kTextX = design::kControlFieldIconInsetLarge + design::kIconMdBox + design::kControlFieldTextGapLarge;
+constexpr float kRowH = design::kRowS, kHeaderH = 24, kListPad = design::kSpaceS, kMaxList = 600, kFooterH = 28, kIcon = design::kIconLgBox,
+                kRowInset = design::kSpaceS;
 constexpr float kFromTop = 0.14f; // of the work area, where the field sits
 constexpr UINT kQueryDelayMs = 40; // the files are asked once the typing pauses this long
 constexpr size_t kFilesMax = 200;
 constexpr size_t kMaxApps = 7, kMaxSettings = 4, kMaxFolders = 8, kMaxFiles = 10;
 constexpr size_t kScopedApps = 80, kScopedSettings = 60, kScopedFolders = 200, kScopedFiles = 200; // one kind asked for
 constexpr uint8_t kSecApps = 1, kSecSettings = 2, kSecFolders = 3, kSecFiles = 4;
-constexpr float kScopeR = 15, kScopeStep = 36, kAnswerText = 17;
-constexpr float kScrollHitW = 16.f;
+constexpr float kScopeR = design::kControlChipHeight / 2, kScopeStep = design::kControlChipHeight + design::kSpaceXs, kAnswerText = design::kTypeTitle;
+constexpr float kScrollHitW = design::kControlScrollbarHit;
 constexpr float kScrollTrackPad = 4.f;
 constexpr float kScrollMinThumb = 28.f;
 constexpr float kScrollWheelRows = 2.5f;
 // The buttons at the field's end, after macOS's: apps, files, settings.
-constexpr std::array<const wchar_t*, 3> kScopeGlyphs{L"\uF0E2", L"\uE8B7", L"\uE713"}; // AllApps, Folder, Settings
+constexpr std::array<Icon, 3> kScopeIcons{Icon::LayoutGrid, Icon::Folder, Icon::Settings};
 constexpr std::array<const wchar_t*, 3> kScopeHints{L"Search Apps", L"Search Files", L"Search Settings"};
 constexpr size_t kMaxQuery = 200;
 
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
+using kit::Alpha;
 
 std::wstring FormatCount(uint64_t n)
 {
@@ -182,11 +186,13 @@ void Spotlight::Open(RECT work, HWND previous)
     results_.clear();
     rows_.clear();
     sel_ = hover_ = headerActionHover_ = -1;
+    clearRect_.reset();
+    clearHover_ = false;
     scroll_ = scrollTarget_ = 0;
     scrollActiveUntil_ = 0;
     scrollHover_ = scrollDragging_ = false;
     scrollBarVis_ = {};
-    scrollHotAnim_ = {};
+    states_.Clear();
     fileQuery_ = 0;
     const float s = PopupScale(work);
     const float workWDip = float(work.right - work.left) / s;
@@ -199,7 +205,7 @@ void Spotlight::Open(RECT work, HWND previous)
     const LONG cx = (work.left + work.right) / 2, halfW = std::lround(w_ * s / 2);
     const LONG top = work.top + LONG(float(work.bottom - work.top) * kFromTop);
     const RECT rect{cx - halfW, top, cx + halfW, top + std::lround(maxH_ * s)};
-    surface_.SetRadius(std::max(radius_, 18.f));
+    surface_.SetRadius(std::max(radius_, design::kRadiusXl));
     Publish();
     surface_.Show(rect, true, POINT{cx, top + std::lround(kFieldH * s / 2)});
     // From the shortcut the keys belong to the app in front: borrow its input to take them.
@@ -580,22 +586,21 @@ int Spotlight::ScopeAt(POINT pt) const
     return -1;
 }
 
+bool Spotlight::OnClear(POINT pt) const
+{
+    if (!clearRect_)
+        return false;
+    const float s = surface_.Scale(), x = float(pt.x) / s, y = float(pt.y) / s;
+    return x >= clearRect_->left - 4 && x < clearRect_->right + 4 && y >= clearRect_->top - 4 && y < clearRect_->bottom + 4;
+}
+
 // The three round buttons, macOS's: a plate under the pointer, the one chosen filled with the accent.
 void Spotlight::PaintScopes(Canvas& c, const Theme& t)
 {
     for (int i = 0; i < 3; ++i) {
-        const D2D1_RECT_F b = ScopeButton(i);
-        const bool on = int(scope_) == i + 1;
-        auto& f = scopeAnim_[i];
-        const float hv = f.Step(i == scopeHover_ && !on, c.now);
-        if (f.moving)
-            c.Continue();
-        const float cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2;
-        if (on)
-            c.Circle(cx, cy, kScopeR, t.accent);
-        else
-            c.Circle(cx, cy, kScopeR, Alpha(t.hover, 0.55f + 0.45f * hv));
-        c.Glyph(kScopeGlyphs[size_t(i)], b, 14, on ? t.accentText : t.subtext);
+        kit::State s = states_.Of(c, L"scope:" + std::to_wstring(i), i == scopeHover_);
+        s.selected = int(scope_) == i + 1;
+        kit::Chip(c, t, ScopeButton(i), L"", kScopeIcons[size_t(i)], s);
     }
 }
 
@@ -698,7 +703,7 @@ int Spotlight::HeaderActionAt(POINT pt) const
 void Spotlight::Publish()
 {
     const D2D1_RECT_F glass = D2D1::RectF(0, 0, w_, shownH_);
-    ShapeDip shape{glass, std::max(radius_, 18.f)};
+    ShapeDip shape{glass, std::max(radius_, design::kRadiusXl)};
     surface_.SetShapes({shape}, std::abs(shownH_ - TargetHeight()) > 0.5f);
     surface_.SetRegion(glass);
 }
@@ -816,7 +821,7 @@ void Spotlight::Paint(Canvas& c)
     }
     Publish();
     if (c.panel)
-        c.Fill(D2D1::RectF(0, 0, w_, shownH_), std::max(radius_, 18.f), t.panel);
+        c.Fill(D2D1::RectF(0, 0, w_, shownH_), std::max(radius_, design::kRadiusXl), t.panel);
     visibleIcons_.clear();
     PaintField(c, t);
     if (!rows_.empty() && shownH_ > kFieldH + 1) {
@@ -834,45 +839,32 @@ void Spotlight::Paint(Canvas& c)
 
 void Spotlight::PaintField(Canvas& c, const Theme& t)
 {
-    const float mid = kFieldH / 2;
-    c.Glyph(L"\uE721", D2D1::RectF(kGlyphX - 2, mid - 12, kGlyphX + 22, mid + 12), 19, t.subtext); // Search
     PaintScopes(c, t);
-    const D2D1_RECT_F text = D2D1::RectF(kTextX, 0, ScopeButton(0).left - 12, kFieldH);
-    const float maxW = text.right - text.left;
-    const std::wstring shown = query_ + composition_;
-    caretX_ = text.left + std::min(c.TextWidth(shown, kFieldText), maxW);
-    if (shown.empty()) {
-        c.Text(Tr(scope_ == Scope::All ? L"Spotlight Search" : kScopeHints[size_t(scope_) - 1]), text, kFieldText, Alpha(t.subtext, 0.85f));
-    } else {
-        c.Text(shown, text, kFieldText, t.text);
-        if (!composition_.empty()) {
-            const float x0 = text.left + std::min(c.TextWidth(query_, kFieldText), maxW);
-            c.Line(x0, mid + 13, caretX_, mid + 13, t.text, 1);
-        }
-    }
     const UINT blink = GetCaretBlinkTime();
-    if (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0)
-        c.Fill(D2D1::RectF(caretX_ + 1, mid - 13, caretX_ + 3, mid + 13), 1, t.accent);
+    const bool caretOn = blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0;
+    const std::wstring placeholder = Tr(scope_ == Scope::All ? L"Spotlight Search" : kScopeHints[size_t(scope_) - 1]);
+    const kit::State clear = states_.Of(c, L"clear", clearHover_);
+    const kit::FieldParts parts =
+        kit::Field(c, t, D2D1::RectF(0, 0, ScopeButton(0).left, kFieldH), {query_, composition_, placeholder, true, caretOn}, true, {}, clear);
+    caretX_ = parts.caretX;
+    clearRect_ = parts.clear;
 }
 
 void Spotlight::PaintHeaderRow(Canvas& c, const Theme& t, size_t index, Row& row, float y, float plateR)
 {
     float titleRight = plateR - 8.f;
     if (!row.actionText.empty() && row.section != 0) {
-        const float tw = c.TextWidth(row.actionText, 11.5f);
+        const float tw = c.TextWidth(row.actionText, design::kTypeFootnote);
         const float pillRight = plateR - 2.f;
         const float pillLeft = std::max(kRowInset + 110.f, pillRight - tw - 14.f);
         row.actionRect = D2D1::RectF(pillLeft, y + 4, pillRight, y + kHeaderH - 1);
         titleRight = pillLeft - 8.f;
-        auto& f = hoverAnim_[-(int(index) + 1)];
-        const float hv = f.Step(int(index) == headerActionHover_, c.now);
-        if (f.moving)
-            c.Continue();
-        if (hv > 0.001f)
-            c.Fill(row.actionRect, 6, Alpha(t.hover, hv));
-        c.Text(row.actionText, row.actionRect, 11.5f, hv > 0.35f ? t.text : Alpha(t.subtext, 0.85f), DWRITE_FONT_WEIGHT_NORMAL, 1);
+        const kit::State s = states_.Of(c, L"hdr:" + std::to_wstring(index), int(index) == headerActionHover_);
+        if (s.hover > 0.001f)
+            c.Fill(row.actionRect, (row.actionRect.bottom - row.actionRect.top) / 2, kit::Plate(t, s));
+        c.Text(row.actionText, row.actionRect, design::kTypeFootnote, kit::Mix(t.subtext, t.text, s.hover), DWRITE_FONT_WEIGHT_NORMAL, 1);
     }
-    c.Text(row.text, D2D1::RectF(kRowInset + 12, y + 6, titleRight, y + kHeaderH), 12, t.subtext, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    kit::SectionHeader(c, t, D2D1::RectF(kRowInset + 12, y + 6, titleRight, y + kHeaderH), row.text);
 }
 
 void Spotlight::PaintResultRow(Canvas& c, const Theme& t, size_t index, const Row& row, float y, float plateR)
@@ -880,25 +872,22 @@ void Spotlight::PaintResultRow(Canvas& c, const Theme& t, size_t index, const Ro
     const Result& r = results_[size_t(row.result)];
     const D2D1_RECT_F plate = D2D1::RectF(kRowInset, y + 1, plateR, y + kRowH - 1);
     const bool picked = int(index) == sel_;
-    auto& f = hoverAnim_[int(index)];
-    const float hv = f.Step(int(index) == hover_ && !picked, c.now);
-    if (f.moving)
-        c.Continue();
-    if (picked)
-        c.Fill(plate, 9, t.accent);
-    else if (hv > 0.001f)
-        c.Fill(plate, 9, Alpha(t.hover, hv));
+    kit::State s = states_.Of(c, L"row:" + std::to_wstring(index), int(index) == hover_);
+    s.selected = picked;
+    const float rowR = std::max(std::max(radius_, design::kRadiusXl) - kRowInset, design::kRadiusConcentricMin);
+    kit::Row(c, t, plate, rowR, {}, s);
     const D2D1_COLOR_F ink = picked ? t.accentText : t.text;
-    const D2D1_COLOR_F sub = picked ? Alpha(t.accentText, 0.75f) : t.subtext;
+    const D2D1_COLOR_F sub = picked ? kit::AccentSubtext(t) : t.subtext;
     const float iconL = kRowInset + 12;
     // A result somewhere on disk, under the pointer or picked: a button at its end that shows where it is.
     const bool reveal = (picked || int(index) == hover_) && !LocationOf(r).empty();
     PaintRowBody(c, t, r, D2D1::RectF(iconL, y, plateR - (reveal ? 40.f : 12.f), y + kRowH), ink, sub, picked);
     if (reveal) {
         const D2D1_RECT_F b = RevealButton(y);
+        const D2D1_POINT_2F centre{(b.left + b.right) / 2, (b.top + b.bottom) / 2};
         const bool on = revealHover_ && int(index) == hover_;
-        c.Fill(b, 14, picked ? Alpha(t.accentText, on ? 0.32f : 0.18f) : Alpha(t.text, on ? 0.16f : 0.08f));
-        c.Glyph(L"\uE8DA", b, 13, ink); // OpenFolderHorizontal
+        const kit::State rs = states_.Of(c, L"rev:" + std::to_wstring(index), on);
+        kit::IconButton(c, t, centre, design::kControlIconButtonSmall, Icon::FolderOpen, picked ? kit::Style::OnAccent : kit::Style::Tinted, rs);
     }
 }
 
@@ -927,25 +916,19 @@ void Spotlight::PaintScrollbar(Canvas& c, const Theme& t)
     const bool hasBar = ScrollbarThumbRect(trackTop, trackBottom, thumbTop, thumbH);
     const bool wantVis = hasBar && (scrollDragging_ || scrollHover_ || c.now < scrollActiveUntil_);
     const float vis = scrollBarVis_.Step(wantVis, c.now);
-    const float hot = scrollHotAnim_.Step(hasBar && (scrollHover_ || scrollDragging_), c.now);
-    if (scrollBarVis_.moving || scrollHotAnim_.moving)
+    if (scrollBarVis_.moving)
         c.Continue();
     if (!hasBar || vis <= 0.005f)
         return;
-    const float bw = 3.5f + 2.0f * hot;
-    const float right = w_ - 5.0f + 1.0f * hot;
-    const float left = right - bw;
-    if (hot > 0.01f)
-        c.Fill(D2D1::RectF(left - 1.f, trackTop, right + 1.f, trackBottom), (bw + 2.f) * 0.5f, Alpha(t.text, 0.05f * hot * vis));
-    const float a = scrollDragging_ ? 0.58f : (0.34f + 0.16f * hot);
-    c.Fill(D2D1::RectF(left, thumbTop, right, thumbTop + thumbH), bw * 0.5f, Alpha(t.subtext, a * vis));
+    const kit::State s = states_.Of(c, L"scrollbar", scrollHover_ || scrollDragging_, scrollDragging_);
+    kit::Scrollbar(c, t, w_, thumbTop, thumbH, vis, scrollDragging_, s);
 }
 
 void Spotlight::PaintFooter(Canvas& c, const Theme& t)
 {
     const float top = shownH_ - kFooterH;
     c.Clip(D2D1::RectF(0, top, w_, shownH_));
-    c.Line(16, top, w_ - 16, top, Alpha(t.divider, 0.85f), 1);
+    c.Line(16, top, w_ - 16, top, t.divider, 1);
 
     std::wstring leftText;
     const bool filesAsked = (scope_ == Scope::All && answers_.empty()) || scope_ == Scope::Files;
@@ -963,20 +946,22 @@ void Spotlight::PaintFooter(Canvas& c, const Theme& t)
         }
     }
 
-    const wchar_t* rightKey = L"Enter Open · Tab Scope";
+    std::vector<kit::KeyHint> hints;
     if (sel_ >= 0 && sel_ < int(rows_.size()) && !rows_[size_t(sel_)].header) {
         const Result& r = results_[size_t(rows_[size_t(sel_)].result)];
-        if (r.kind == Kind::Answer)
-            rightKey = L"Enter Copy · Tab Scope";
-        else if (!LocationOf(r).empty())
-            rightKey = L"Enter Open · Ctrl+Enter Reveal · Tab Scope";
+        if (r.kind == Kind::Answer) {
+            hints = {kit::KeyHint{{L"Enter"}, Tr(L"Copy")}, kit::KeyHint{{L"Tab"}, Tr(L"Scope")}};
+        } else if (!LocationOf(r).empty()) {
+            hints = {kit::KeyHint{{L"Enter"}, Tr(L"Open")}, kit::KeyHint{{L"Ctrl", L"Enter"}, Tr(L"Reveal")}, kit::KeyHint{{L"Tab"}, Tr(L"Scope")}};
+        }
     }
-    const std::wstring rightText = Tr(rightKey);
-    const float rightW = c.TextWidth(rightText, 11.5f);
-    const float rightL = std::max(w_ * 0.38f, w_ - 18.f - rightW - 2.f);
+    if (hints.empty())
+        hints = {kit::KeyHint{{L"Enter"}, Tr(L"Open")}, kit::KeyHint{{L"Tab"}, Tr(L"Scope")}};
+    const float rightW = kit::KeyHintsWidth(c, hints);
+    const float rightL = std::max(w_ * 0.38f, w_ - 18.f - rightW);
     if (!leftText.empty())
-        c.Text(leftText, D2D1::RectF(18.f, top, rightL - 12.f, shownH_), 11.5f, Alpha(t.subtext, 0.82f));
-    c.Text(rightText, D2D1::RectF(rightL, top, w_ - 18.f, shownH_), 11.5f, Alpha(t.subtext, 0.72f), DWRITE_FONT_WEIGHT_NORMAL, 2);
+        c.Text(leftText, D2D1::RectF(18.f, top, rightL - 12.f, shownH_), design::kTypeFootnote, t.subtext);
+    kit::KeyHints(c, t, D2D1::Point2F(rightL, top), kFooterH, hints);
     c.Unclip();
 }
 
@@ -985,11 +970,11 @@ void Spotlight::PaintRowBody(Canvas& c, const Theme& t, const Result& r, D2D1_RE
 {
     const float mid = (at.top + at.bottom) / 2, iconL = at.left;
     const D2D1_RECT_F icon = D2D1::RectF(iconL, mid - kIcon / 2, iconL + kIcon, mid + kIcon / 2);
-    if (r.kind == Kind::ShowAll || r.kind == Kind::Enhance || r.kind == Kind::Answer) // the magnifier; a drive; the calculator
-        c.Glyph(r.kind == Kind::ShowAll ? L"\uE721" :
-                r.kind == Kind::Enhance ? L"\uEDA2" :
-                                          L"\uE8EF",
-                icon, r.kind == Kind::Answer ? 18.f : 16.f, r.kind == Kind::Answer ? ink : sub);
+    if (r.kind == Kind::ShowAll || r.kind == Kind::Enhance || r.kind == Kind::Answer)
+        c.Icon(r.kind == Kind::ShowAll ? Icon::Search :
+               r.kind == Kind::Enhance ? Icon::Sparkles :
+                                         Icon::Calculator,
+               icon, r.kind == Kind::Answer ? kIconMd : kIconSm, r.kind == Kind::Answer ? ink : sub);
     else
         PaintIcon(c, t, r, icon);
     const float textL = iconL + kIcon + 12, right = at.right;
@@ -997,17 +982,24 @@ void Spotlight::PaintRowBody(Canvas& c, const Theme& t, const Result& r, D2D1_RE
         // The answer large, what it answers after it, and (picked) that Enter copies it.
         const float valueW = std::min(c.TextWidth(r.title, kAnswerText, DWRITE_FONT_WEIGHT_SEMI_BOLD), (right - textL) * 0.6f);
         c.Text(r.title, D2D1::RectF(textL, at.top, textL + valueW + 1, at.bottom), kAnswerText, ink, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-        c.Text(L"= " + r.detail, D2D1::RectF(textL + valueW + 10, at.top, right - 80, at.bottom), 12.5f, sub);
-        if (picked)
-            c.Text(Tr(L"Enter to copy"), D2D1::RectF(right - 120, at.top, right, at.bottom), 12, sub, DWRITE_FONT_WEIGHT_NORMAL, 2);
+        c.Text(L"= " + r.detail, D2D1::RectF(textL + valueW + 10, at.top, right - 80, at.bottom), design::kTypeBody, sub);
+        if (picked) {
+            const std::array<kit::KeyHint, 1> hints{kit::KeyHint{{L"Enter"}, Tr(L"Copy")}};
+            const float hw = kit::KeyHintsWidth(c, hints);
+            Theme kt = t;
+            kt.card = kit::Alpha(t.accentText, 0.18f);
+            kt.subtext = kit::AccentSubtext(t);
+            kit::KeyHints(c, kt, D2D1::Point2F(right - hw, at.top), at.bottom - at.top, hints);
+        }
         return;
     }
-    const float titleW = std::min(c.TextWidth(r.title, 14), (right - textL) * (r.detail.empty() ? 1.f : 0.55f));
-    c.Text(r.title, D2D1::RectF(textL, at.top, textL + titleW + 1, at.bottom), r.kind == Kind::Enhance ? 12.5f : 14.f, r.kind == Kind::Enhance ? sub : ink);
+    const float titleW = std::min(c.TextWidth(r.title, design::kTypeBody), (right - textL) * (r.detail.empty() ? 1.f : 0.55f));
+    c.Text(r.title, D2D1::RectF(textL, at.top, textL + titleW + 1, at.bottom), r.kind == Kind::Enhance ? design::kTypeFootnote : design::kTypeBody,
+           r.kind == Kind::Enhance ? sub : ink);
     if (!r.detail.empty()) // the folder it is in, after a dash, as macOS writes it
-        c.Text(L"— " + r.detail, D2D1::RectF(textL + titleW + 8, at.top, right, at.bottom), 12.5f, sub);
+        c.Text(L"— " + r.detail, D2D1::RectF(textL + titleW + 8, at.top, right, at.bottom), design::kTypeBody, sub);
     else if (r.kind == Kind::Setting)
-        c.Text(Tr(L"System Settings"), D2D1::RectF(textL + titleW + 8, at.top, right, at.bottom), 12.5f, sub, DWRITE_FONT_WEIGHT_NORMAL, 2);
+        c.Text(Tr(L"System Settings"), D2D1::RectF(textL + titleW + 8, at.top, right, at.bottom), design::kTypeBody, sub, DWRITE_FONT_WEIGHT_NORMAL, 2);
 }
 
 void Spotlight::PaintIcon(Canvas& c, const Theme& t, const Result& r, D2D1_RECT_F at)
@@ -1020,7 +1012,7 @@ void Spotlight::PaintIcon(Canvas& c, const Theme& t, const Result& r, D2D1_RECT_
         else if (IconImage image = catalog_.Icon(r.app.id, iconPx_); !image.Empty())
             c.Image(key, image, at);
         else
-            c.Fill(at, 6, Alpha(t.hover, 1.4f));
+            kit::IconPlaceholder(c, t, at);
         return;
     }
     const int px = std::max(16, iconPx_);
@@ -1035,14 +1027,14 @@ void Spotlight::PaintIcon(Canvas& c, const Theme& t, const Result& r, D2D1_RECT_
                 c.Image(key, it->second.image, at);
                 return;
             }
-            c.Glyph(r.kind == Kind::Folder ? L"\uE8B7" : L"\uE8A5", at, 17, t.subtext);
+            c.Icon(r.kind == Kind::Folder ? Icon::Folder : Icon::File, at, kIconMd, t.subtext);
             return;
         }
         surface_.ForgetImage(L"spf|" + r.path + L"|" + std::to_wstring(it->second.px));
         fileIcons_.erase(it);
     }
     WantIcon(r.path);
-    c.Glyph(r.kind == Kind::Folder ? L"\uE8B7" : L"\uE8A5", at, 17, t.subtext); // Folder, Document
+    c.Icon(r.kind == Kind::Folder ? Icon::Folder : Icon::File, at, kIconMd, t.subtext);
 }
 
 // ---- File icons ----
@@ -1198,10 +1190,18 @@ void Spotlight::OnMouseMove(POINT pt)
         scopeHover_ = scope;
         surface_.Invalidate();
     }
+    if (const bool clr = OnClear(pt); clr != clearHover_) {
+        clearHover_ = clr;
+        surface_.Invalidate();
+    }
 }
 
 void Spotlight::OnMouseDown(POINT pt)
 {
+    if (OnClear(pt)) {
+        SetQuery({});
+        return;
+    }
     if (const int scope = ScopeAt(pt); scope >= 0) {
         SetScope(Scope(scope + 1));
         return;
@@ -1257,10 +1257,11 @@ bool Spotlight::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
             return true;
         scopeHover_ = -1;
         revealHover_ = false;
-        if (hover_ != -1 || headerActionHover_ != -1 || scrollHover_) {
+        if (hover_ != -1 || headerActionHover_ != -1 || scrollHover_ || clearHover_) {
             hover_ = -1;
             headerActionHover_ = -1;
             scrollHover_ = false;
+            clearHover_ = false;
             surface_.Invalidate();
         }
         return true;

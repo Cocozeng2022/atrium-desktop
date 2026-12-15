@@ -273,7 +273,7 @@ void Launchpad::Press(POINT pt)
         if (!insideEdit)
             FinishInlineEdit(true);
     }
-    searchFocused_ = inlineEdit_ == InlineEdit::None && pressed_ == kSearch;
+    searchFocused_ = inlineEdit_ == InlineEdit::None && (pressed_ == kSearch || pressed_ == kSearchClear);
     surface_.Invalidate();
 }
 
@@ -342,7 +342,11 @@ void Launchpad::Release(POINT pt)
     const int at = HitAt(pt);
     if (was >= 0 && at == was)
         Launch(was);
-    else if (was == kFolderTitle && at == kFolderTitle && IsCustomFolder(openFolder_))
+    else if (was == kSearchClear && at == kSearchClear) {
+        query_.clear();
+        composition_.clear();
+        Filter();
+    } else if (was == kFolderTitle && at == kFolderTitle && IsCustomFolder(openFolder_))
         StartFolderNaming();
     else if (was == kCatAdd && at == kCatAdd)
         StartCategoryEdit(InlineEdit::NewCategory, {});

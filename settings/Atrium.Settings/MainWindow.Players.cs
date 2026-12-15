@@ -27,51 +27,66 @@ public sealed partial class MainWindow
     private StackPanel BuildPlayers()
     {
         var res = Application.Current.Resources;
-        var rows = new StackPanel { Padding = new Thickness(0, 4, 0, 4) };
+        var rows = new StackPanel();
         foreach (var (name, note, programs, icon, ids) in KnownPlayers)
         {
-            var vm = new SourceVm(this, name, note, "\uE8D6", programs, s => PlayerShown(s, ids), (s, on) => ShowPlayer(s, ids, on)) { Bundled = icon };
+            bool divider = rows.Children.Count > 0;
+            var vm = new SourceVm(this, name, note, Icon.Music, programs, s => PlayerShown(s, ids), (s, on) => ShowPlayer(s, ids, on)) { Bundled = icon };
             var sw = new ToggleSwitch { Style = (Style)res["SwitchStyle"], IsOn = vm.IsOn, VerticalAlignment = VerticalAlignment.Center };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(sw, vm.Title);
             sw.Toggled += (_, _) => { if (!_loading) vm.IsOn = sw.IsOn; };
             _players.Add((vm, sw));
-            rows.Children.Add(PlayerRow(vm, sw));
+            rows.Children.Add(PlayerRow(vm, sw, divider));
             _ = LoadRowIconAsync(vm);
         }
-        var title = new TextBlock { Text = Loc.T("Players"), Style = (Style)res["SectionStyle"], Margin = new Thickness(4, 0, 0, 6) };
+        var title = new TextBlock { Text = Loc.T("Players"), Style = (Style)res["SectionStyle"], Margin = new Thickness(4, 0, 0, 8) };
         var limits = LimitNote(
             Loc.T("Limited by each player's interface:\nNetEase Cloud Music's progress can't be dragged, QQ Music's tracks can't be liked, Spotify's can be neither liked nor shown with lyrics, and Apple Music's progress can't be dragged, nor its tracks liked or shown with lyrics."));
         var group = new Border { Style = (Style)res["GroupStyle"], Child = rows };
-        return new StackPanel { Margin = new Thickness(0, 14, 0, 0), Children = { title, limits, group } };
+        return new StackPanel { Margin = new Thickness(0, 16, 0, 0), Children = { title, limits, group } };
     }
 
     // A grey line between a section's title and its rows: what an app's own interface keeps Atrium from doing.
     private static TextBlock LimitNote(string text) =>
-        new() { Text = text, Style = (Style)Application.Current.Resources["FootnoteStyle"], Margin = new Thickness(4, 0, 0, 10) };
+        new() { Text = text, Style = (Style)Application.Current.Resources["FootnoteStyle"], Margin = new Thickness(4, 0, 0, 8) };
 
     // A row as the sources' (MainWindow.xaml, SourcesList): the icon (assets/apps), the name, the switch.
-    private static Grid PlayerRow(SourceVm vm, ToggleSwitch sw)
+    private static Grid PlayerRow(SourceVm vm, ToggleSwitch sw, bool divider)
     {
         var row = new Grid
         {
-            Padding = new Thickness(14, 8, 14, 8),
-            ColumnSpacing = 14,
-            MinHeight = 60,
+            Padding = new Thickness(16, 0, 16, 0),
+            ColumnSpacing = 12,
+            MinHeight = Design.RowL,
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
         ToolTipService.SetToolTip(row, vm.Note);
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var glyph = new FontIcon { Glyph = vm.Glyph, FontSize = 20, Foreground = Tokens.Brush("InkSecondaryBrush") };
-        var image = new Image { Width = 36, Height = 36 };
+        if (divider)
+        {
+            var line = new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Height = 1,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 0, -16, 0),
+                Fill = Tokens.Brush("SeparatorBrush"),
+            };
+            Grid.SetColumn(line, 1);
+            Grid.SetColumnSpan(line, 2);
+            row.Children.Add(line);
+        }
+        var fallback = new IconView { Icon = vm.FallbackIcon, Size = IconSize.Lg, Foreground = Tokens.Brush("InkSecondaryBrush") };
+        var image = new Image { Width = 32, Height = 32 };
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(AppRowVm.Icon)) return;
             image.Source = vm.Icon;
-            glyph.Visibility = vm.FallbackVisibility;
+            fallback.Visibility = vm.FallbackVisibility;
         };
-        var icon = new Grid { Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center, Children = { glyph, image } };
+        var icon = new Grid { Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center, Children = { fallback, image } };
         var name = new TextBlock
         {
             Text = vm.Title,

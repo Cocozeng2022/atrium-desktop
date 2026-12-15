@@ -326,34 +326,31 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void BuildTintSwatches()
     {
+        const double Size = Design.ControlSwatchSize, Ring = Design.ControlSwatchRing;
+        var style = (Style)Application.Current.Resources["SwatchButtonStyle"];
         foreach (var (name, rgb) in TintChoices)
         {
             var ring = new Microsoft.UI.Xaml.Shapes.Ellipse
             {
-                Width = 24,
-                Height = 24,
+                Width = Ring,
+                Height = Ring,
                 Stroke = Tokens.Brush("AccentBrush"),
-                StrokeThickness = 2,
+                StrokeThickness = Design.ControlSwatchRingStroke,
                 Opacity = 0,
                 OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(160) }
             };
             var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
             {
-                Width = 18,
-                Height = 18,
+                Width = Size,
+                Height = Size,
                 Fill = new SolidColorBrush(TintColor(rgb)),
                 Stroke = Tokens.Brush("CardStrokeBrush"),
                 StrokeThickness = 1,
             };
             var button = new Button
             {
-                Content = new Grid { Width = 24, Height = 24, Children = { dot, ring } },
-                Style = (Style)Application.Current.Resources["IconButtonStyle"],
-                MinWidth = 0,
-                MinHeight = 0,
-                Width = 26,
-                Height = 26,
-                CornerRadius = new CornerRadius(13),
+                Content = new Grid { Width = Ring, Height = Ring, Children = { dot, ring } },
+                Style = style,
             };
             AutomationProperties.SetName(button, Loc.F("Tint {0}", Loc.T(name)));
             ToolTipService.SetToolTip(button, Loc.T(name));
@@ -378,10 +375,17 @@ public sealed partial class MainWindow : Window, IDisposable
     private void ShowTint()
     {
         uint tint = MaterialView.Tint;
-        var c = TintColor(tint);
-        TintSwatch.Fill = new SolidColorBrush(c);
+        bool isPreset = false;
+        foreach (var (rgb, _, ring) in _tintButtons)
+        {
+            bool match = rgb == tint;
+            ring.Opacity = match ? 1 : 0;
+            isPreset |= match;
+        }
+        TintSwatch.Fill = isPreset ? Tokens.Brush("FillBrush") : new SolidColorBrush(TintColor(tint));
+        TintPlusIcon.Visibility = isPreset ? Visibility.Visible : Visibility.Collapsed;
+        TintCustomRing.Opacity = isPreset ? 0 : 1;
         TintHex.Text = "#" + tint.ToString("X6", System.Globalization.CultureInfo.InvariantCulture);
-        foreach (var (rgb, _, ring) in _tintButtons) ring.Opacity = rgb == tint ? 1 : 0;
     }
 
     // ---- Controls <-> settings ----
@@ -456,7 +460,7 @@ public sealed partial class MainWindow : Window, IDisposable
         MainSystem.Load(CurrentSettings);
         MainAbout.Load(CurrentSettings);
         (CurrentSettings.StatusStyle == "icons" ? StatusIcons : StatusRing).IsChecked = true;
-        (CurrentSettings.ControlButtonSize <= 60 ? ButtonSmall : CurrentSettings.ControlButtonSize >= 70 ? ButtonLarge : ButtonMedium).IsChecked = true;
+        (CurrentSettings.ControlButtonSize <= 56 ? ButtonSmall : CurrentSettings.ControlButtonSize >= 72 ? ButtonLarge : ButtonMedium).IsChecked = true;
         (CurrentSettings.AutoHide switch { "never" => HideNever, "always" => HideAlways, _ => HideFullscreen }).IsChecked = true;
         BarDodgeSwitch.IsOn = CurrentSettings.BarDodge;
         BarDodgeSwitch.Visibility = CurrentSettings.AutoHide != "always" ? Visibility.Visible : Visibility.Collapsed;
@@ -544,7 +548,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private void UpdateClockOptions()
     {
         ClockSecondsSwitch.IsEnabled = CurrentSettings.ShowClock;
-        ClockSecondsSwitch.Opacity = CurrentSettings.ShowClock ? 1 : 0.45;
+        ClockSecondsSwitch.Opacity = CurrentSettings.ShowClock ? 1 : Design.ControlDisabledContent;
     }
 
     private void OnBarContentToggled(object sender, RoutedEventArgs e) => Set(s =>
@@ -591,7 +595,7 @@ public sealed partial class MainWindow : Window, IDisposable
     // The early rise only means something while the glass rises with the wave at all.
     private void UpdateRiseNearDependent()
     {
-        RiseNearSwitch.Opacity = CurrentSettings.HoverRise ? 1 : 0.45;
+        RiseNearSwitch.Opacity = CurrentSettings.HoverRise ? 1 : Design.ControlDisabledContent;
         RiseNearSwitch.IsHitTestVisible = CurrentSettings.HoverRise;
     }
 
@@ -616,7 +620,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         foreach (var part in new FrameworkElement[] { DockContent, DockLayout, SideNotify })
         {
-            part.Opacity = CurrentSettings.Bar ? 1 : 0.45;
+            part.Opacity = CurrentSettings.Bar ? 1 : Design.ControlDisabledContent;
             part.IsHitTestVisible = CurrentSettings.Bar;
         }
     }
@@ -695,7 +699,7 @@ public sealed partial class MainWindow : Window, IDisposable
         RevertButton.IsEnabled = canEdit; SaveButton.IsEnabled = canEdit && !_session.HasPinOverflow;
         _flashId++;
         DirtyText.Text = Loc.T("Unsaved");
-        DirtyDot.Fill = new SolidColorBrush(Color.FromArgb(255, 0xFF, 0x9F, 0x0A));
+        DirtyDot.Fill = Tokens.Brush("OrangeBrush");
         RevertButton.Visibility = SaveButton.Visibility = Visibility.Visible;
         ShowSaveBar(dirty);
     }
@@ -711,7 +715,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         int id = ++_flashId;
         DirtyText.Text = Loc.T("Saved");
-        DirtyDot.Fill = new SolidColorBrush(Color.FromArgb(255, 0x30, 0xD1, 0x58));
+        DirtyDot.Fill = Tokens.Brush("GreenBrush");
         RevertButton.Visibility = SaveButton.Visibility = Visibility.Collapsed;
         ShowSaveBar(true);
         await Task.Delay(1600);

@@ -7,6 +7,7 @@
 
 #include "motion.h"
 #include "shell/lunar.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 
 #include <algorithm>
@@ -59,7 +60,7 @@ private:
     };
     void Paint(Canvas& c);
     void PaintMonth(Canvas& c, const Theme& t, D2D1_RECT_F card);
-    void PaintNavButton(Canvas& c, const Theme& t, const std::wstring& id, D2D1_RECT_F b, const std::wstring& glyph, const std::wstring& label);
+    void PaintNavButton(Canvas& c, const Theme& t, const std::wstring& id, D2D1_RECT_F b, std::optional<Icon> icon, const std::wstring& label);
     void PaintMonthHeader(Canvas& c, const Theme& t, D2D1_RECT_F card, const SYSTEMTIME& now);
     void PaintDayCell(Canvas& c, const Theme& t, const SYSTEMTIME& now, size_t index, D2D1_RECT_F cell);
     void PaintMonthGrid(Canvas& c, const Theme& t, D2D1_RECT_F card, const SYSTEMTIME& now);
@@ -70,7 +71,6 @@ private:
     void Activate(const std::wstring& id);
     void ShowMonth(int y, int m, int direction);
     void Place();
-    float Hover(Canvas& c, const std::wstring& id, bool on);
     D2D1_SIZE_F Size() const;
     Surface surface_;
     ChineseCalendar lunar_;
@@ -84,7 +84,7 @@ private:
     RECT anchor_{}, bar_{};
     float radius_ = 30, barH_ = 60;
     ULONGLONG lastClosed_ = 0;
-    std::map<std::wstring, motion::Follow> hoverAnim_;
+    kit::States states_;
     double monthMs_ = 0;
     int monthDir_ = 0;
 };

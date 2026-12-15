@@ -87,7 +87,7 @@ public sealed partial class MainWindow
             tag => CurrentSettings.LaunchpadMaterial = tag);
         _lpLayout = Segments("launchpadlayout", [("Windowed", "window"), ("Full-screen", "fullscreen")],
             tag => CurrentSettings.LaunchpadLayout = tag);
-        _lpShortcut = Segments("launchpadshortcut", [("Alt+`", "alt+backquote"), ("Alt+L", "alt+l"), ("Off", "off")],
+        _lpShortcut = ShortcutSegments("launchpadshortcut", [("Alt+`", "alt+backquote"), ("Alt+L", "alt+l"), ("Off", "off")],
             tag => CurrentSettings.LaunchpadShortcut = tag);
         _lpSide = Side("Launchpad", _lpSwitch, _launchpadSwitch, _lpHideLabelsSwitch, Row("Keyboard shortcut", _lpShortcut), Row("Display mode", _lpLayout),
             Row("Material", _lpMaterial));
@@ -99,20 +99,22 @@ public sealed partial class MainWindow
         // Each page reads the settings as it shows (they may have changed elsewhere since).
         _npSide.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => { if (_npSide.Visibility == Visibility.Visible) LoadExtras(); });
         _stSide.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => { if (_stSide.Visibility == Visibility.Visible) LoadExtras(); });
-        AddNavItem(NowPlayingPage, "", "Now Playing", "12");
-        AddNavItem(StacksPage, "", "File Stacks", "10"); // the bar's order: the stack sits left of the tray
+        AddNavItem(NowPlayingPage, Icon.Music, "Now Playing", "12");
+        AddNavItem(StacksPage, Icon.Folder, "File Stacks", "10"); // the bar's order: the stack sits left of the tray
         _lpSide.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => { if (_lpSide.Visibility == Visibility.Visible) LoadExtras(); });
         // Launchpad and Spotlight live under Modules, after Stage Manager.
-        AddNavItem(LaunchpadPage, "\uF0E2", "Launchpad", "5");
+        AddNavItem(LaunchpadPage, Icon.LayoutGrid, "Launchpad", "5");
         _spSide.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => { if (_spSide.Visibility == Visibility.Visible) LoadExtras(); });
-        AddNavItem(SpotlightPage, "\uE721", "Spotlight", "17");
+        AddNavItem(SpotlightPage, Icon.Search, "Spotlight", "17");
     }
+
+    private IconView? _spEnhancedIcon;
 
     private StackPanel BuildSpotlightSide()
     {
         _spSwitch = Toggle("Spotlight", "Spotlight",
             "A field of glass near the top of the screen: type to find apps, Windows' settings and tools, and files.", (s, on) => s.Spotlight = on);
-        _spShortcut = Segments("spotlightshortcut", [("Alt+Space", "alt+space"), ("Ctrl+Space", "ctrl+space"), ("Off", "off")],
+        _spShortcut = ShortcutSegments("spotlightshortcut", [("Alt+Space", "alt+space"), ("Ctrl+Space", "ctrl+space"), ("Off", "off")],
             tag => CurrentSettings.SpotlightShortcut = tag);
         // Not a setting: the service is there or not, and the switch says which.
         _spEnhancedSwitch = new ToggleTile
@@ -124,19 +126,43 @@ public sealed partial class MainWindow
                 Loc.T("Finds files and folders on every local drive by name, as fast as you type. Turning it on asks for administrator permission once, to install a small background service that reads the drives' file tables. Off, Spotlight searches your own folders."),
         };
         _spEnhancedSwitch.Toggled += OnEnhancedSearchToggled;
-        // Kept off the page (no line under the switch); the handlers still write their progress to it.
+        // CONTROLS.md inline hint: 16-box icon + Footnote text under the switch.
+        _spEnhancedIcon = new IconView
+        {
+            Icon = Icon.InfoCircle,
+            Size = IconSize.Sm,
+            Foreground = Tokens.Brush("InkSecondaryBrush"),
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 1, 0, 0),
+        };
         _spEnhancedState = new TextBlock
         {
             Style = (Style)Application.Current.Resources["FootnoteStyle"],
+            Foreground = Tokens.Brush("InkSecondaryBrush"),
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, -4, 0, 4),
         };
-        _spEnhancedUpdate = new Button { Content = Loc.T("Update the search service"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 6) };
+        var enhancedHint = new Grid { ColumnSpacing = Design.SpaceS, Margin = new Thickness(4, -4, 4, 4) };
+        enhancedHint.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        enhancedHint.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(_spEnhancedState, 1);
+        enhancedHint.Children.Add(_spEnhancedIcon);
+        enhancedHint.Children.Add(_spEnhancedState);
+        _spEnhancedUpdate = new Button { Content = Loc.T("Update the search service"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8) };
         _spEnhancedUpdate.Click += OnEnhancedSearchUpdate;
         // the menu bar's magnifier is on the menu bar's page
         _spTaskbarSwitch = Toggle("Show on the taskbar", "Show on the taskbar", "", (s, on) => s.ShowSpotlight = on);
         _spMenuBarSwitch = MenuBarToggle("spotlight");
-        return Side("Spotlight", _spSwitch, _spTaskbarSwitch, _spMenuBarSwitch, Row("Keyboard shortcut", _spShortcut), _spEnhancedSwitch, _spEnhancedUpdate);
+        return Side("Spotlight", _spSwitch, _spTaskbarSwitch, _spMenuBarSwitch,
+            Row("Keyboard shortcut", _spShortcut), _spEnhancedSwitch, enhancedHint, _spEnhancedUpdate);
+    }
+
+    private void SetEnhancedHint(string text, bool error = false)
+    {
+        if (_spEnhancedState == null) return;
+        _spEnhancedState.Text = text;
+        var brush = Tokens.Brush(error ? "RedBrush" : "InkSecondaryBrush");
+        _spEnhancedState.Foreground = brush;
+        _spEnhancedIcon?.Foreground = brush;
     }
 
     // The switch and its line from the service manager.
@@ -148,14 +174,15 @@ public sealed partial class MainWindow
         _loading = true;
         _spEnhancedSwitch.IsOn = state != EnhancedSearch.State.Missing;
         _loading = was;
-        _spEnhancedState.Text = Loc.T(state switch
+        string msg = Loc.T(state switch
         {
             EnhancedSearch.State.Running => "On: every local drive is searched.",
             EnhancedSearch.State.Stopped => "Installed, but the service is not running.",
             _ => "Off: Spotlight searches your own folders.",
         });
         bool outdated = EnhancedSearch.Outdated();
-        if (outdated) _spEnhancedState.Text = Loc.T("A newer search service came with this Atrium.");
+        if (outdated) msg = Loc.T("A newer search service came with this Atrium.");
+        SetEnhancedHint(msg);
         _spEnhancedUpdate?.Visibility = outdated ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -164,7 +191,7 @@ public sealed partial class MainWindow
         if (_spEnhancedBusy || _spEnhancedState == null || _spEnhancedUpdate == null) return;
         _spEnhancedBusy = true;
         _spEnhancedUpdate.IsEnabled = false;
-        _spEnhancedState.Text = Loc.T("Updating the search service…");
+        SetEnhancedHint(Loc.T("Updating the search service…"));
         string? error;
         try { error = await EnhancedSearch.SetAsync(true); } // --install upgrades in place, keeping the index
         catch (Exception ex) { error = ex.Message; }
@@ -172,7 +199,7 @@ public sealed partial class MainWindow
         if (_session.Closed) return;
         _spEnhancedUpdate.IsEnabled = true;
         ShowEnhancedSearch();
-        if (error != null) _spEnhancedState.Text = error;
+        if (error != null) SetEnhancedHint(error, error: true);
     }
 
     private async void OnEnhancedSearchToggled(object sender, RoutedEventArgs e)
@@ -181,7 +208,7 @@ public sealed partial class MainWindow
         bool install = _spEnhancedSwitch.IsOn;
         _spEnhancedBusy = true;
         _spEnhancedSwitch.IsEnabled = false;
-        _spEnhancedState.Text = Loc.T(install ? "Installing the search service…" : "Removing the search service…");
+        SetEnhancedHint(Loc.T(install ? "Installing the search service…" : "Removing the search service…"));
         string? error;
         try { error = await EnhancedSearch.SetAsync(install); }
         catch (Exception ex) { error = ex.Message; }
@@ -189,7 +216,7 @@ public sealed partial class MainWindow
         if (_session.Closed) return;
         _spEnhancedSwitch.IsEnabled = true;
         ShowEnhancedSearch();
-        if (error != null) _spEnhancedState.Text = error;
+        if (error != null) SetEnhancedHint(error, error: true);
     }
 
     // A page's picture: a stage the size of the other bar pages', its scene drawn on the canvas.
@@ -199,8 +226,8 @@ public sealed partial class MainWindow
         var stage = new Border
         {
             Height = 520,
-            CornerRadius = new CornerRadius(28),
-            Background = new SolidColorBrush(Color.FromArgb(0xFF, 0xCB, 0xD3, 0xDD)),
+            CornerRadius = new CornerRadius(24),
+            Background = new SolidColorBrush(PanelInk.FromArgb(Design.ColorStagePlaceholder)),
             Child = new Grid
             {
                 Children =
@@ -208,24 +235,24 @@ public sealed partial class MainWindow
                     canvas,
                     new Border
                     {
-                        CornerRadius = new CornerRadius(28), BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(24), BorderThickness = new Thickness(1),
                         BorderBrush = new SolidColorBrush(Color.FromArgb(0x1F, 0, 0, 0)), IsHitTestVisible = false,
                     },
                 },
             },
         };
         stage.SizeChanged += OnModuleStageSizeChanged;
-        return (new StackPanel { Visibility = Visibility.Collapsed, Spacing = 10, Children = { stage } }, stage, canvas);
+        return (new StackPanel { Visibility = Visibility.Collapsed, Spacing = 8, Children = { stage } }, stage, canvas);
     }
 
     // Among the features in the navigation, after the item tagged `after`.
-    private void AddNavItem(int page, string glyph, string text, string after)
+    private void AddNavItem(int page, Icon icon, string text, string after)
     {
         string localized = Loc.T(text);
         var item = new ListViewItem
         {
             Tag = page.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            Content = new NavLabel { Glyph = glyph, Text = localized },
+            Content = new NavLabel { Icon = icon, Text = localized },
         };
         AutomationProperties.SetName(item, localized);
         int index = Nav.Items.IndexOf(Nav.Items.OfType<ListViewItem>().FirstOrDefault(i => i.Tag as string == after));
@@ -317,6 +344,38 @@ public sealed partial class MainWindow
             Changed();
         };
         return tile;
+    }
+
+    private SegmentTrack ShortcutSegments(string group, (string Label, string Tag)[] items, Action<string> set)
+    {
+        var track = new SegmentTrack();
+        var keyStyle = (Style)Application.Current.Resources["KeycapStyle"];
+        var keyText = (Style)Application.Current.Resources["KeycapTextStyle"];
+        foreach (var (label, tag) in items)
+        {
+            object content;
+            if (label.Contains('+'))
+            {
+                var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Design.SpaceXs, VerticalAlignment = VerticalAlignment.Center };
+                foreach (string part in label.Split('+'))
+                    keys.Children.Add(new Border { Style = keyStyle, Child = new TextBlock { Text = part, Style = keyText } });
+                content = keys;
+            }
+            else
+            {
+                content = Loc.T(label);
+            }
+            var button = new RadioButton { GroupName = group, Content = content, Tag = tag, Style = (Style)Application.Current.Resources["SegmentStyle"] };
+            AutomationProperties.SetName(button, label.Contains('+') ? label : Loc.T(label));
+            button.Checked += (_, _) =>
+            {
+                if (_loading) return;
+                set(tag);
+                Changed();
+            };
+            track.Children.Add(button);
+        }
+        return track;
     }
 
     private SegmentTrack Segments(string group, (string Label, string Tag)[] items, Action<string> set)
@@ -519,9 +578,9 @@ public sealed partial class MainWindow
         return name.Length > 0 ? name : (trimmed.Length > 0 ? trimmed : path);
     }
 
-    internal void SetStackItemIcon(string path, bool isFile, Image picture, TextBlock glyph)
+    internal void SetStackItemIcon(string path, bool isFile, Image picture, IconView glyph)
     {
-        glyph.Text = isFile ? "\U0001F4C4" : "\U0001F4C1";
+        glyph.Icon = isFile ? Icon.File : Icon.Folder;
         if (!isFile || path.Length == 0)
         {
             picture.Tag = null;
@@ -542,7 +601,7 @@ public sealed partial class MainWindow
         _ = LoadStackFileIconAsync(path, picture, glyph);
     }
 
-    private async Task LoadStackFileIconAsync(string path, Image picture, TextBlock glyph)
+    private async Task LoadStackFileIconAsync(string path, Image picture, IconView glyph)
     {
         if (!_stackIconCache.TryGetValue(path, out var source))
         {

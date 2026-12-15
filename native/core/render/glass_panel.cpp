@@ -1,4 +1,5 @@
 #include "glass_panel.h"
+#include "design_tokens.h"
 
 #include <algorithm>
 #include <map>
@@ -141,7 +142,7 @@ PanelTone PanelToneFor(uint32_t userTint, double transparency)
         t.tint = userTint;
     } else {
         t.light = SystemLight();
-        t.tint = t.light ? 0xF7F7FA : 0x1D1E23;
+        t.tint = (t.light ? design::kColorSolid.light : design::kColorSolid.dark) & 0x00FFFFFFu;
     }
     return t;
 }

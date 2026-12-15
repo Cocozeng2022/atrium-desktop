@@ -317,14 +317,14 @@ public sealed partial class MainWindow
             var chip = new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(235, 255, 255, 255)),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(7, 2, 7, 3),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(8, 2, 8, 4),
                 Child = new TextBlock
                 {
                     Text = text,
                     FontSize = 11,
                     FontFamily = (FontFamily)Application.Current.Resources["EmphasisFont"],
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 22, 24, 29)),
+                    Foreground = new SolidColorBrush(PanelInk.FromArgb(Design.ColorInk.Light)),
                 },
                 IsHitTestVisible = false,
             };

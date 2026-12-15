@@ -723,7 +723,7 @@ void Settings::Clamp()
     NormalizeFolderStacks(folderStacks, 32, true);
     NormalizeFolderStacks(folderStackFiles, 32, false);
     NormalizeControlRows(controlRows);
-    controlButtonSize = std::clamp(controlButtonSize, 56, 70);
+    controlButtonSize = std::clamp(controlButtonSize, 56, 72);
     NormalizeMenuBar(menuBarStyle, menuBarItems, menuBarApps);
     if (pins && pins->size() > 64)
         pins->resize(64);
@@ -789,7 +789,7 @@ bool Settings::FromJson(const std::wstring& text, const Settings& base, Settings
     if (o.HasKey(L"controlButtonSize") && o.GetNamedValue(L"controlButtonSize").ValueType() == json::JsonValueType::Number) {
         const double raw = o.GetNamedNumber(L"controlButtonSize");
         if (raw == raw)
-            s.controlButtonSize = static_cast<int>(std::lround(std::clamp(raw, 56.0, 70.0)));
+            s.controlButtonSize = static_cast<int>(std::lround(std::clamp(raw, 56.0, 72.0)));
     }
     // The rows; before them, a list of modules two to a row (controlModules), read into rows.
     if (o.HasKey(L"controlRows")) {

@@ -1,0 +1,12 @@
+<!-- Atrium: a ring and a solid dot, as the record symbol stands; filled even-odd (the ring 2 wide, as the stroke). -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="currentColor"
+  class="icon icon-tabler icons-tabler-filled icon-tabler-record"
+>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0zM6.5 12a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0z" />
+</svg>

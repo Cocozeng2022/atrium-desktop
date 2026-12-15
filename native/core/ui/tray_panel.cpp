@@ -1,13 +1,14 @@
 #include "ui/tray_panel.h"
+#include "design_tokens.h"
 
 #include "clock.h"
 #include "localization.h"
 #include "log.h"
 #include "motion.h"
+#include "render/ui_font.h"
 #include "shell/keyboard_hook.h"
 #include "shell/task_rules.h"
 
-#include <commctrl.h>
 #include <shellscalingapi.h>
 #include <windowsx.h>
 
@@ -22,12 +23,11 @@ namespace atrium {
 namespace {
 
 constexpr float kCell = 40, kIcon = 20, kAir = (kCell - kIcon) / 2;
-constexpr float kSplit = 14, kFooterH = 24;
+constexpr float kSplit = design::kSpaceM, kFooterH = design::kControlButtonHeightSmall;
 constexpr double kStageMs = 240, kStaggerMs = 14, kRippleMs = 520;
 constexpr UINT_PTR kRefreshTimer = 0x5452415A, kTipTimer = 0x5A15, kHoverTimer = 0x5A17, kClickTimer = 0x5A11;
 constexpr UINT kHoverMs = 50;
 
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
 bool In(const D2D1_RECT_F& r, float x, float y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 
 std::optional<size_t> FindTargetIndex(const std::vector<TrayIcon>& icons, const tray::TargetKey& key)
@@ -64,9 +64,14 @@ std::optional<size_t> TrayPanel::IconIndex(std::wstring_view id)
 
 TrayPanel::TrayPanel(HINSTANCE instance, TrayModel& model) : surface_(instance, L"Atrium Tray", true), model_(model)
 {
+    DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(dwrite_.put()));
     surface_.paint = [this](Canvas& c) { Paint(c); };
     surface_.message = [this](UINT m, WPARAM w, LPARAM l, LRESULT& r) { return Message(m, w, l, r); };
     surface_.onDismiss = [this] { Close(); };
+    tip_ = std::make_unique<Surface>(instance, L"Atrium Tray Tooltip", false, 6.f, false, true);
+    tip_->SetGlassless(true);
+    tip_->SetRadius(design::kControlTooltipHeight / 2);
+    tip_->paint = [this](Canvas& c) { kit::Tooltip(c, Theme::For(tipLight_), D2D1::RectF(0, 0, tipSize_.width, tipSize_.height), tipText_); };
     wchar_t privacy[8] = {};
     private_ = GetEnvironmentVariableW(L"ATRIUM_PRIVACY", privacy, 8) && privacy[0] == L'1';
 }
@@ -77,6 +82,8 @@ TrayPanel::~TrayPanel()
         KeyboardHook::Instance().RemoveMouseDownWatcher(mouseWatcherToken_);
         mouseWatcherToken_ = 0;
     }
+    HideTip();
+    tip_.reset();
     EndPopupSession();
     StopMenuFollow();
 }
@@ -120,7 +127,7 @@ void TrayPanel::Open(RECT anchor, RECT bar, HWND previous)
     EndPopupSession();
     previous_ = previous, anchor_ = anchor, bar_ = bar;
     icons_ = model_.Icons(), columns_ = 0, columns_ = Cols();
-    hover_.clear(), pressed_.clear(), hoverAnim_.clear(), openedMs_ = ClockMs();
+    hover_.clear(), pressed_.clear(), states_.Clear(), openedMs_ = ClockMs();
     model_.Refresh();
     model_.SetHostPlaces(anchor);
     SetTimer(surface_.Hwnd(), kRefreshTimer, 1500, nullptr);
@@ -197,7 +204,7 @@ void TrayPanel::Refresh()
     if (hadTip) {
         if (const auto newTipIdx = tipTarget ? FindTargetIndex(icons_, *tipTarget) : std::nullopt) {
             tipFor_ = L"icon:" + std::to_wstring(*newTipIdx);
-            if (tipFor_ == hover_ && tip_ && IsWindowVisible(tip_))
+            if (tipFor_ == hover_ && tip_ && tip_->Visible())
                 ShowTip();
         } else
             HideTip();
@@ -211,8 +218,7 @@ void TrayPanel::ArmTip()
     if (!idx || *idx >= icons_.size() || private_ || icons_[*idx].appTooltip || icons_[*idx].tip.empty())
         return;
     tipFor_ = hover_;
-    UINT delay = tip_ ? UINT(SendMessageW(tip_, TTM_GETDELAYTIME, TTDT_INITIAL, 0)) : 500;
-    SetTimer(surface_.Hwnd(), kTipTimer, delay ? delay : 500, nullptr);
+    SetTimer(surface_.Hwnd(), kTipTimer, UINT(design::kControlTooltipDelay), nullptr);
 }
 
 RECT TrayPanel::CellScreenRect(size_t i) const
@@ -226,53 +232,56 @@ RECT TrayPanel::CellScreenRect(size_t i) const
 void TrayPanel::ShowTip()
 {
     const std::optional<size_t> idx = IconIndex(tipFor_);
-    if (tipFor_ != hover_ || !idx || *idx >= icons_.size() || !surface_.Visible())
+    if (!tip_ || tipFor_ != hover_ || !idx || *idx >= icons_.size() || !surface_.Visible())
         return;
     const size_t i = *idx;
     const RECT win = surface_.Rect(), cellPx = CellScreenRect(i);
     const float s = surface_.Scale();
     const D2D1_RECT_F cell = CellRect(i);
-    const std::wstring& text = icons_[i].tip;
-    if (tip_ && IsWindowVisible(tip_) && text == tipText_ && EqualRect(&cellPx, &tipCell_))
+    std::wstring text;
+    for (wchar_t ch : icons_[i].tip)
+        if (ch != L'\r')
+            text.push_back(ch);
+    while (!text.empty() && (text.back() == L'\n' || text.back() == L' '))
+        text.pop_back();
+    if (text.empty())
         return;
-    TTTOOLINFOW ti{sizeof(ti), TTF_TRACK | TTF_ABSOLUTE, surface_.Hwnd(), 1};
-    if (!tip_) {
-        INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_WIN95_CLASSES};
-        InitCommonControlsEx(&icc);
-        tip_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP, CW_USEDEFAULT,
-                               CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, surface_.Hwnd(), nullptr, nullptr, nullptr);
-        if (!tip_)
-            return;
-        ti.lpszText = const_cast<wchar_t*>(L"");
-        SendMessageW(tip_, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti));
+    if (tip_->Visible() && text == tipText_ && EqualRect(&cellPx, &tipCell_))
+        return;
+    constexpr float kMaxW = 320.f, kPadX = design::kControlTooltipPadX, kPadY = design::kSpaceXs, kMinH = design::kControlTooltipHeight;
+    float wDip = 120.f, hDip = kMinH;
+    winrt::com_ptr<IDWriteTextFormat> fmt;
+    winrt::com_ptr<IDWriteTextLayout> layout;
+    if (dwrite_ && SUCCEEDED(UiTextFormat(dwrite_.get(), design::kTypeFootnote * s, DWRITE_FONT_WEIGHT_NORMAL, fmt.put()))) {
+        fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+        if (SUCCEEDED(UiTextLayout(dwrite_.get(), text, fmt.get(), (kMaxW - 2 * kPadX) * s, 10000 * s, layout.put()))) {
+            DWRITE_TEXT_METRICS tm{};
+            if (SUCCEEDED(layout->GetMetrics(&tm))) {
+                wDip = std::clamp(std::ceil(tm.widthIncludingTrailingWhitespace / s) + 2 * kPadX, 40.f, kMaxW);
+                hDip = std::max(kMinH, std::ceil(tm.height / s) + 2 * kPadY);
+            }
+        }
     }
-    ti.lpszText = const_cast<wchar_t*>(text.c_str());
-    SendMessageW(tip_, TTM_SETMAXTIPWIDTH, 0, LPARAM(400 * s));
-    SendMessageW(tip_, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&ti));
-    if (!IsWindowVisible(tip_)) {
-        SendMessageW(tip_, TTM_TRACKPOSITION, 0, MAKELPARAM(win.left, win.top));
-        SendMessageW(tip_, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&ti));
-    }
-    const LRESULT size = SendMessageW(tip_, TTM_GETBUBBLESIZE, 0, reinterpret_cast<LPARAM>(&ti));
-    const int w = LOWORD(size), h = HIWORD(size);
-    POINT at{win.left + LONG((cell.left + cell.right) / 2 * s) - w / 2, win.top + LONG(cell.top * s) - h - LONG(4 * s)};
+    tipSize_ = D2D1::SizeF(wDip, hDip);
+    const int w = std::max(1, int(std::lround(wDip * s))), h = std::max(1, int(std::lround(hDip * s)));
+    const int gap = int(std::lround(design::kControlTooltipGap * s));
+    POINT at{win.left + LONG((cell.left + cell.right) / 2 * s) - w / 2, win.top + LONG(cell.top * s) - h - gap};
     MONITORINFO mi{sizeof(mi)};
     if (GetMonitorInfoW(MonitorFromWindow(surface_.Hwnd(), MONITOR_DEFAULTTONEAREST), &mi)) {
         at.x = std::clamp(at.x, mi.rcWork.left, std::max(mi.rcWork.left, mi.rcWork.right - w));
         if (at.y < mi.rcWork.top)
-            at.y = win.top + LONG(cell.bottom * s) + LONG(4 * s);
+            at.y = win.top + LONG(cell.bottom * s) + gap;
     }
-    SendMessageW(tip_, TTM_TRACKPOSITION, 0, MAKELPARAM(at.x, at.y));
-    tipText_ = text, tipCell_ = cellPx;
+    tipText_ = std::move(text), tipCell_ = cellPx;
+    tip_->Show(RECT{at.x, at.y, at.x + w, at.y + h}, false, POINT{at.x + w / 2, at.y + h}, false, true);
+    tip_->Invalidate();
 }
 
 void TrayPanel::HideTip()
 {
     KillTimer(surface_.Hwnd(), kTipTimer), tipFor_.clear(), tipText_.clear(), tipCell_ = {};
-    if (!tip_)
-        return;
-    TTTOOLINFOW ti{sizeof(ti), 0, surface_.Hwnd(), 1};
-    SendMessageW(tip_, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&ti));
+    if (tip_ && tip_->Visible())
+        tip_->Hide(false);
 }
 
 void TrayPanel::HoverAt(POINT pt)
@@ -349,15 +358,6 @@ bool TrayPanel::HasAttention(const TrayIcon& icon) const
     return !icon.exe.empty() && std::ranges::find(attention_, icon.exe) != attention_.end();
 }
 
-float TrayPanel::Hover(Canvas& c, const std::wstring& id, bool on)
-{
-    auto& f = hoverAnim_[id];
-    float v = f.Step(on, c.now);
-    if (f.moving)
-        c.Continue();
-    return v;
-}
-
 void TrayPanel::PaintIconCell(Canvas& c, size_t i, float plateR, int iconPx, std::unordered_map<std::wstring, uint64_t>& frame)
 {
     const Theme& t = c.theme;
@@ -368,20 +368,17 @@ void TrayPanel::PaintIconCell(Canvas& c, size_t i, float plateR, int iconPx, std
     if (e < 1)
         c.Continue();
     c.BeginGroup(e, 1, (cell.left + cell.right) / 2, (cell.top + cell.bottom) / 2, 0, 6 * (1 - e));
-    const float hv = Hover(c, id, hover_ == id);
+    const kit::State s = states_.Of(c, id, hover_ == id, pressed_ == id);
     const D2D1_RECT_F plate = D2D1::RectF(cell.left + 2, cell.top + 2, cell.right - 2, cell.bottom - 2);
-    if (hv > 0.001f)
-        c.Fill(plate, plateR, Alpha(t.hover, hv));
-    if (pressed_ == id)
-        c.Fill(plate, plateR, t.press);
+    if (s.hover > 0.001f || s.press > 0.001f)
+        c.Fill(plate, plateR, kit::Plate(t, s));
     if (rippleId_ == id && c.now - rippleMs_ < kRippleMs) {
-        c.Ripple(plate, plateR, rippleX_, rippleY_, float((c.now - rippleMs_) / kRippleMs),
-                 t.light ? D2D1::ColorF(1, 1, 1, 0.6f) : D2D1::ColorF(1, 1, 1, 0.22f));
+        c.Ripple(plate, plateR, rippleX_, rippleY_, float((c.now - rippleMs_) / kRippleMs), kit::RippleColor(t));
         c.Continue();
     }
     const float cx = (cell.left + cell.right) / 2, cy = (cell.top + cell.bottom) / 2;
     const D2D1_RECT_F ir = D2D1::RectF(cx - kIcon / 2, cy - kIcon / 2, cx + kIcon / 2, cy + kIcon / 2);
-    c.BeginGroup(1, pressed_ == id ? 0.9f : 1 + 0.1f * hv, cx, cy);
+    c.BeginGroup(1, s.press > 0.01f ? kit::PressScale(s.press) : 1 + 0.1f * s.hover, cx, cy);
     if (icon.image) {
         const float dark = icon.inked ? c.DarkAt(ir) : 0.f, inked = !icon.inked ? 0.f : icon.inkedOnLight ? dark : 1 - dark;
         wchar_t key[64];
@@ -397,13 +394,12 @@ void TrayPanel::PaintIconCell(Canvas& c, size_t i, float plateR, int iconPx, std
         }
     } else {
         const std::wstring title = TrayModel::Title(icon.tip);
-        c.Fill(ir, kIcon / 2, Alpha(t.hover, 1.4f));
-        c.Text(title.empty() ? L"?" : title.substr(0, 1), ir, 10, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        kit::IconPlaceholder(c, t, ir, std::nullopt, title.empty() ? L"?" : title);
     }
     c.EndGroup(), c.EndGroup();
     if (HasAttention(icon)) {
         const float pulse = 0.72f + 0.28f * float(std::sin((c.now - openedMs_) * 0.006));
-        c.Fill(D2D1::RectF(ir.right - 3, ir.top - 3, ir.right + 4, ir.top + 4), 3.5f, D2D1::ColorF(0.96f, 0.22f, 0.25f, pulse));
+        kit::BadgeDot(c, t, ir, kit::BadgeTone::Red, pulse);
         c.Continue();
     }
     hits_.push_back({cell, id});
@@ -420,11 +416,11 @@ void TrayPanel::PaintFooter(Canvas& c, float w, float footTop, float divider)
     if (label.empty())
         label = icons_.empty() ? Tr(L"Tray") : TrFormat(L"%d icons", int(icons_.size()));
     const std::wstring sys = Tr(L"System tray");
-    const D2D1_RECT_F b = D2D1::RectF(w - m - (c.TextWidth(sys, 11.5f) + 20), footTop, w - m, footTop + kFooterH);
-    c.Text(label, D2D1::RectF(m, footTop, b.left - 10, footTop + kFooterH), 12, hover_.starts_with(L"icon:") ? t.text : t.subtext);
-    const float hv = Hover(c, L"system", hover_ == L"system");
-    c.Fill(b, (b.bottom - b.top) / 2, Alpha(pressed_ == L"system" ? t.press : t.hover, 0.45f + 0.55f * hv));
-    c.Text(sys, b, 11.5f, t.text, DWRITE_FONT_WEIGHT_NORMAL, 1);
+    const float bw = kit::ButtonWidth(c, sys, std::nullopt, true, kit::Style::Tinted);
+    const D2D1_RECT_F b = D2D1::RectF(w - m - bw, footTop, w - m, footTop + kFooterH);
+    c.Text(label, D2D1::RectF(m, footTop, b.left - 10, footTop + kFooterH), design::kTypeFootnote, hover_.starts_with(L"icon:") ? t.text : t.subtext);
+    const kit::State bs = states_.Of(c, L"system", hover_ == L"system", pressed_ == L"system");
+    kit::Button(c, t, b, sys, std::nullopt, kit::Style::Tinted, bs);
     hits_.push_back({b, L"system"});
 }
 
@@ -436,9 +432,13 @@ void TrayPanel::Paint(Canvas& c)
     hits_.clear();
     if (c.panel)
         c.Fill(D2D1::RectF(0, 0, w, h), radius_, t.panel);
+    tipLight_ = t.light;
     if (icons_.empty()) {
-        const std::wstring msg = !model_.Loaded() ? Tr(L"Reading…") : model_.Available() ? Tr(L"No tray icons") : Tr(L"The system tray is unavailable");
-        c.Text(msg, D2D1::RectF(m, gridTop, w - m, gridTop + kCell), 12.5f, t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        const D2D1_RECT_F box = D2D1::RectF(m, gridTop, w - m, gridTop + kCell);
+        if (!model_.Loaded())
+            kit::ActivityLabel(c, t, box, Tr(L"Reading…"), openedMs_);
+        else
+            kit::EmptyState(c, t, box, {std::nullopt, model_.Available() ? Tr(L"No tray icons") : Tr(L"The system tray is unavailable")});
     }
     const float plateR = std::clamp(radius_ - m - 2, 6.f, 12.f);
     const int iconPx = int(std::lround(kIcon * c.scale));

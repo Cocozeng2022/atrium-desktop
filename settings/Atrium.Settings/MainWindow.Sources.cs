@@ -13,7 +13,7 @@ namespace Atrium.Settings;
 public abstract partial class AppRowVm : INotifyPropertyChanged
 {
     public string Title { get; set { field = value; Raise(nameof(Title)); } } = "";
-    public string Glyph { get; protected init; } = "\uecaa";
+    public Atrium.Settings.Icon FallbackIcon { get; protected init; } = Atrium.Settings.Icon.AppWindow;
     public ImageSource? Icon
     {
         get; set
@@ -24,6 +24,7 @@ public abstract partial class AppRowVm : INotifyPropertyChanged
         }
     }
     public Visibility FallbackVisibility => Icon == null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DividerVisibility { get; set { if (field != value) { field = value; Raise(nameof(DividerVisibility)); } } } = Visibility.Collapsed;
     internal string IconSource { get; set; } = ""; // a parsing name for ShellIcons; empty: found from Programs, else the glyph
     internal string Bundled { get; init; } = ""; // an icon of Assets\Apps (assets/apps), shown whether or not the app is installed
     internal string[] Programs { get; init; } = []; // program file names to look for
@@ -42,13 +43,14 @@ public sealed partial class SourceVm : AppRowVm
     private readonly Action<BarSettings, bool> _set;
     private readonly MainWindow _owner;
 
-    internal SourceVm(MainWindow owner, string title, string note, string glyph, string[] programs, Func<BarSettings, bool> get, Action<BarSettings, bool> set)
+    internal SourceVm(MainWindow owner, string title, string note, Atrium.Settings.Icon fallbackIcon,
+        string[] programs, Func<BarSettings, bool> get, Action<BarSettings, bool> set)
     {
         _owner = owner;
         Title = Loc.T(title);
         string resolvedNote = string.IsNullOrWhiteSpace(note) ? "" : Loc.T(note);
         Note = string.IsNullOrWhiteSpace(resolvedNote) ? null : resolvedNote;
-        Glyph = glyph;
+        FallbackIcon = fallbackIcon;
         Programs = programs;
         _get = get;
         _set = set;
@@ -163,7 +165,7 @@ public sealed partial class MainWindow
         NotifyRows.Children.Insert(0, _notifyDurationTile);
         _sources.Add(new SourceVm(this, "WeChat",
             "Reads WeChat's chat list while its window is open or minimized; closed to the tray, a card only says there is a new message. Muted chats are ignored.",
-            "\ue8bd", ["Weixin.exe", "WeChat.exe"], s => s.NotifyWeChat, (s, v) => s.NotifyWeChat = v)
+            Icon.Message, ["Weixin.exe", "WeChat.exe"], s => s.NotifyWeChat, (s, v) => s.NotifyWeChat = v)
         {
             Bundled = "wechat",
             OptionTitle = Loc.T("Block Official Accounts"),
@@ -178,20 +180,21 @@ public sealed partial class MainWindow
             Option2Set = (s, v) => s.WeChatReadDb = v,
         });
         _sources.Add(new SourceVm(this, "QQ", "QQ's Windows notifications; when it flashes for a message without one, a card says there is a new message.",
-            "\ue8bd", ["QQ.exe"], s => s.NotifyQQ, (s, v) => s.NotifyQQ = v)
+            Icon.Message, ["QQ.exe"], s => s.NotifyQQ, (s, v) => s.NotifyQQ = v)
         { Bundled = "qq" });
         _sources.Add(new SourceVm(this, "Feishu",
             "Reads the text of Feishu's popups; when it flashes for a message without one, a card says there is a new message.",
-            "\ue8bd", ["Feishu.exe", "Lark.exe"], s => s.NotifyFeishu, (s, v) => s.NotifyFeishu = v)
+            Icon.Message, ["Feishu.exe", "Lark.exe"], s => s.NotifyFeishu, (s, v) => s.NotifyFeishu = v)
         { Bundled = "feishu" });
         _sources.Add(new SourceVm(this, "WeCom", "When WeCom flashes for a new message, a card says so.",
-            "\ue8bd", ["WXWork.exe", "WeCom.exe", "WXWorkLocal.exe", "WXWorkLocalPro.exe"], s => s.NotifyWeCom, (s, v) => s.NotifyWeCom = v)
+            Icon.Message, ["WXWork.exe", "WeCom.exe", "WXWorkLocal.exe", "WXWorkLocalPro.exe"], s => s.NotifyWeCom, (s, v) => s.NotifyWeCom = v)
         { Bundled = "wecom" });
         _sources.Add(new SourceVm(this, "DingTalk", "When DingTalk flashes for a new message, a card says so.",
-            "\ue8bd", ["DingTalk.exe"], s => s.NotifyDingTalk, (s, v) => s.NotifyDingTalk = v)
+            Icon.Message, ["DingTalk.exe"], s => s.NotifyDingTalk, (s, v) => s.NotifyDingTalk = v)
         { Bundled = "dingtalk" });
         _sources.Add(new SourceVm(this, "Other apps", "Apps that send Windows notifications. Allow notification access in Windows privacy settings.",
-            "\uea8f", [], s => s.NotifyListener, (s, v) => s.NotifyListener = v));
+            Icon.Bell, [], s => s.NotifyListener, (s, v) => s.NotifyListener = v));
+        for (int i = 0; i < _sources.Count; i++) _sources[i].DividerVisibility = i > 0 ? Visibility.Visible : Visibility.Collapsed;
         SourcesList.ItemsSource = _sources;
         SourcesLimit.Text = Loc.T(
             "Limited by what WeChat lets other apps read: chat names and text are read only after WeChat's window has been opened once (until then a card only says there is a new message), and only from the chats near the top of its list.");
@@ -240,6 +243,7 @@ public sealed partial class MainWindow
 
     private void RefreshExcluded()
     {
+        for (int i = 0; i < _excluded.Count; i++) _excluded[i].DividerVisibility = i > 0 ? Visibility.Visible : Visibility.Collapsed;
         bool empty = _excluded.Count == 0;
         ExcludedEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         ExcludedList.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
@@ -307,15 +311,32 @@ public sealed partial class MainWindow
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             row.Children.Add(image);
             row.Children.Add(new TextBlock { Text = game.Title, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
-            var box = new CheckBox { IsChecked = true, Content = row, Padding = new Thickness(10, 4, 0, 4) };
+            var box = new CheckBox { IsChecked = true, Content = row, Padding = new Thickness(8, 4, 0, 4) };
             list.Children.Add(box);
             rows.Add((box, game));
             if (game.Icon.Length > 0) _ = SetIconAsync(image, game.Icon);
         }
+        UIElement emptyView = new StackPanel
+        {
+            Padding = new Thickness(Design.ControlEmptyPad),
+            Spacing = Design.ControlEmptyGap,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Children =
+            {
+                new IconView
+                {
+                    Icon = Icon.AppWindow,
+                    Size = IconSize.Xl,
+                    Foreground = Tokens.Brush("InkTertiaryBrush"),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                },
+                new TextBlock { Text = Loc.T("No games found"), Style = (Style)Application.Current.Resources["EmptyTitleStyle"] },
+            },
+        };
         var dialog = new ContentDialog
         {
-            Title = Loc.T(found.Count > 0 ? "Games found" : "No games found"),
-            Content = found.Count > 0 ? new ScrollViewer { Content = list, MaxHeight = 420 } : null,
+            Title = Loc.T(found.Count > 0 ? "Games found" : "Find games…"),
+            Content = found.Count > 0 ? new ScrollViewer { Content = list, MaxHeight = 420 } : emptyView,
             PrimaryButtonText = found.Count > 0 ? Loc.T("Exclude selected") : "",
             CloseButtonText = Loc.T(found.Count > 0 ? "Cancel" : "OK"),
             DefaultButton = found.Count > 0 ? ContentDialogButton.Primary : ContentDialogButton.Close,

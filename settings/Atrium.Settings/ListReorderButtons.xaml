@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Atrium.Settings.ListReorderButtons"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Atrium.Settings">
+
+    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button x:Name="UpButton" Style="{StaticResource IconButtonStyle}" Click="OnMoveUp"
+                Tag="up" ToolTipService.ToolTip="Move up">
+            <local:IconView Icon="ChevronUp" Size="Sm" />
+        </Button>
+        <Button x:Name="DownButton" Style="{StaticResource IconButtonStyle}" Click="OnMoveDown"
+                Tag="down" ToolTipService.ToolTip="Move down">
+            <local:IconView Icon="ChevronDown" Size="Sm" />
+        </Button>
+        <Button x:Name="RemoveButton" Style="{StaticResource IconButtonStyle}" Click="OnRemove"
+                Tag="remove" ToolTipService.ToolTip="Remove">
+            <local:IconView Icon="X" Size="Sm" />
+        </Button>
+    </StackPanel>
+</UserControl>

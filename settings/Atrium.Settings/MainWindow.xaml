@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Atrium.Settings"
     Title="Atrium Settings">
-    <!-- Three columns (DESIGN.md §8): the sidebar on the window's material; the workspace (live preview,
+    <!-- Three columns (DESIGN.md §17): the sidebar on the window's material; the workspace (live preview,
          the page's main choices) scrolling on its own; the inspector (the page's other parameters) on the right,
          scrolling on its own. A narrow window folds the inspector under the workspace (OnContentSizeChanged). -->
     <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden">
@@ -20,15 +20,15 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="144" /></Grid.ColumnDefinitions>
                 <Grid x:Name="AppTitleBar" Background="Transparent">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="256" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="22,0,0,0" VerticalAlignment="Center">
-                        <Image x:Name="TitleLogo" Width="26" Height="26" />
-                        <TextBlock Text="Atrium" FontFamily="{StaticResource TitleFont}" FontSize="16" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="24,0,0,0" VerticalAlignment="Center">
+                        <Image x:Name="TitleLogo" Width="24" Height="24" />
+                        <TextBlock Text="Atrium" FontFamily="{StaticResource TitleFont}" FontSize="15" VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>
                 <!-- Outside the draggable element, so both actions receive normal pointer input. -->
                 <Border x:Name="SaveBar" Grid.Column="1" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Ellipse x:Name="DirtyDot" Width="6" Height="6" VerticalAlignment="Center" Fill="#FFFF9F0A" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Ellipse x:Name="DirtyDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{StaticResource OrangeBrush}" />
                         <TextBlock x:Name="DirtyText" Text="Unsaved" FontSize="13" VerticalAlignment="Center" />
                         <Button x:Name="RevertButton" Content="Revert" AutomationProperties.Name="Revert changes" Click="OnRevert" IsEnabled="False" />
                         <Button x:Name="SaveButton" Content="Save" Click="OnSave" IsEnabled="False" Style="{StaticResource PrimaryButtonStyle}" />
@@ -41,46 +41,16 @@
              list keeps clear (MainWindow.xaml.cs); the mask grows with the footer. -->
         <Grid Grid.Row="1" Padding="12,16,12,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-            <Border x:Name="SettingsSearchChrome" Margin="0,0,12,12" CornerRadius="16" MinHeight="34"
-                    Background="{ThemeResource CardBrush}" local:ContinuousCorners.Paint="{ThemeResource CardBrush}"
-                    BorderBrush="{ThemeResource CardStrokeBrush}" local:ContinuousCorners.Edge="{ThemeResource CardStrokeBrush}"
-                    BorderThickness="1" local:ContinuousCorners.Enabled="True">
-                <Grid ColumnSpacing="0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <FontIcon Glyph="&#xE721;" FontSize="13" Margin="12,0,0,0"
-                              Foreground="{ThemeResource InkSecondaryBrush}" VerticalAlignment="Center" IsHitTestVisible="False" />
-                    <TextBox x:Name="SettingsSearch" Grid.Column="1" FontSize="13.5" MinHeight="32" Padding="8,6,8,6"
-                             Background="Transparent" BorderBrush="Transparent" BorderThickness="0" CornerRadius="16"
-                             VerticalContentAlignment="Center"
-                             ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                             TextChanged="OnSettingsSearchChanged" KeyDown="OnSettingsSearchKeyDown">
-                        <TextBox.Resources>
-                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="Transparent" />
-                            <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
-                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                        </TextBox.Resources>
-                    </TextBox>
-                </Grid>
-            </Border>
+            <TextBox x:Name="SettingsSearch" Style="{StaticResource SearchFieldStyle}" Margin="0,0,12,12"
+                     TextChanged="OnSettingsSearchChanged" KeyDown="OnSettingsSearchKeyDown" />
             <Grid x:Name="NavHost" Grid.Row="1">
                 <ScrollViewer x:Name="SettingsSearchScroll" Visibility="Collapsed" Padding="0,0,12,72"
                               HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                               VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="2">
                         <StackPanel x:Name="SettingsSearchList" Spacing="2" />
-                        <TextBlock x:Name="SettingsSearchEmpty" Style="{StaticResource RowNoteStyle}"
-                                   HorizontalAlignment="Center" Margin="8,18" Visibility="Collapsed" />
+                        <TextBlock x:Name="SettingsSearchEmpty" Style="{StaticResource EmptyNoteStyle}"
+                                   Margin="16,24" Visibility="Collapsed" />
                     </StackPanel>
                 </ScrollViewer>
                 <ListView x:Name="Nav" SelectionMode="Single" SelectionChanged="OnNavChanged" Padding="0,0,12,0"
@@ -88,33 +58,33 @@
                     <!-- Sections: the glass and its shape; the bar's features in the bar's order, left to right (Launchpad,
                          Spotlight, File Stacks and Now Playing are added by MainWindow.Extras.cs); the modules; the rest. -->
                     <ListViewItem Style="{StaticResource NavHeaderStyle}" Padding="12,2,12,4"><TextBlock Text="Appearance" /></ListViewItem>
-                    <ListViewItem Tag="0" AutomationProperties.Name="Material"><local:NavLabel Glyph="&#xE790;" Text="Material" /></ListViewItem>
-                    <ListViewItem Tag="1" AutomationProperties.Name="Shape"><local:NavLabel Glyph="&#xE7C9;" Text="Shape" /></ListViewItem>
+                    <ListViewItem Tag="0" AutomationProperties.Name="Material"><local:NavLabel Icon="Palette" Text="Material" /></ListViewItem>
+                    <ListViewItem Tag="1" AutomationProperties.Name="Shape"><local:NavLabel Icon="BorderRadius" Text="Shape" /></ListViewItem>
                     <ListViewItem Style="{StaticResource NavHeaderStyle}"><TextBlock Text="Features" /></ListViewItem>
-                    <ListViewItem Tag="10" AutomationProperties.Name="Start menu"><local:NavLabel Glyph="&#xE8FC;" Text="Start menu" /></ListViewItem>
-                    <ListViewItem Tag="11" AutomationProperties.Name="Tray"><local:NavLabel Glyph="&#xE70E;" Text="Tray" /></ListViewItem>
-                    <ListViewItem Tag="14" AutomationProperties.Name="Input method"><local:NavLabel Glyph="&#xE765;" Text="Input method" /></ListViewItem>
-                    <ListViewItem Tag="12" AutomationProperties.Name="Status bar"><local:NavLabel Glyph="&#xE701;" Text="Status bar" /></ListViewItem>
-                    <ListViewItem Tag="13" AutomationProperties.Name="Time"><local:NavLabel Glyph="&#xE823;" Text="Time" /></ListViewItem>
-                    <ListViewItem Tag="3" AutomationProperties.Name="Notifications"><local:NavLabel Glyph="&#xEA8F;" Text="Notifications" /></ListViewItem>
+                    <ListViewItem Tag="10" AutomationProperties.Name="Start menu"><local:NavLabel Icon="LayoutGrid" Text="Start menu" /></ListViewItem>
+                    <ListViewItem Tag="11" AutomationProperties.Name="Tray"><local:NavLabel Icon="ChevronUp" Text="Tray" /></ListViewItem>
+                    <ListViewItem Tag="14" AutomationProperties.Name="Input method"><local:NavLabel Icon="Keyboard" Text="Input method" /></ListViewItem>
+                    <ListViewItem Tag="12" AutomationProperties.Name="Status bar"><local:NavLabel Icon="Gauge" Text="Status bar" /></ListViewItem>
+                    <ListViewItem Tag="13" AutomationProperties.Name="Time"><local:NavLabel Icon="Clock" Text="Time" /></ListViewItem>
+                    <ListViewItem Tag="3" AutomationProperties.Name="Notifications"><local:NavLabel Icon="Bell" Text="Notifications" /></ListViewItem>
                     <ListViewItem Style="{StaticResource NavHeaderStyle}"><TextBlock Text="Modules" /></ListViewItem>
-                    <ListViewItem Tag="2" AutomationProperties.Name="Taskbar"><local:NavLabel Glyph="&#xE718;" Text="Taskbar" /></ListViewItem>
-                    <ListViewItem Tag="18" AutomationProperties.Name="Menu bar"><local:NavLabel Glyph="&#xE8A0;" Text="Menu bar" /></ListViewItem>
-                    <ListViewItem Tag="4" AutomationProperties.Name="Widgets"><local:NavLabel Glyph="&#xE8A9;" Text="Widgets" /></ListViewItem>
-                    <ListViewItem Tag="5" AutomationProperties.Name="Stage Manager"><local:NavLabel Glyph="&#xE7C4;" Text="Stage Manager" /></ListViewItem>
+                    <ListViewItem Tag="2" AutomationProperties.Name="Taskbar"><local:NavLabel Icon="LayoutBottombar" Text="Taskbar" /></ListViewItem>
+                    <ListViewItem Tag="18" AutomationProperties.Name="Menu bar"><local:NavLabel Icon="LayoutNavbar" Text="Menu bar" /></ListViewItem>
+                    <ListViewItem Tag="4" AutomationProperties.Name="Widgets"><local:NavLabel Icon="LayoutDashboard" Text="Widgets" /></ListViewItem>
+                    <ListViewItem Tag="5" AutomationProperties.Name="Stage Manager"><local:NavLabel Icon="WindowStack" Text="Stage Manager" /></ListViewItem>
                     <ListViewItem Style="{StaticResource NavHeaderStyle}"><TextBlock Text="General" /></ListViewItem>
-                    <ListViewItem Tag="6" AutomationProperties.Name="Displays"><local:NavLabel Glyph="&#xE7F4;" Text="Displays" /></ListViewItem>
-                    <ListViewItem Tag="7" AutomationProperties.Name="System"><local:NavLabel Glyph="&#xE770;" Text="System" /></ListViewItem>
-                    <ListViewItem Tag="8" AutomationProperties.Name="Design language" Margin="0,18,0,2">
-                        <local:NavLabel Glyph="&#xE8D2;" Text="Design language" />
+                    <ListViewItem Tag="6" AutomationProperties.Name="Displays"><local:NavLabel Icon="DeviceDesktop" Text="Displays" /></ListViewItem>
+                    <ListViewItem Tag="7" AutomationProperties.Name="System"><local:NavLabel Icon="DeviceLaptop" Text="System" /></ListViewItem>
+                    <ListViewItem Tag="8" AutomationProperties.Name="Design language" Margin="0,16,0,2">
+                        <local:NavLabel Icon="Typography" Text="Design language" />
                     </ListViewItem>
-                    <ListViewItem Tag="9" AutomationProperties.Name="About"><local:NavLabel Glyph="&#xE946;" Text="About" /></ListViewItem>
+                    <ListViewItem Tag="9" AutomationProperties.Name="About"><local:NavLabel Icon="InfoCircle" Text="About" /></ListViewItem>
                 </ListView>
             </Grid>
 
-            <StackPanel x:Name="SidebarFooter" Grid.Row="1" VerticalAlignment="Bottom" Spacing="4" Margin="10,0,18,18">
+            <StackPanel x:Name="SidebarFooter" Grid.Row="1" VerticalAlignment="Bottom" Spacing="4" Margin="8,0,16,16">
                 <Button x:Name="UpdateAvailableButton" Content="Update available" Visibility="Collapsed"
-                        HorizontalAlignment="Stretch" Margin="0,0,0,10"
+                        HorizontalAlignment="Stretch" Margin="0,0,0,8"
                         Style="{StaticResource PrimaryButtonStyle}" Click="OnOpenUpdate"
                         AutomationProperties.Name="Update available; view update" />
                 <Grid ColumnSpacing="8">
@@ -163,21 +133,23 @@
                                           Note="Turn off to give it a material of its own, starting from the global one." />
                     </StackPanel>
                     <!-- The live preview: the glass bar over the photo (material, shape, dock) -->
-                    <StackPanel x:Name="HeroBlock" Spacing="10">
-                        <Border x:Name="HeroFrame" Height="360" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnHeroSizeChanged">
+                    <StackPanel x:Name="HeroBlock" Spacing="8">
+                        <Border x:Name="HeroFrame" Height="360" CornerRadius="24"
+                                Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnHeroSizeChanged">
                             <Grid>
                                 <Canvas x:Name="HeroCanvas" />
                                 <Border x:Name="Loupe" Width="232" Height="148" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                        Margin="0,16,16,0" CornerRadius="16" BorderThickness="2" BorderBrush="#B3FFFFFF" Background="#FFCBD3DD">
+                                        Margin="0,16,16,0" CornerRadius="16" BorderThickness="2" BorderBrush="#B3FFFFFF"
+                                        Background="{StaticResource StagePlaceholderBrush}">
                                     <Grid>
                                         <Canvas x:Name="LoupeCanvas" />
-                                        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" CornerRadius="6" Padding="6,2,6,3"
+                                        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" CornerRadius="8" Padding="8,2,8,4"
                                                 Background="#80000000">
                                             <TextBlock x:Name="LoupeLabel" Text="5× magnifier" FontSize="11" Foreground="#E6FFFFFF" />
                                         </Border>
                                     </Grid>
                                 </Border>
-                                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                         <Grid ColumnSpacing="12">
@@ -196,7 +168,7 @@
                                 <RadioButton x:Name="BgWallpaper" GroupName="herobg" Content="My wallpaper" Tag="wallpaper"
                                              Style="{StaticResource SegmentStyle}" Checked="OnHeroBackgroundChecked" />
                             </local:SegmentTrack>
-                            <StackPanel x:Name="LoupeToggle" Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <StackPanel x:Name="LoupeToggle" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <TextBlock Text="Magnifier" Style="{StaticResource RowNoteStyle}" VerticalAlignment="Center" />
                                 <ToggleSwitch x:Name="LoupeSwitch" Style="{StaticResource SwitchStyle}" Toggled="OnLoupeToggled"
                                               AutomationProperties.Name="Magnifier" />
@@ -208,7 +180,7 @@
                     <StackPanel x:Name="MaterialStageHost" Visibility="Collapsed" />
 
                     <!-- ==== Material: presets and the basic three ==== -->
-                    <StackPanel x:Name="MainMaterial" Spacing="26">
+                    <StackPanel x:Name="MainMaterial" Spacing="24">
                         <StackPanel>
                             <TextBlock Text="Presets" Style="{StaticResource SectionStyle}" />
                             <Grid ColumnSpacing="12">
@@ -217,22 +189,22 @@
                                 </Grid.ColumnDefinitions>
                                 <RadioButton x:Name="PresetLiquid" GroupName="preset" Style="{StaticResource PresetTileStyle}" Tag="liquid"
                                              AutomationProperties.Name="Liquid glass" Checked="OnPresetChecked">
-                                    <StackPanel Spacing="10">
-                                        <Border x:Name="SwatchLiquid" Height="76" CornerRadius="14" Background="#FFCBD3DD" />
+                                    <StackPanel Spacing="8">
+                                        <Border x:Name="SwatchLiquid" Height="76" CornerRadius="16" Background="{StaticResource StagePlaceholderBrush}" />
                                         <TextBlock Text="Liquid glass" Style="{StaticResource RowTitleStyle}" Margin="4,0,4,2" />
                                     </StackPanel>
                                 </RadioButton>
                                 <RadioButton x:Name="PresetFrosted" Grid.Column="1" GroupName="preset" Style="{StaticResource PresetTileStyle}" Tag="frosted"
                                              AutomationProperties.Name="Frosted glass" Checked="OnPresetChecked">
-                                    <StackPanel Spacing="10">
-                                        <Border x:Name="SwatchFrosted" Height="76" CornerRadius="14" Background="#FFCBD3DD" />
+                                    <StackPanel Spacing="8">
+                                        <Border x:Name="SwatchFrosted" Height="76" CornerRadius="16" Background="{StaticResource StagePlaceholderBrush}" />
                                         <TextBlock Text="Frosted glass" Style="{StaticResource RowTitleStyle}" Margin="4,0,4,2" />
                                     </StackPanel>
                                 </RadioButton>
                                 <RadioButton x:Name="PresetCustom" Grid.Column="2" GroupName="preset" Style="{StaticResource PresetTileStyle}" Tag="custom"
                                              AutomationProperties.Name="Custom" Checked="OnPresetChecked">
-                                    <StackPanel Spacing="10">
-                                        <Border x:Name="SwatchCustom" Height="76" CornerRadius="14" Background="#FFCBD3DD" />
+                                    <StackPanel Spacing="8">
+                                        <Border x:Name="SwatchCustom" Height="76" CornerRadius="16" Background="{StaticResource StagePlaceholderBrush}" />
                                         <TextBlock Text="Custom" Style="{StaticResource RowTitleStyle}" Margin="4,0,4,2" />
                                     </StackPanel>
                                 </RadioButton>
@@ -248,17 +220,24 @@
                             <local:ResponsiveGrid x:Name="ClarityTiles" MinCellWidth="220" Gap="12" StretchLastRow="True">
                                 <!-- The tint, after the sliders (BuildRows puts them first) -->
                                 <Border x:Name="TintTile" Style="{StaticResource TileStyle}">
-                                    <Grid RowSpacing="10">
+                                    <Grid RowSpacing="8">
                                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                         <TextBlock Text="Tint" Style="{StaticResource RowTitleStyle}" />
-                                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="0" Margin="-3,0,-3,0">
+                                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="0" Margin="-4,0,-4,0">
                                             <StackPanel x:Name="TintSwatches" Orientation="Horizontal" />
-                                            <Button x:Name="TintButton" Style="{StaticResource IconButtonStyle}"
-                                                    MinWidth="0" MinHeight="0" Width="26" Height="26" CornerRadius="13"
+                                            <Button x:Name="TintButton" Style="{StaticResource SwatchButtonStyle}"
                                                     AutomationProperties.Name="Custom color" ToolTipService.ToolTip="Custom color">
-                                                <Grid Width="20" Height="20">
-                                                    <Ellipse x:Name="TintSwatch" Stroke="{ThemeResource CardStrokeBrush}" StrokeThickness="1" />
-                                                    <FontIcon Glyph="&#xE710;" FontSize="9" Foreground="{ThemeResource InkSecondaryBrush}" />
+                                                <Grid Width="32" Height="32">
+                                                    <Ellipse x:Name="TintSwatch" Width="24" Height="24"
+                                                             Stroke="{ThemeResource CardStrokeBrush}" StrokeThickness="1" />
+                                                    <local:IconView x:Name="TintPlusIcon" Icon="Plus" Size="Sm"
+                                                                    Foreground="{ThemeResource InkSecondaryBrush}" />
+                                                    <Ellipse x:Name="TintCustomRing" Width="32" Height="32"
+                                                             Stroke="{StaticResource AccentBrush}" StrokeThickness="2" Opacity="0">
+                                                        <Ellipse.OpacityTransition>
+                                                            <ScalarTransition Duration="0:0:0.16" />
+                                                        </Ellipse.OpacityTransition>
+                                                    </Ellipse>
                                                 </Grid>
                                                 <Button.Flyout>
                                                     <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterStyle="{StaticResource AtriumFlyoutStyle}">
@@ -287,7 +266,7 @@
                     <!-- ==== Shape: the geometry, read out ==== -->
                     <StackPanel x:Name="MainShape" Visibility="Collapsed">
                         <TextBlock Text="Geometry" Style="{StaticResource SectionStyle}" />
-                        <Border Style="{StaticResource TileStyle}" Padding="22,16,22,16">
+                        <Border Style="{StaticResource TileStyle}" Padding="24,16,24,16">
                             <local:ResponsiveGrid x:Name="ShapeReadout" MinCellWidth="120" Gap="12" />
                         </Border>
                     </StackPanel>
@@ -296,8 +275,9 @@
                     <local:DockPinsPage x:Name="MainDock" Visibility="Collapsed" />
 
                     <!-- ==== Notifications: the cards as they pop up ==== -->
-                    <StackPanel x:Name="MainNotify" Visibility="Collapsed" Spacing="10">
-                        <Border x:Name="NotifyStage" Height="340" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnNotifyStageSizeChanged">
+                    <StackPanel x:Name="MainNotify" Visibility="Collapsed" Spacing="8">
+                        <Border x:Name="NotifyStage" Height="340" CornerRadius="24"
+                                Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnNotifyStageSizeChanged">
                             <Grid>
                                 <Canvas x:Name="NotifyBar" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
                                 <Canvas x:Name="NotifyCards" HorizontalAlignment="Left" VerticalAlignment="Top">
@@ -307,18 +287,19 @@
                                             <Image x:Name="NotifyBackImage" Stretch="Fill" />
                                             <Canvas x:Name="NotifyBackText" Width="384" Height="86" IsHitTestVisible="False" Visibility="Collapsed">
                                                 <Border x:Name="NotifyBackIcon" Canvas.Left="16" Canvas.Top="25" Width="36" Height="36"
-                                                        CornerRadius="9" Background="#FFFF3B30">
-                                                    <FontIcon Glyph="&#xE787;" FontSize="17" Foreground="#FFFFFFFF"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        CornerRadius="8" Background="#FFFF3B30">
+                                                    <local:IconView Icon="Calendar" Size="Md" Foreground="#FFFFFFFF"
+                                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
-                                                <Ellipse x:Name="NotifyBackDot" Canvas.Left="64" Canvas.Top="21" Width="6" Height="6" Fill="#0A84FF" />
+                                                <Ellipse x:Name="NotifyBackDot" Canvas.Left="64" Canvas.Top="21" Width="6" Height="6"
+                                                         Fill="{StaticResource AccentBrush}" />
                                                 <TextBlock x:Name="NotifyBackApp" Text="Calendar" Canvas.Left="32" Canvas.Top="15" Width="182" FontSize="12"
                                                            FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
                                                            TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
                                                 <TextBlock x:Name="NotifyBackTime" Text="Just now" Canvas.Left="228" Canvas.Top="16" Width="114" FontSize="12"
                                                            FontFamily="{StaticResource EmphasisFont}" IsTextScaleFactorEnabled="False" TextAlignment="Right" />
                                                 <TextBlock x:Name="NotifyBackTitle" Text="Calendar reminder" Canvas.Left="75" Canvas.Top="14" Width="150"
-                                                           FontSize="14" FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
+                                                           FontSize="15" FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <TextBlock x:Name="NotifyBackBody" Canvas.Left="64" Canvas.Top="37" Width="302" FontSize="13"
                                                            FontFamily="{StaticResource TextFont}" IsTextScaleFactorEnabled="False" TextWrapping="Wrap"
@@ -331,17 +312,18 @@
                                             <Image x:Name="NotifyFrontImage" Stretch="Fill" />
                                             <Canvas x:Name="NotifyFrontText" Width="384" Height="86" IsHitTestVisible="False">
                                                 <Border x:Name="NotifyFrontIcon" Canvas.Left="16" Canvas.Top="25" Width="36" Height="36"
-                                                        CornerRadius="9" Background="#FF07C160">
-                                                    <FontIcon Glyph="&#xE8BD;" FontSize="17" Foreground="#FFFFFFFF"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        CornerRadius="8" Background="#FF07C160">
+                                                    <local:IconView Icon="Message" Size="Md" Foreground="#FFFFFFFF"
+                                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
-                                                <Ellipse x:Name="NotifyFrontDot" Canvas.Left="64" Canvas.Top="21" Width="6" Height="6" Fill="#0A84FF" />
+                                                <Ellipse x:Name="NotifyFrontDot" Canvas.Left="64" Canvas.Top="21" Width="6" Height="6"
+                                                         Fill="{StaticResource AccentBrush}" />
                                                 <TextBlock x:Name="NotifyFrontApp" Text="WeChat" Canvas.Left="32" Canvas.Top="15" Width="182" FontSize="12"
                                                            FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
                                                            TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
                                                 <TextBlock x:Name="NotifyFrontTime" Text="Just now" Canvas.Left="228" Canvas.Top="16" Width="114" FontSize="12"
                                                            FontFamily="{StaticResource EmphasisFont}" IsTextScaleFactorEnabled="False" TextAlignment="Right" />
-                                                <TextBlock x:Name="NotifyFrontTitle" Text="Lin Chen" Canvas.Left="75" Canvas.Top="14" Width="150" FontSize="14"
+                                                <TextBlock x:Name="NotifyFrontTitle" Text="Lin Chen" Canvas.Left="75" Canvas.Top="14" Width="150" FontSize="15"
                                                            FontFamily="{StaticResource TitleFont}" IsTextScaleFactorEnabled="False"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <TextBlock x:Name="NotifyFrontBody" Canvas.Left="64" Canvas.Top="37" Width="302" FontSize="13"
@@ -354,7 +336,7 @@
                                 <Canvas x:Name="NotifyBuoyPreview" HorizontalAlignment="Left" VerticalAlignment="Top"
                                         IsHitTestVisible="False" Visibility="Collapsed">
                                     <Canvas.Clip><RectangleGeometry x:Name="NotifyBuoyClip" /></Canvas.Clip>
-                                    <Border x:Name="NotifyBuoySeaBack" Height="22" CornerRadius="11,11,0,0">
+                                    <Border x:Name="NotifyBuoySeaBack" Height="22" CornerRadius="12,12,0,0">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
                                                 <GradientStop Color="#00E8F4FF" Offset="0" />
@@ -389,7 +371,7 @@
                                         </Border>
                                     </Border>
                                 </Canvas>
-                                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                         <Grid ColumnSpacing="12">
@@ -401,26 +383,29 @@
                             </StackPanel>
                         </Grid>
                         <!-- Where cards come from: the chat apps one by one, then every other app -->
-                        <StackPanel Margin="0,14,0,0">
-                            <TextBlock Text="Sources" Style="{StaticResource SectionStyle}" Margin="4,0,0,6" />
-                            <TextBlock x:Name="SourcesLimit" Style="{StaticResource FootnoteStyle}" Margin="4,0,0,10" />
+                        <StackPanel Margin="0,16,0,0">
+                            <TextBlock Text="Sources" Style="{StaticResource SectionStyle}" Margin="4,0,0,8" />
+                            <TextBlock x:Name="SourcesLimit" Style="{StaticResource FootnoteStyle}" Margin="4,0,0,8" />
                             <Border Style="{StaticResource GroupStyle}">
                                 <ListView x:Name="SourcesList" SelectionMode="None" IsItemClickEnabled="False"
-                                          ItemContainerStyle="{StaticResource PinItemStyle}" AutomationProperties.Name="Sources" Padding="0,4,0,4">
+                                          ItemContainerStyle="{StaticResource PinItemStyle}" AutomationProperties.Name="Sources">
                                     <ListView.ItemsPanel>
                                         <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                                     </ListView.ItemsPanel>
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="local:SourceVm">
-                                            <Grid Padding="14,8,14,8" ColumnSpacing="14" MinHeight="60" Background="Transparent"
+                                            <Grid Padding="16,0,16,0" ColumnSpacing="12" MinHeight="56" Background="Transparent"
                                                   ToolTipService.ToolTip="{x:Bind Note}">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
+                                                <Rectangle Grid.Column="1" Grid.ColumnSpan="2" Height="1" HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                                                           Margin="0,0,-16,0" Fill="{ThemeResource SeparatorBrush}"
+                                                           Visibility="{x:Bind DividerVisibility, Mode=OneWay}" />
                                                 <Grid Width="40" Height="40" VerticalAlignment="Center">
-                                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="20" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"
-                                                              Foreground="{ThemeResource InkSecondaryBrush}" />
-                                                    <Image Source="{x:Bind Icon, Mode=OneWay}" Width="36" Height="36" />
+                                                    <local:IconView Icon="{x:Bind FallbackIcon}" Size="Lg" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"
+                                                                    Foreground="{ThemeResource InkSecondaryBrush}" />
+                                                    <Image Source="{x:Bind Icon, Mode=OneWay}" Width="32" Height="32" />
                                                 </Grid>
                                                 <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Title, Mode=OneWay}"
                                                            Style="{StaticResource RowTitleStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
@@ -443,48 +428,53 @@
                     </StackPanel>
 
                     <!-- ==== The bar's parts: the start menu, the tray, the status entry, the time; a preview each ==== -->
-                    <StackPanel x:Name="MainStart" Visibility="Collapsed" Spacing="10">
-                        <Border x:Name="StartStage" Height="520" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnModuleStageSizeChanged">
+                    <StackPanel x:Name="MainStart" Visibility="Collapsed" Spacing="8">
+                        <Border x:Name="StartStage" Height="520" CornerRadius="24"
+                                Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnModuleStageSizeChanged">
                             <Grid>
                                 <Canvas x:Name="StartCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                     </StackPanel>
-                    <StackPanel x:Name="MainTray" Visibility="Collapsed" Spacing="10">
-                        <Border x:Name="TrayStage" Height="520" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnModuleStageSizeChanged">
+                    <StackPanel x:Name="MainTray" Visibility="Collapsed" Spacing="8">
+                        <Border x:Name="TrayStage" Height="520" CornerRadius="24"
+                                Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnModuleStageSizeChanged">
                             <Grid>
                                 <Canvas x:Name="TrayCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                     </StackPanel>
-                    <StackPanel x:Name="MainIme" Visibility="Collapsed" Spacing="10">
-                        <Border x:Name="ImeStage" Height="520" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnModuleStageSizeChanged">
+                    <StackPanel x:Name="MainIme" Visibility="Collapsed" Spacing="8">
+                        <Border x:Name="ImeStage" Height="520" CornerRadius="24"
+                                Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnModuleStageSizeChanged">
                             <Grid>
                                 <Canvas x:Name="ImeCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                     </StackPanel>
-                    <StackPanel x:Name="MainStatus" Visibility="Collapsed" Spacing="10">
-                        <Border x:Name="StatusStage" Height="520" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnModuleStageSizeChanged">
+                    <StackPanel x:Name="MainStatus" Visibility="Collapsed" Spacing="8">
+                        <Border x:Name="StatusStage" Height="520" CornerRadius="24"
+                                Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnModuleStageSizeChanged">
                             <Grid>
                                 <Canvas x:Name="StatusCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                         <!-- The control centre's optional modules in rows (controlRows): a layout for each row, a module for each place -->
                         <StackPanel Spacing="8" Margin="0,8,0,0">
                             <TextBlock Text="Control centre modules" Style="{StaticResource SectionStyle}" Margin="4,0,0,0" />
-                            <StackPanel x:Name="ModuleGallery" Spacing="10" />
+                            <StackPanel x:Name="ModuleGallery" Spacing="8" />
                         </StackPanel>
                     </StackPanel>
-                    <StackPanel x:Name="MainClock" Visibility="Collapsed" Spacing="10">
-                        <Border x:Name="ClockStage" Height="520" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnModuleStageSizeChanged">
+                    <StackPanel x:Name="MainClock" Visibility="Collapsed" Spacing="8">
+                        <Border x:Name="ClockStage" Height="520" CornerRadius="24"
+                                Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnModuleStageSizeChanged">
                             <Grid>
                                 <Canvas x:Name="ClockCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -493,14 +483,15 @@
                     <local:MenuBarPage x:Name="MainMenuBar" Visibility="Collapsed" />
 
                     <!-- ==== Widgets: the desktop's layout, and the gallery ==== -->
-                    <StackPanel x:Name="MainWidgets" Visibility="Collapsed" Spacing="26">
-                        <StackPanel x:Name="WidgetMapBlock" Spacing="10">
-                            <Border x:Name="WidgetStage" Height="320" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnWidgetStageSizeChanged">
+                    <StackPanel x:Name="MainWidgets" Visibility="Collapsed" Spacing="24">
+                        <StackPanel x:Name="WidgetMapBlock" Spacing="8">
+                            <Border x:Name="WidgetStage" Height="320" CornerRadius="24"
+                                    Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnWidgetStageSizeChanged">
                                 <Grid>
                                     <Viewbox Stretch="Fill">
                                         <Canvas x:Name="WidgetMap" Width="1" Height="1" />
                                     </Viewbox>
-                                    <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                    <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                                 </Grid>
                             </Border>
                             <TextBlock x:Name="WidgetMapCaption" Style="{StaticResource FootnoteStyle}" Margin="4,0,0,0" />
@@ -529,17 +520,18 @@
                                                  Checked="OnWidgetCategoryChecked" />
                                 </local:SegmentTrack>
                             </Grid>
-                            <StackPanel x:Name="WidgetGallery" Spacing="18" />
-                            <TextBlock x:Name="WidgetHint" Style="{StaticResource FootnoteStyle}" Margin="4,10,0,0" Visibility="Collapsed" />
+                            <StackPanel x:Name="WidgetGallery" Spacing="16" />
+                            <TextBlock x:Name="WidgetHint" Style="{StaticResource FootnoteStyle}" Margin="4,8,0,0" Visibility="Collapsed" />
                         </StackPanel>
                     </StackPanel>
 
                     <!-- ==== Stage Manager: the desktop with its strip, cards that swap when clicked ==== -->
-                    <StackPanel x:Name="MainStage" Visibility="Collapsed" Spacing="10">
-                        <Border x:Name="StagePreview" Height="380" CornerRadius="28" Background="#FFCBD3DD" SizeChanged="OnStagePreviewSizeChanged">
+                    <StackPanel x:Name="MainStage" Visibility="Collapsed" Spacing="8">
+                        <Border x:Name="StagePreview" Height="380" CornerRadius="24"
+                                Background="{StaticResource StagePlaceholderBrush}" SizeChanged="OnStagePreviewSizeChanged">
                             <Grid>
                                 <Canvas x:Name="StageCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                                <Border CornerRadius="28" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
+                                <Border CornerRadius="24" BorderThickness="1" BorderBrush="#1F000000" IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                         <Grid>
@@ -547,8 +539,8 @@
                             <Button x:Name="StageReplay" Content="Demo switch" Click="OnStageReplay" HorizontalAlignment="Right" />
                         </Grid>
                         <!-- The apps Stage Manager leaves alone (stageExcluded), shown as the pinned apps are -->
-                        <StackPanel Margin="0,14,0,0">
-                            <Grid Margin="0,0,0,10">
+                        <StackPanel Margin="0,16,0,0">
+                            <Grid Margin="0,0,0,8">
                                 <TextBlock Text="Excluded from Stage Manager" Style="{StaticResource SectionStyle}" Margin="4,0,0,0"
                                            VerticalAlignment="Center" />
                                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
@@ -562,37 +554,41 @@
                             <Border Style="{StaticResource GroupStyle}">
                                 <Grid>
                                     <ListView x:Name="ExcludedList" SelectionMode="None" ItemContainerStyle="{StaticResource PinItemStyle}"
-                                              AutomationProperties.Name="Excluded from Stage Manager" Padding="0,4,0,4">
+                                              AutomationProperties.Name="Excluded from Stage Manager">
                                         <ListView.ItemsPanel>
                                             <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                                         </ListView.ItemsPanel>
                                         <ListView.ItemTemplate>
                                             <DataTemplate x:DataType="local:ExcludedVm">
-                                                <Grid Padding="14,8,10,8" ColumnSpacing="14" MinHeight="60" Background="Transparent"
+                                                <Grid Padding="16,0,12,0" ColumnSpacing="12" MinHeight="56" Background="Transparent"
                                                       Loaded="OnLocalizeTemplate">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
+                                                    <Rectangle Grid.Column="1" Grid.ColumnSpan="2" Height="1" HorizontalAlignment="Stretch"
+                                                               VerticalAlignment="Top" Margin="0,0,-12,0" Fill="{ThemeResource SeparatorBrush}"
+                                                               Visibility="{x:Bind DividerVisibility, Mode=OneWay}" />
                                                     <Grid Width="40" Height="40" VerticalAlignment="Center">
-                                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="20" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"
-                                                                  Foreground="{ThemeResource InkSecondaryBrush}" />
-                                                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="36" Height="36" />
+                                                        <local:IconView Icon="{x:Bind FallbackIcon}" Size="Lg"
+                                                                        Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"
+                                                                        Foreground="{ThemeResource InkSecondaryBrush}" />
+                                                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="32" Height="32" />
                                                     </Grid>
                                                     <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Title, Mode=OneWay}"
                                                                Style="{StaticResource RowTitleStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                                     <Button Grid.Column="2" Style="{StaticResource IconButtonStyle}" Click="{x:Bind Remove}"
                                                             VerticalAlignment="Center" AutomationProperties.Name="{x:Bind RemoveName}"
                                                             ToolTipService.ToolTip="Remove">
-                                                        <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                                        <local:IconView Icon="X" Size="Sm" />
                                                     </Button>
                                                 </Grid>
                                             </DataTemplate>
                                         </ListView.ItemTemplate>
                                     </ListView>
-                                    <StackPanel x:Name="ExcludedEmpty" Visibility="Collapsed" Padding="24,36,24,36" Spacing="6" HorizontalAlignment="Center">
-                                        <TextBlock Text="Stage Manager takes in every app" Style="{StaticResource TitleStyle}" HorizontalAlignment="Center" />
+                                    <StackPanel x:Name="ExcludedEmpty" Visibility="Collapsed" Padding="24" Spacing="8" HorizontalAlignment="Center">
+                                        <TextBlock Text="Stage Manager takes in every app" Style="{StaticResource EmptyTitleStyle}" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -826,15 +822,15 @@
                                                      Style="{StaticResource SegmentStyle}" Checked="OnStatusStyleChecked" />
                                     </local:SegmentTrack>
                                 </StackPanel>
-                                <!-- The control centre's round buttons: 60, 64 or 70 across (controlButtonSize) -->
+                                <!-- The control centre's round buttons: 56, 64 or 72 across (controlButtonSize) -->
                                 <StackPanel Style="{StaticResource FlatRowStyle}">
                                     <TextBlock Text="Round buttons" Style="{StaticResource RowTitleStyle}" />
                                     <local:SegmentTrack>
-                                        <RadioButton x:Name="ButtonSmall" GroupName="buttonsize" Content="Small" Tag="60"
+                                        <RadioButton x:Name="ButtonSmall" GroupName="buttonsize" Content="Small" Tag="56"
                                                      Style="{StaticResource SegmentStyle}" Checked="OnButtonSizeChecked" />
                                         <RadioButton x:Name="ButtonMedium" GroupName="buttonsize" Content="Medium" Tag="64"
                                                      Style="{StaticResource SegmentStyle}" Checked="OnButtonSizeChecked" />
-                                        <RadioButton x:Name="ButtonLarge" GroupName="buttonsize" Content="Large" Tag="70"
+                                        <RadioButton x:Name="ButtonLarge" GroupName="buttonsize" Content="Large" Tag="72"
                                                      Style="{StaticResource SegmentStyle}" Checked="OnButtonSizeChecked" />
                                     </local:SegmentTrack>
                                 </StackPanel>
@@ -958,7 +954,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
-            <InfoBar x:Name="Status" IsOpen="False" IsClosable="True" MaxWidth="760" Margin="32,12,32,0" VerticalAlignment="Top" />
+            <local:BannerBar x:Name="Status" Margin="32,12,32,0" VerticalAlignment="Top" />
         </Grid>
     </Grid>
 </Window>

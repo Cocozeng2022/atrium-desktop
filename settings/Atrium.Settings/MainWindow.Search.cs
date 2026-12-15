@@ -134,21 +134,17 @@ public sealed partial class MainWindow
             return;
         }
         SettingsSearchEmpty.Visibility = Visibility.Collapsed;
+        var rowStyle = (Style)Application.Current.Resources["SearchRowStyle"];
         for (int i = 0; i < _matches.Length; i++)
         {
             int index = i;
             var hit = _matches[i];
-            var row = new ContinuousSurface
-            {
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(12, 7, 12, 7),
-                MinHeight = 36,
-            };
             var stack = new StackPanel { Spacing = 1 };
             stack.Children.Add(new TextBlock
             {
                 Text = hit.Title,
-                FontSize = 13.5,
+                FontSize = Design.TypeBody,
+                Foreground = SearchBrush("InkBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
             if (hit.Title != hit.PageTitle)
@@ -156,21 +152,22 @@ public sealed partial class MainWindow
                 stack.Children.Add(new TextBlock
                 {
                     Text = hit.PageTitle,
-                    FontSize = 11.5,
+                    FontSize = Design.TypeFootnote,
+                    Foreground = SearchBrush("InkSecondaryBrush"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 });
             }
-            row.Children.Add(stack);
+            var row = new Button
+            {
+                Style = rowStyle,
+                Content = stack,
+            };
             row.PointerEntered += (_, _) =>
             {
                 _searchSelected = index;
                 UpdateSearchSelectionVisuals();
             };
-            row.PointerPressed += (_, ev) =>
-            {
-                ev.Handled = true;
-                NavigateToSetting(hit);
-            };
+            row.Click += (_, _) => NavigateToSetting(hit);
             SettingsSearchList.Children.Add(row);
         }
         UpdateSearchSelectionVisuals();
@@ -180,25 +177,15 @@ public sealed partial class MainWindow
     private void UpdateSearchSelectionVisuals()
     {
         var selectedFill = SearchBrush("HoverBrush");
-        var ink = SearchBrush("InkBrush");
-        var sub = SearchBrush("InkSecondaryBrush");
         var transparent = SearchBrush("TransparentBrush");
         for (int i = 0; i < SettingsSearchList.Children.Count; i++)
         {
-            if (SettingsSearchList.Children[i] is not ContinuousSurface row || row.Children.Count == 0 || row.Children[0] is not StackPanel stack)
+            if (SettingsSearchList.Children[i] is not Button row)
             {
                 continue;
             }
             bool selected = i == _searchSelected;
-            row.Paint = selected ? selectedFill : transparent;
-            if (stack.Children.Count > 0 && stack.Children[0] is TextBlock title)
-            {
-                title.Foreground = ink;
-            }
-            if (stack.Children.Count > 1 && stack.Children[1] is TextBlock page)
-            {
-                page.Foreground = sub;
-            }
+            row.Background = selected ? selectedFill : transparent;
             if (selected)
             {
                 row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });

@@ -117,7 +117,12 @@ internal sealed class Photo
     // Bilinear, clamped; (u, v) in photo pixels.
     private Vector3 Sample(float u, float v)
     {
-        if (_bgra == null) return new Vector3(0.80f, 0.83f, 0.87f);
+        if (_bgra == null)
+        {
+            return new Vector3(((Design.ColorStagePlaceholder >> 16) & 0xFF) / 255f,
+                               ((Design.ColorStagePlaceholder >> 8) & 0xFF) / 255f,
+                               (Design.ColorStagePlaceholder & 0xFF) / 255f);
+        }
         u -= 0.5f; v -= 0.5f;
         float fu = MathF.Floor(u), fv = MathF.Floor(v), tu = u - fu, tv = v - fv;
         int x0 = Math.Clamp((int)fu, 0, _w - 1), y0 = Math.Clamp((int)fv, 0, _h - 1);

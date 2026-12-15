@@ -48,8 +48,6 @@ bool SystemUsesLight()
     return v != 0;
 }
 
-D2D1_COLOR_F Rgba(uint32_t rgb, float a) { return D2D1::ColorF(rgb, a); }
-
 bool AllowRaise(std::map<HWND, std::pair<int, ULONGLONG>>& raises, HWND target)
 {
     if (target && (GetWindowLongPtrW(target, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0)
@@ -82,14 +80,7 @@ MenuBar::MenuBar(HINSTANCE instance, std::wstring display, bool ownsSources)
     tooltip_->paint = [this](Canvas& c) {
         const bool light = Look() == MenuBarStyle::Light;
         const D2D1_RECT_F bounds = D2D1::RectF(0, 0, hoverTipSize_.width, hoverTipSize_.height);
-        const D2D1_COLOR_F bg = light ? Rgba(0xF6F6F6, 0.96f) : Rgba(0x282626, 0.96f);
-        const D2D1_COLOR_F border = light ? Rgba(0x000000, 0.14f) : Rgba(0xFFFFFF, 0.18f);
-        const D2D1_COLOR_F ink = light ? Rgba(0x000000, 0.88f) : Rgba(0xFFFFFF, 0.94f);
-        c.halo = false;
-        c.Fill(bounds, kTipRadius, bg);
-        c.Stroke(bounds, kTipRadius, border, 1.f);
-        c.Text(hoverTipText_, D2D1::RectF(kTipPadX, kTipPadY, bounds.right - kTipPadX, bounds.bottom - kTipPadY), kTipFontPx, ink, DWRITE_FONT_WEIGHT_NORMAL, 0,
-               true);
+        kit::Tooltip(c, Theme::For(light), bounds, hoverTipText_);
     };
 }
 

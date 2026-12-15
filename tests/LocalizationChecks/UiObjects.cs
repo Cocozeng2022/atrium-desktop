@@ -11,6 +11,7 @@ namespace Microsoft.UI.Xaml
     {
         public string Name { get; set; } = "";
         public FlyoutBase? ContextFlyout { get; set; }
+        public object? Tag { get; set; }
     }
 }
 namespace Microsoft.UI.Xaml.Documents

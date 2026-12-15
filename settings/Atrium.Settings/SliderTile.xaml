@@ -15,7 +15,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Grid ColumnSpacing="10">
+            <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -25,7 +25,7 @@
                     <Run x:Name="ValueRun" /><Run x:Name="UnitRun" FontSize="13" />
                 </TextBlock>
             </Grid>
-            <Slider Grid.Row="1" x:Name="Track" Style="{StaticResource SliderStyle}" Margin="-11,0,-11,0" ValueChanged="OnTrackChanged" />
+            <Slider Grid.Row="1" x:Name="Track" Style="{StaticResource SliderStyle}" Margin="-10,0,-10,0" ValueChanged="OnTrackChanged" />
         </Grid>
     </Border>
 </UserControl>

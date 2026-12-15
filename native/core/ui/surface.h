@@ -9,6 +9,7 @@
 
 #include "icon_image.h"
 #include "render/glass_panel.h"
+#include "render/icon.h"
 #include "render/ime_glyph.h"
 #include "render/round_stroke.h"
 #include "render/wifi_glyph.h"
@@ -73,6 +74,7 @@ public:
     // The amount of dark ink (0..1) the glass under `r` takes now, region by region as Text does.
     float DarkAt(D2D1_RECT_F r) const;
     void Callout(D2D1_RECT_F body, float radius, float tipX, float halfWidth, float tailHeight, float tailInset, D2D1_COLOR_F color);
+    void CalloutStroke(D2D1_RECT_F body, float radius, float tipX, float halfWidth, float tailHeight, float tailInset, D2D1_COLOR_F color, float width = 1);
     // Draws what follows faded, scaled and turned (clockwise, radians) around (cx, cy), moved by
     // (dx, dy); DIP. Groups nest.
     void BeginGroup(float opacity, float k, float cx, float cy, float dx = 0, float dy = 0, float turn = 0);
@@ -85,9 +87,15 @@ public:
     D2D1_RECT_F Px(D2D1_RECT_F r) const;
     void Fill(D2D1_RECT_F r, float radius, D2D1_COLOR_F c);
     void Stroke(D2D1_RECT_F r, float radius, D2D1_COLOR_F c, float width = 1);
+    void StrokeDashed(D2D1_RECT_F r, float radius, D2D1_COLOR_F c, float width = 1, float dash = 4, float gap = 3);
     void Line(float x0, float y0, float x1, float y1, D2D1_COLOR_F c, float width = 1);
     // A line with round ends (a clock's hand).
     void Capsule(float x0, float y0, float x1, float y1, D2D1_COLOR_F c, float width);
+    // A rate's arrow beside text at `textPx`, centred on (cx, cy): as tall as the text's capitals,
+    // kArrowAspect as wide, stroked as the small icons are at Body (1.5) and in proportion elsewhere.
+    static constexpr float kArrowAspect = 0.7f;
+    static constexpr float ArrowWidth(float textPx) { return textPx * design::kFontCap * kArrowAspect; }
+    void Arrow(float cx, float cy, float textPx, bool down, D2D1_COLOR_F c);
     void Circle(float cx, float cy, float radius, D2D1_COLOR_F c);
     // A rounded rectangle filled from `a` to `b`, top to bottom (or left to right).
     void Gradient(D2D1_RECT_F r, float radius, D2D1_COLOR_F a, D2D1_COLOR_F b, bool vertical = true);
@@ -102,12 +110,13 @@ public:
     void Text(const std::wstring& s, D2D1_RECT_F r, float size, D2D1_COLOR_F c, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL, int align = 0,
               bool wrap = false);
     void ImeGlyph(const std::wstring& s, D2D1_RECT_F r, float size, D2D1_COLOR_F c, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_MEDIUM);
-    void Glyph(const std::wstring& g, D2D1_RECT_F r, float size, D2D1_COLOR_F c);
+    void Icon(atrium::Icon icon, D2D1_RECT_F r, IconSize size, D2D1_COLOR_F c); // centred in r
     // The iPhone's Wi-Fi symbol (wifi_glyph) centred on (cx, cy), `radius` DIP high; `lit` steps 0..3 in `c`, the rest faint.
     void WifiFan(float cx, float cy, float radius, int lit, D2D1_COLOR_F c);
     // The battery symbol (battery_glyph.h) as large as fits in `r`, in `c`.
     void Battery(D2D1_RECT_F r, int percent, bool charging, D2D1_COLOR_F c);
     float TextWidth(const std::wstring& s, float size, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL);
+    D2D1_SIZE_F TextSize(const std::wstring& s, float size, float maxWidth, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL);
     // The caret before character `pos` of `s` laid out as Text(s, r, size, c, w, 0, true) lays it out (DIP).
     D2D1_RECT_F Caret(const std::wstring& s, D2D1_RECT_F r, float size, DWRITE_FONT_WEIGHT w, size_t pos);
     // The same layout as Caret's: the caret position nearest `p`, and the boxes covering [from, to).
@@ -144,7 +153,7 @@ public:
 
 private:
     ID2D1Bitmap* Bitmap(const std::wstring& key, const IconImage& image); // cached under key
-    IDWriteTextFormat* Format(float px, DWRITE_FONT_WEIGHT w, bool glyph, int align, bool wrap);
+    IDWriteTextFormat* Format(float px, DWRITE_FONT_WEIGHT w, int align, bool wrap);
     D2D1_COLOR_F InkAt(D2D1_RECT_F r, D2D1_COLOR_F c, D2D1_COLOR_F& haloInk) const; // c, and its halo, for what is under r
     ID2D1SolidColorBrush* Brush(D2D1_COLOR_F c);
     Surface& s_;
@@ -333,6 +342,8 @@ private:
     winrt::com_ptr<ID2D1SolidColorBrush> brush_;
     winrt::com_ptr<ID2D1Bitmap> calloutMask_; // one current label mask, only allocated for the plain fallback
     std::array<float, 7> calloutMaskKey_{};
+    winrt::com_ptr<ID2D1Bitmap> calloutStrokeMask_;
+    std::array<float, 8> calloutStrokeMaskKey_{};
     winrt::com_ptr<ID2D1Effect> blur_; // Canvas::EndBlur; of the current device context only
     int failedFrames_ = 0;             // in a row, each on a fresh device (RetryFrame)
     winrt::com_ptr<ID2D1CommandList> roundedMask_;
@@ -345,12 +356,13 @@ private:
         size_t bytes = 0;
         uint64_t lastUsed = 0;
     };
-    std::map<std::tuple<int, int, bool, int, bool>, winrt::com_ptr<IDWriteTextFormat>> formats_;
+    std::map<std::tuple<int, int, int, bool>, winrt::com_ptr<IDWriteTextFormat>> formats_;
     std::map<std::wstring, CachedBitmap> bitmaps_;
     size_t bitmapBytes_ = 0;
     uint64_t bitmapUseSeq_ = 0;
     ImeGlyphCache imeGlyphs_;
     WifiGlyphCache wifiGlyphs_;
+    IconCache icons_;
     RoundStrokeCache roundStroke_;
 };
 

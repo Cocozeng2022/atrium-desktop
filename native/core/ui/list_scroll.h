@@ -4,6 +4,7 @@
 #pragma once
 
 #include "motion.h"
+#include "design_tokens.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,7 @@ namespace atrium {
 class ListScroll {
 public:
     static constexpr float kFade = 14;                  // DIP: an end's fade, at most
-    static constexpr double kShownMs = 900, kOutMs = 260; // the scroller: up after the last move, then out
+    static constexpr double kShownMs = design::kControlScrollbarFade, kOutMs = 260; // the scroller: up after the last move, then out
 
     float Offset() const { return offset_; }
     float Max() const { return std::max(0.f, content_ - view_); }

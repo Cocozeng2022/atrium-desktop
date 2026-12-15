@@ -23,6 +23,7 @@
 #include "shell/system_status.h"
 #include "shell/weather.h"
 #include "shell/wifi.h"
+#include "ui/kit.h"
 #include "ui/list_scroll.h"
 #include "ui/surface.h"
 
@@ -100,9 +101,10 @@ private:
     static constexpr UINT WM_CC_MODULES = WM_APP + 0x5A; // the system's switches were read (moduleSlot_)
     static constexpr UINT WM_CC_JOINED = WM_APP + 0x5C;  // a Wi-Fi network was joined, or not (joinSlot_)
     static constexpr UINT WM_CC_BT_DONE = WM_APP + 0x5D; // a Bluetooth device was asked to connect or go (wParam: it answered)
-    static constexpr float kSliderH = 70, kHeader = 58, kFooter = 46, kSection = 30, kAppRowH = 50, kModeH = 78;
+    static constexpr float kSliderH = design::kRowXl, kHeader = design::kRowL, kFooter = design::kRowM, kSection = design::kRowXs, kAppRowH = design::kRowL,
+                           kModeH = design::kRowXl;
     // The weather page: the temperature now, the next hours, a row a day.
-    static constexpr float kNowH = 84, kHoursH = 74, kDayH = 32;
+    static constexpr float kNowH = 84, kHoursH = design::kRowXl, kDayH = design::kRowXs;
     static constexpr int kDays = 5;
     // The menu bar's network speed card (matching the medium Network widget body).
     static constexpr float kNetBodyH = 136, kNetEmptyH = 88;
@@ -195,10 +197,9 @@ private:
     static Page PageOf(List list);
     void RehoverAfterScroll();
     void Link(Canvas& c, const Theme& t, const std::wstring& id, const std::wstring& label, float left, float right, float y, int align);
-    void PaintSlider(Canvas& c, const Theme& t, D2D1_RECT_F card, const std::wstring& id, const std::wstring& title, const std::wstring& glyph, int value,
-                     bool dim, const std::wstring& right, D2D1_RECT_F& track, bool enabled = true);
+    void PaintSlider(Canvas& c, const Theme& t, D2D1_RECT_F card, const std::wstring& id, const std::wstring& title, Icon icon, int value, bool dim,
+                     const std::wstring& right, D2D1_RECT_F& track, bool enabled = true);
     float PaintHeader(Canvas& c, const Theme& t, D2D1_RECT_F card, const std::wstring& title, bool on, const std::wstring& toggleId);
-    void Switch(Canvas& c, const Theme& t, D2D1_RECT_F r, bool on, float hv);
     bool Message(UINT m, WPARAM w, LPARAM l, LRESULT& result);
     bool HandleWorkerMessage(UINT m, WPARAM w);
     bool HandleMouseMove(WPARAM w, POINT pt);
@@ -276,7 +277,6 @@ private:
         ++castGen_;
         connecting_.clear();
     }
-    float Hover(Canvas& c, const std::wstring& id, bool on);
     float MainHeight() const;
     float PageHeight(Page page) const;
     float HeightOf(Page page) const
@@ -356,7 +356,7 @@ private:
     std::optional<std::map<std::wstring, std::optional<bool>>> moduleSlot_;
     ULONGLONG lastClosed_ = 0;
     bool private_ = false;
-    std::map<std::wstring, motion::Follow> hoverAnim_;
+    kit::States states_;
     std::array<ListScroll, size_t(List::Count)> lists_;
     std::array<D2D1_RECT_F, size_t(List::Count)> listRooms_{}; // DIP, the page's: where each list showed
     std::array<bool, size_t(List::Count)> listReveal_{};       // bring the active row into view (a page opened)

@@ -69,7 +69,7 @@ public sealed partial class KnobFace : Grid
         _trackOn.Opacity = Math.Clamp(_knob.X / KnobTravel, 0, 1);
     }
 
-    private const double KnobTravel = 18; // SwitchStyle: the On state's knob offset
+    private const double KnobTravel = 20; // SwitchStyle: the On state's knob offset (44 - 2 x 2 inset - 20 knob)
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
@@ -129,7 +129,7 @@ public sealed partial class SegmentTrack : Grid
 {
     private readonly Border _pill = new()
     {
-        CornerRadius = new CornerRadius(13),
+        CornerRadius = new CornerRadius(14), // a capsule 28 tall, 2 inside the track (concentric)
         BorderThickness = new Thickness(1),
         HorizontalAlignment = HorizontalAlignment.Left,
         IsHitTestVisible = false,
@@ -142,7 +142,7 @@ public sealed partial class SegmentTrack : Grid
     public SegmentTrack()
     {
         Background = Tokens.Brush("FillBrush");
-        CornerRadius = new CornerRadius(15);
+        CornerRadius = new CornerRadius(16);
         Padding = new Thickness(2);
         VerticalAlignment = VerticalAlignment.Center;
         HorizontalAlignment = HorizontalAlignment.Left;

@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
-using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -8,7 +7,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
-using Windows.UI;
 
 namespace Atrium.Settings;
 
@@ -55,7 +53,7 @@ public sealed partial class MainWindow
 
     // Notification previews follow the selected live layout and its existing motion curves.
 
-    private const double CardW = 384, CardHText = 112, CardHIcon = 86, CardPeek = 10, CardInset = 12;
+    private const double CardW = 384, CardHText = 112, CardHIcon = 88, CardPeek = Design.SpaceS, CardInset = Design.SpaceM;
     private bool _notifyDark, _notifyBackDark, _notifyPreviewReady, _notifyPreviewRendered;
     private bool _notifyEntrancePending;
     private DispatcherQueueTimer? _buoyPreviewTimer;
@@ -177,7 +175,11 @@ public sealed partial class MainWindow
             if (child is Border badge)
             {
                 badge.CornerRadius = new CornerRadius(9 * k);
-                if (badge.Child is FontIcon glyph) glyph.FontSize = Math.Max(1.0, 17 * k);
+                if (badge.Child is IconView icon)
+                {
+                    var (live, stroke) = Icons.Metrics(icon.Size);
+                    icon.Content = Icons.Create(icon.Icon, Math.Max(1.0, live * k), Math.Max(0.5, stroke * k), icon.Foreground);
+                }
             }
         }
     }
@@ -256,11 +258,11 @@ public sealed partial class MainWindow
     // the title (14 semibold), the body (13, secondary ink, two lines) or "content hidden".
     private static void SetNotifyInk(bool dark, bool hideBody, TextBlock app, TextBlock time, TextBlock title, TextBlock body)
     {
-        var ink = dark ? Color.FromArgb(255, 0x11, 0x13, 0x17) : Colors.White;
-        SolidColorBrush A(double a) => new(Color.FromArgb((byte)Math.Round(255 * a), ink.R, ink.G, ink.B));
-        var text = A(dark ? 0.92 : 0.96);
-        var sub = A(dark ? 0.66 : 0.76);
-        var faint = A(dark ? 0.46 : 0.56);
+        uint ink = dark ? Design.ColorInk.Light : Design.ColorInk.Dark;
+        SolidColorBrush A((double Light, double Dark) a) => new(PanelInk.WithAlpha(ink, dark ? a.Dark : a.Light));
+        var text = A(Design.InkText);
+        var sub = A(Design.InkSubtext);
+        var faint = A(Design.InkFaint);
         app.Foreground = sub;
         time.Foreground = faint;
         title.Foreground = text;
@@ -635,8 +637,8 @@ public sealed partial class MainWindow
     // ---- Widgets: the desktop, scaled down, with the widgets where the core puts them ----
 
     // The core's grid (native/core/ui/desktop_widgets.cpp / widget_storage.cpp):
-    // cells 164, gaps 16, margins 24, 90 DIP bar reserve, 238 DIP stage strip.
-    private const double WCell = 164, WGap = 16, WMargin = 24, WBarReserve = 90, WStageStrip = 238;
+    // cells 160, gaps 16, margins 24, 88 DIP bar reserve, 244 DIP stage strip.
+    private const double WCell = Design.WidgetCell, WGap = Design.WidgetGap, WMargin = Design.WidgetMargin, WBarReserve = 88, WStageStrip = 244;
     private FileSystemWatcher? _widgetWatcher;
     private bool _widgetRetryPending;
 
@@ -877,7 +879,7 @@ public sealed partial class MainWindow
                 ? waRight - WMargin - col * step - w
                 : waLeft + WMargin + col * step;
             double top = waTop + WMargin + row * step;
-            tiles.Add(new GlassTile(left * k, top * kh, w * k, h * kh, 22 * Math.Min(k, kh)));
+            tiles.Add(new GlassTile(left * k, top * kh, w * k, h * kh, Design.RadiusXl * Math.Min(k, kh)));
             faces.Add((kind, size, cities));
             cells.Add((kind, size, col, row));
         }
@@ -910,7 +912,7 @@ public sealed partial class MainWindow
         WidgetMapCaption.Text = !CurrentSettings.Widgets ? Loc.T("Desktop widgets are off")
             : shown == 0 ? Loc.T("No widgets yet")
             : Loc.F("{0} widget(s)", shown);
-        WidgetMap.Opacity = CurrentSettings.Widgets ? 1 : 0.5;
+        WidgetMap.Opacity = CurrentSettings.Widgets ? 1 : Design.ControlDisabledContent;
     }
 
     private void ScheduleWidgetMapRetry()
@@ -1123,10 +1125,10 @@ public sealed partial class MainWindow
             time.Width = 120 * k;
             Canvas.SetLeft(title, 20 * k);
             Canvas.SetTop(title, 37 * k);
-            title.Width = 344 * k;
+            title.Width = (2 * Design.WidgetCell + Design.WidgetGap) * k;
             Canvas.SetLeft(body, 20 * k);
             Canvas.SetTop(body, 61 * k);
-            body.Width = 344 * k;
+            body.Width = (2 * Design.WidgetCell + Design.WidgetGap) * k;
         }
     }
 

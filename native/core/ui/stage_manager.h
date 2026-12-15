@@ -30,6 +30,7 @@
 #include "ui/stage_open.h"
 #include "ui/stage_watch.h"
 #include "stage_excluded.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 #include "ui/window_snapshot.h"
 
@@ -186,7 +187,7 @@ private:
     static constexpr UINT kWatchActiveMs = 30, kWatchIdleMs = 250, kDownMs = 700, kRaiseMs = 220;
     static constexpr ULONGLONG kPendingMs = 1200, kFreshMs = 4000, kSettleMs = 2000;
     static constexpr double kFlightMs = 400;
-    static constexpr float kBoxW = 172, kBoxH = 112, kTilt = 22, kPictureScale = 1.25f, kPictureRadius = 8, kIcon = 34;
+    static constexpr float kBoxW = kStageBoxW, kBoxH = kStageBoxH, kTilt = 22, kPictureScale = 1.25f, kPictureRadius = 8, kIcon = 32;
     static constexpr int kLargeOld = 1440, kLargeMax = 4096;
     static constexpr size_t kLargeKept = 4, kStack = 3;
 
@@ -342,6 +343,7 @@ private:
          scrollWrap_ = true, avoid_ = true, notFullscreen_ = true;
     StageDisplaySavedState suspendedState_;
     int closeHot_ = -1, closePressed_ = -1; // the card whose close button is under the pointer, pressed
+    kit::States states_;
     BarEdge barEdge_ = BarEdge::Bottom;
     std::unordered_map<HWND, RECT> up_; // the stage's windows up on this screen at the last look, and where (px)
     std::unordered_map<HWND, ULONGLONG> restoring_; // unparked without a picture, waiting to finish restoring

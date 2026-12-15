@@ -80,16 +80,22 @@ struct MenuBarTestAccess {
         bar.Layout();
         ASSERT_EQ(bar.items_.size(), 5u);
         ASSERT_EQ(bar.slotBitmapCache_.size(), 2u);
+        // App marks: the circle keyline's height; a mark wider than the 16 box takes the 24 one.
         for (const auto& cache : bar.slotBitmapCache_) {
-            EXPECT_FLOAT_EQ(cache.height, 13.5f);
+            EXPECT_FLOAT_EQ(cache.height, 14.f);
             EXPECT_FALSE(cache.mask.Empty());
         }
-        EXPECT_FLOAT_EQ(bar.slotBitmapCache_[0].width, 20.25f);
-        EXPECT_FLOAT_EQ(bar.slotBitmapCache_[1].width, 10.125f);
-        const float widths[] = {15, 7, 12, 10.125f, 20.25f};
+        EXPECT_FLOAT_EQ(bar.slotBitmapCache_[0].width, 21.f);
+        EXPECT_FLOAT_EQ(bar.slotBitmapCache_[1].width, 10.5f);
+        // Each entry is its ink and 8 either side: control 14, Bluetooth (its path 10 of the grid at the small
+        // size's scale, plus the stroke), the widest input method letter, then the two marks.
+        const float contents[] = {14, 10 * (14 - 1.5f) / 18 + 1.5f, 0, 10.5f, 21};
         for (size_t i = 0; i < bar.items_.size(); ++i) {
             const auto& item = bar.items_[i];
-            EXPECT_NEAR(item.right - item.left - widths[i], 16, 0.001f);
+            if (i == 2)
+                EXPECT_TRUE(item.right - item.left > 16 + 10 && item.right - item.left < 16 + 12) << "the input method: about 11 of ink";
+            else
+                EXPECT_NEAR(item.right - item.left - contents[i], 16, 0.001f);
             if (i > 0)
                 EXPECT_FLOAT_EQ(item.right, bar.items_[i - 1].left);
         }
@@ -118,14 +124,10 @@ struct MenuBarTestAccess {
         bar.weather_.ok = true;
         bar.weather_.temp = 11;
         bar.Layout();
-        size_t labels = 0;
-        for (const auto& item : bar.items_) {
-            if (item.key == L"#clock" || item.key == L"#battery" || item.key == L"#weather") {
-                EXPECT_FLOAT_EQ(item.label.size, 12);
-                ++labels;
-            }
-        }
-        EXPECT_EQ(labels, 3u);
+        EXPECT_FLOAT_EQ(bar.items_.front().right, 1440 / scale - 8) << "the clock ends kEdge from the screen's edge";
+        for (const auto& item : bar.items_)
+            if (!item.key.starts_with(L"#app:"))
+                EXPECT_GT(item.text, 0) << "the clock, the charge and the temperature measure their text";
     }
 
     static bool HasWeatherSource(const MenuBar& bar) { return bar.weatherSource_ != nullptr; }

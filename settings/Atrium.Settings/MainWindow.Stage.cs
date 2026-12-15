@@ -156,7 +156,7 @@ public sealed partial class MainWindow
         var icons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 9,
+            Spacing = 8,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -306,13 +306,31 @@ public sealed partial class MainWindow
         turn.RotationAngleInDegrees = (float)(side * StageTilt);
         var windows = new Canvas { Width = box.Width, Height = box.Height };
         int n = Math.Min(set.Count, 3);
+        double frontLeft = 0, frontTop = 0, frontW = 0;
         for (int j = n - 1; j >= 0; j--)
         {
             double k = Math.Pow(0.93, j), fw = Math.Min(box.Width, box.Height * 1.6) * k, fh = fw / 1.6;
+            double wx = (box.Width - fw) / 2 + side * 6 * j, wy = (box.Height - fh) / 2 - 6 * j;
             var w = Shadowed(StageWindow(StageApps[set[j]], fw, fh, 5), fw, fh, 5, 14, 0.34f, 4);
-            Canvas.SetLeft(w, (box.Width - fw) / 2 + side * 6 * j);
-            Canvas.SetTop(w, (box.Height - fh) / 2 - 6 * j);
+            Canvas.SetLeft(w, wx);
+            Canvas.SetTop(w, wy);
             windows.Children.Add(w);
+            if (j == 0)
+            {
+                (frontLeft, frontTop, frontW) = (wx, wy, fw);
+            }
+        }
+        FrameworkElement? close = null;
+        if (CurrentSettings.StageCloseButton)
+        {
+            const double CloseD = Design.ControlIconButtonSmall;
+            close = StageCloseButton();
+            close.RenderTransformOrigin = new(0.5, 0.5);
+            close.RenderTransform = new ScaleTransform { ScaleX = 0.67, ScaleY = 0.67 };
+            Canvas.SetLeft(close, frontLeft + frontW - CloseD / 2);
+            Canvas.SetTop(close, frontTop - CloseD / 2);
+            ElementCompositionPreview.GetElementVisual(close).Opacity = 0;
+            windows.Children.Add(close);
         }
         tilt.Children.Add(windows);
         var icons = new StackPanel
@@ -346,11 +364,39 @@ public sealed partial class MainWindow
         Canvas.SetLeft(card, box.X - m);
         Canvas.SetTop(card, box.Y - m);
         ElementCompositionPreview.SetIsTranslationEnabled(card, true);
+        void ShowClose(bool show)
+        {
+            if (close is null)
+            {
+                return;
+            }
+            var vis = ElementCompositionPreview.GetElementVisual(close);
+            var fade = vis.Compositor.CreateScalarKeyFrameAnimation();
+            fade.Duration = TimeSpan.FromMilliseconds(160);
+            fade.InsertKeyFrame(1, show ? 1f : 0f);
+            vis.StartAnimation("Opacity", fade);
+        }
         // The pointer turns the windows most of the way to the eye.
-        card.PointerEntered += (_, _) => StageTurn(turn, (float)(side * StageHoverTilt), 1.06f);
-        card.PointerExited += (_, _) => StageTurn(turn, (float)(side * StageTilt), 1);
-        card.PointerCanceled += (_, _) => StageTurn(turn, (float)(side * StageTilt), 1);
-        card.PointerCaptureLost += (_, _) => StageTurn(turn, (float)(side * StageTilt), 1);
+        card.PointerEntered += (_, _) =>
+        {
+            StageTurn(turn, (float)(side * StageHoverTilt), 1.06f);
+            ShowClose(true);
+        };
+        card.PointerExited += (_, _) =>
+        {
+            StageTurn(turn, (float)(side * StageTilt), 1);
+            ShowClose(false);
+        };
+        card.PointerCanceled += (_, _) =>
+        {
+            StageTurn(turn, (float)(side * StageTilt), 1);
+            ShowClose(false);
+        };
+        card.PointerCaptureLost += (_, _) =>
+        {
+            StageTurn(turn, (float)(side * StageTilt), 1);
+            ShowClose(false);
+        };
         card.PointerPressed += (_, e) =>
         {
             bool shift = (e.KeyModifiers & VirtualKeyModifiers.Shift) != 0;

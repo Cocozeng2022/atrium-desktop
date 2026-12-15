@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
-using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -121,44 +120,6 @@ public sealed partial class MainWindow
     // motion::Approach: closes the share `rate` of the distance per second, whatever the frame time.
     private static double Approach(double v, double target, double dtMs, double rate) => v + (target - v) * (1 - Math.Exp(-dtMs / 1000 * rate));
 
-    // ---- The popups' ink (Theme::For) over light glass (dark ink) or dark glass ----
-
-    private sealed class PanelInk
-    {
-        public readonly SolidColorBrush Text = new(), Sub = new(), Faint = new(), Hover = new(), Divider = new(), Card = new(), Border = new(),
-                                        Wash45 = new(), Search = new(), Track = new(), Quiet = new(), Level = new(), LevelEdge = new(), OnFill = new(),
-                                        Disabled = new(), DisabledTrack = new(), DisabledGlyph = new(), Chevron = new(), Ring = new();
-        public bool? Dark;
-
-        public static Color A(Color c, double a) => Color.FromArgb((byte)Math.Round(c.A * Math.Clamp(a, 0, 1)), c.R, c.G, c.B);
-
-        public void Set(bool dark)
-        {
-            if (Dark == dark) return;
-            Dark = dark;
-            Color ink = dark ? Color.FromArgb(255, 0x11, 0x13, 0x17) : Colors.White, wash = dark ? Colors.Black : Colors.White;
-            Text.Color = A(ink, dark ? 0.92 : 0.96);
-            Sub.Color = A(ink, dark ? 0.66 : 0.76);
-            Faint.Color = A(ink, dark ? 0.46 : 0.56);
-            Hover.Color = A(wash, dark ? 0.10 : 0.20);
-            Divider.Color = A(wash, dark ? 0.12 : 0.24);
-            Card.Color = A(wash, dark ? 0.05 : 0.08);
-            Border.Color = A(wash, dark ? 0.10 : 0.30);
-            Wash45.Color = A(Hover.Color, 0.45);
-            Search.Color = A(Card.Color, 0.6);
-            Track.Color = A(Text.Color, 0.14);
-            Quiet.Color = A(Text.Color, 0.16);
-            Ring.Color = A(Text.Color, 0.18);
-            Level.Color = Color.FromArgb(dark ? (byte)250 : (byte)184, 250, 251, 253);
-            LevelEdge.Color = Color.FromArgb(dark ? (byte)43 : (byte)0, 69, 74, 85);
-            OnFill.Color = Color.FromArgb(240, 64, 70, 80);
-            Disabled.Color = A(Text.Color, 0.4);
-            DisabledTrack.Color = A(Text.Color, 0.08);
-            DisabledGlyph.Color = A(Text.Color, 0.35);
-            Chevron.Color = A(Text.Color, 0.08);
-        }
-    }
-
     private static readonly SolidColorBrush AccentBrush = new(Color.FromArgb(255, 0x0A, 0x84, 0xFF));
     private static readonly SolidColorBrush WhiteInk = new(Color.FromArgb(250, 255, 255, 255));
 
@@ -177,15 +138,11 @@ public sealed partial class MainWindow
         FontFamily = (FontFamily)Application.Current.Resources[bold ? "TitleFont" : "TextFont"],
     };
 
-    private static TextBlock Symbol(string glyph, double size, Brush brush) => new()
+    private static IconView Symbol(Icon icon, IconSize size, Brush brush) => new()
     {
-        Text = glyph,
-        FontSize = size,
+        Icon = icon,
+        Size = size,
         Foreground = brush,
-        TextAlignment = TextAlignment.Center,
-        IsTextScaleFactorEnabled = false,
-        IsHitTestVisible = false,
-        FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
     };
 
     // In the box (x, y, w, h): one line centred on its height (DWrite's centred paragraph); wrapping
@@ -220,21 +177,15 @@ public sealed partial class MainWindow
     }
 
     // A tile's icon, drawn here: a rounded square in its colour, its symbol in white.
-    private static Grid DrawnIcon(string glyph, uint top, uint bottom)
+    private static Grid DrawnIcon(Icon icon, uint top, uint bottom)
     {
         static Color Rgb(uint c) => Color.FromArgb(255, (byte)(c >> 16), (byte)(c >> 8), (byte)c);
         var fill = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
         fill.GradientStops.Add(new GradientStop { Color = Rgb(top), Offset = 0 });
         fill.GradientStops.Add(new GradientStop { Color = Rgb(bottom), Offset = 1 });
         var g = new Grid { Width = 40, Height = 40, IsHitTestVisible = false };
-        g.Children.Add(new Border { Background = fill, CornerRadius = new CornerRadius(10) });
-        g.Children.Add(new FontIcon
-        {
-            Glyph = glyph,
-            FontSize = 19,
-            Foreground = WhiteInk,
-            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-        });
+        g.Children.Add(new Border { Background = fill, CornerRadius = new CornerRadius(12) });
+        g.Children.Add(new IconView { Icon = icon, Size = IconSize.Md, Foreground = WhiteInk });
         return g;
     }
 
@@ -720,14 +671,14 @@ public sealed partial class MainWindow
 
     private sealed class TrayScene : ModuleScene
     {
-        private const double Cell = 40, IconSize = 20, Air = (Cell - IconSize) / 2, Split = 14, FooterH = 24;
+        private const double Cell = 40, MarkSize = 20, Air = (Cell - MarkSize) / 2, Split = Design.SpaceM, FooterH = Design.ControlButtonHeightSmall;
         private const int Count = 13, ColsN = 5, RowsN = 3; // TrayPanel::Cols: 13 icons in rows of 5, 5 and 3
-        private static readonly string[] Glyphs = ["\uE753", "\uE702", "\uEA18", "\uE88E", "\uE8BD", "\uE7F4"];
+        private static readonly Icon[] TrayIcons = [Icon.Cloud, Icon.Bluetooth, Icon.Shield, Icon.Usb, Icon.Message, Icon.DeviceDesktop];
         private readonly PanelInk _ink = new();
         private readonly FrameworkElement?[] _items = new FrameworkElement?[Count];
         private readonly Rectangle _divider = new() { IsHitTestVisible = false };
-        private readonly TextBlock _count, _system;
-        private readonly Border _button;
+        private readonly TextBlock _count;
+        private readonly FrameworkElement _button;
         private double _opened = double.MaxValue;
 
         private sealed record Frame(double Left, double Top);
@@ -735,12 +686,13 @@ public sealed partial class MainWindow
         public TrayScene(MainWindow m) : base(m, m.TrayStage, m.TrayCanvas)
         {
             _divider.Fill = _ink.Divider;
-            _count = Words(12, _ink.Sub);
+            _count = Words(Design.TypeFootnote, _ink.Sub);
             _count.Text = Loc.F("{0} icons", Count);
-            _button = Plate(_ink.Wash45, 12);
-            _system = Words(11.5, _ink.Text, false, TextAlignment.Center);
-            _system.Text = Loc.T("System tray");
-            foreach (var e in new UIElement[] { _divider, _count, _button, _system }) Marks.Children.Add(e);
+            _button = SceneKit.Button(_ink, Loc.T("System tray"), style: KitStyle.Tinted, compact: true);
+            foreach (var e in new UIElement[] { _divider, _count, _button })
+            {
+                Marks.Children.Add(e);
+            }
         }
 
         private double Margin => Math.Clamp(Radius * 0.65, 14, 22);
@@ -773,7 +725,9 @@ public sealed partial class MainWindow
                 if (_items[i] == null || (_items[i] is Image) != app)
                 {
                     if (_items[i] != null) Marks.Children.Remove(_items[i]);
-                    _items[i] = app ? new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false } : Symbol(Glyphs[i / 2 % Glyphs.Length], 16, _ink.Text);
+                    _items[i] = app
+                        ? new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false }
+                        : Symbol(TrayIcons[i / 2 % TrayIcons.Length], IconSize.Sm, _ink.Text);
                     Marks.Children.Add(_items[i]);
                 }
                 var item = _items[i]!;
@@ -783,17 +737,15 @@ public sealed partial class MainWindow
                 double e = Motion.EaseOut((Now - _opened - 14 * Math.Min(i, 18)) / 240);
                 if (e < 1) moving = true;
                 cy += 6 * (1 - e);
-                if (item is TextBlock t) Box(t, cx - IconSize / 2, cy - IconSize / 2, IconSize, IconSize);
-                else Put(item, cx - IconSize / 2, cy - IconSize / 2, IconSize, IconSize);
+                Put(item, cx - MarkSize / 2, cy - MarkSize / 2, MarkSize, MarkSize);
                 item.Opacity = e;
             }
             // Below them: the count, and the system's own tray.
             double footTop = h - m - FooterH, divider = footTop - Split;
             Put(_divider, m, divider, w - 2 * m, 1);
-            double bw = TextWidth(Loc.T("System tray"), 11.5) + 20;
+            double bw = SceneKit.ButtonWidth(Loc.T("System tray"), compact: true, style: KitStyle.Tinted);
             Box(_count, m, footTop, w - m - bw - 10 - m, FooterH);
             Put(_button, w - m - bw, footTop, bw, FooterH);
-            Box(_system, w - m - bw, footTop, bw, FooterH);
             return moving;
         }
     }

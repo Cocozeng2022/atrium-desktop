@@ -1,0 +1,24 @@
+<!-- Atrium: a disc and eight rays, drawn after the Windows status glyph (the taskbar's status item keeps its look); the volume set shares one speaker. -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  class="icon icon-tabler icons-tabler-outline icon-atrium-sun"
+>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path d="M16.587 12a4.587 4.587 0 1 0 -9.175 0a4.587 4.587 0 1 0 9.175 0" />
+  <path d="M19.777 12L21 12" />
+  <path d="M17.496 17.496L18.361 18.361" />
+  <path d="M12 19.777L12 21" />
+  <path d="M6.504 17.496L5.639 18.361" />
+  <path d="M4.223 12L3 12" />
+  <path d="M6.504 6.504L5.639 5.639" />
+  <path d="M12 4.223L12 3" />
+  <path d="M17.496 6.504L18.361 5.639" />
+</svg>

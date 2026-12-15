@@ -337,7 +337,7 @@ bool TrayPanel::IsPointInActiveMenu(POINT screenPt) const
 {
     HWND under = WindowFromPoint(screenPt);
     HWND root = under ? GetAncestor(under, GA_ROOT) : nullptr;
-    return root && (root == surface_.Hwnd() || (tip_ && root == tip_) || IsMenuPopupWindow(root, menuPid_, menuExe_));
+    return root && (root == surface_.Hwnd() || (tip_ && root == tip_->Hwnd()) || IsMenuPopupWindow(root, menuPid_, menuExe_));
 }
 
 bool TrayPanel::IsPointInActivePopup(POINT screenPt) const
@@ -346,8 +346,8 @@ bool TrayPanel::IsPointInActivePopup(POINT screenPt) const
         return IsPointInActiveMenu(screenPt);
     HWND under = WindowFromPoint(screenPt);
     HWND root = under ? GetAncestor(under, GA_ROOT) : nullptr;
-    return root &&
-           (root == surface_.Hwnd() || (tip_ && root == tip_) || (hoverPopupHwnd_ && root == hoverPopupHwnd_) || IsHoverPopupWindow(root, menuPid_, menuExe_));
+    return root && (root == surface_.Hwnd() || (tip_ && root == tip_->Hwnd()) || (hoverPopupHwnd_ && root == hoverPopupHwnd_) ||
+                    IsHoverPopupWindow(root, menuPid_, menuExe_));
 }
 
 bool TrayPanel::IsActiveMenuOpen() const
@@ -469,7 +469,7 @@ void TrayPanel::OnOutsideMouseDown(LPARAM l)
         if (PtInRect(&panelRect, screenPt))
             return;
         RECT tipRect{};
-        if (tip_ && IsWindowVisible(tip_) && GetWindowRect(tip_, &tipRect) && PtInRect(&tipRect, screenPt))
+        if (tip_ && tip_->Visible() && GetWindowRect(tip_->Hwnd(), &tipRect) && PtInRect(&tipRect, screenPt))
             return;
         Close();
         return;

@@ -1,6 +1,7 @@
 // Internal types, constants, and helpers shared across desktop widget modules.
 #pragma once
 
+#include "motion.h"
 #include "ui/desktop_widgets.h"
 
 #include <oleidl.h>
@@ -22,6 +23,7 @@ struct DesktopWidgets::Widget {
     std::unique_ptr<Surface> surface;
     bool down = false, dragging = false;
     bool hover = false;    // the mouse is over it: the resize grip shows
+    motion::Follow gripFade;
     bool tracking = false; // TrackMouseEvent asked for its WM_MOUSELEAVE
     bool resizing = false; // dragged by the grip
     bool selecting = false; // pressed in the note being typed: a drag selects its text
@@ -55,8 +57,8 @@ struct DesktopWidgets::Widget {
 
 namespace widget_detail {
 
-inline constexpr float kMargin = 24;
-inline constexpr float kGrip = 30; // DIP: the corner that resizes a widget when dragged
+inline constexpr float kMargin = design::kWidgetMargin;
+inline constexpr float kGrip = design::kSpaceXxl; // DIP: the corner that resizes a widget when dragged
 inline constexpr double kGlideMs = 240;
 inline constexpr UINT_PTR kTickTimer = 1, kGlideTimer = 3, kSafetyTimer = 4, kCaretTimer = 5, kSaveTimer = 6, kRestackFollowupTimer = 7;
 inline constexpr UINT_PTR kShelfDragTimer = 8;

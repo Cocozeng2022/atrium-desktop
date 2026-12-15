@@ -11,6 +11,8 @@
 #include "shell/network_monitor.h"
 #include "shell/system_status.h"
 #include "shell/weather.h"
+#include "design_tokens.h"
+#include "ui/kit.h"
 #include "ui/surface.h"
 
 #include <array>
@@ -34,7 +36,7 @@ enum class WidgetMaterial { Glass, Dusk, Color };
 
 // macOS's grid: a small widget is a square, a medium one two squares wide, a
 // large one two by two (DIP).
-constexpr float kWidgetCell = 164, kWidgetGap = 16, kWidgetRadius = 22;
+constexpr float kWidgetCell = design::kWidgetCell, kWidgetGap = design::kWidgetGap, kWidgetRadius = design::kRadiusXl;
 inline int WidgetCols(WidgetSize s) { return s == WidgetSize::Small ? 1 : 2; }
 inline int WidgetRows(WidgetSize s) { return s == WidgetSize::Large ? 2 : 1; }
 inline float WidgetWidth(WidgetSize s) { return float(WidgetCols(s)) * kWidgetCell + float(WidgetCols(s) - 1) * kWidgetGap; }
@@ -190,6 +192,7 @@ struct WidgetContent {
     double slideMs = 0;
     std::wstring dropPath;
     std::optional<D2D1_POINT_2F> dropFrom;
+    kit::States states; // interactive hover/drop states for the organizers
 };
 
 // What every widget may show.

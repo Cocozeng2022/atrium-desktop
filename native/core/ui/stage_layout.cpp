@@ -23,7 +23,7 @@ namespace {
 // further they are.
 constexpr float kSlotGap = kStageSlotGap, kVPad = 24, kStripW = kStageStripW;
 constexpr float kSlot = kStageBoxH + kSlotGap;
-constexpr float kBarRoom = 90; // the bar floats over the bottom of the work area
+constexpr float kBarRoom = 88; // the bar floats over the bottom of the work area
 constexpr int kMaxEntries = 6;
 constexpr ULONGLONG kDesktopMs = 250; // the desktop in front this long: it was clicked
 // The pointer at the screen's edge for kEdgeMs brings the strip out; away from it for kPeekLeaveMs

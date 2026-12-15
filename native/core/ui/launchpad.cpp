@@ -1,4 +1,5 @@
 #include "ui/launchpad.h"
+#include "design_tokens.h"
 
 #include "clock.h"
 #include "localization.h"
@@ -18,11 +19,10 @@ namespace launchpad {
 constexpr double kOpenMs = 300, kCloseMs = 200, kCatRevealMs = 200;
 constexpr double kLoadWaitMs = 4000; // the longest the spinner waits for the icons
 // The window: about two thirds of the work area, within these bounds (DIP), and 24 DIP clear of its edges.
-constexpr float kMinW = 680, kMaxW = 960, kMinH = 480, kMaxH = 660, kMinRadius = 26, kClear = 24;
-constexpr float kVeil = 0.45f; // launchpadMaterial tint: the black over the glass
-constexpr float kSearchW = 280, kSearchH = 34, kSearchTop = 34;
-constexpr float kLabel = 12.5f, kLabelH = 18, kLabelGap = 8;
-constexpr float kDotsFromBottom = 40, kDotStep = 18, kDot = 4;
+constexpr float kMinW = 680, kMaxW = 960, kMinH = 480, kMaxH = 656, kMinRadius = design::kRadiusXl, kClear = design::kSpaceXl;
+constexpr float kSearchW = 288, kSearchH = design::kControlFieldHeight, kSearchTop = design::kSpaceXxl;
+constexpr float kLabel = design::kTypeFootnote, kLabelH = design::kTypeFootnoteLine, kLabelGap = design::kSpaceS;
+constexpr float kDotsFromBottom = 40, kDotStep = design::kControlDotsStep;
 constexpr motion::Spring kPageSpring{0.42f, 0.9f};
 
 } // namespace launchpad
@@ -31,7 +31,7 @@ using namespace launchpad;
 
 namespace {
 
-D2D1_COLOR_F Alpha(D2D1_COLOR_F c, float a) { return D2D1::ColorF(c.r, c.g, c.b, c.a * a); }
+using kit::Alpha;
 
 } // namespace
 
@@ -108,7 +108,7 @@ void Launchpad::Open(RECT work, HWND previous)
     tipRect_ = {};
     down_ = dragging_ = closing_ = launched_ = false;
     wheel_ = 0;
-    hoverAnim_.clear();
+    states_.Clear();
     KillTimer(surface_.Hwnd(), kCloseTimer);
     openedMs_ = lastPaint_ = revealedMs_ = ClockMs();
     gridRevealMs_ = 0;
@@ -444,7 +444,7 @@ void Launchpad::ShowFolder(const std::wstring& id)
     hoverHit_ = kGlass;
     tipText_.clear();
     tipRect_ = {};
-    hoverAnim_.clear();
+    states_.Clear();
     revealedMs_ = ClockMs(); // its apps settle in as the pages' did
     if (!id.empty()) {
         page_ = 0;
@@ -493,15 +493,6 @@ void Launchpad::PublishGlass(double now)
     surface_.SetShapes({sheet}, a > 0 && a < 1);
 }
 
-float Launchpad::Hover(Canvas& c, int id, bool on)
-{
-    auto& f = hoverAnim_[id];
-    const float v = f.Step(on, c.now);
-    if (f.moving)
-        c.Continue();
-    return v;
-}
-
 void Launchpad::Paint(Canvas& c)
 {
     if (tint_) { // light ink on the veil, whatever the glass under it
@@ -529,8 +520,10 @@ void Launchpad::Paint(Canvas& c)
     const D2D1_RECT_F all = D2D1::RectF(0, 0, w_, h_);
     if (c.panel)
         c.Fill(all, Radius(), Alpha(t.panel, a));
-    if (tint_)
-        c.Fill(all, Radius(), D2D1::ColorF(0, 0, 0, kVeil * a));
+    if (tint_) {
+        const D2D1_COLOR_F veil = kit::Argb(design::kColorScrimLaunchpad);
+        c.Fill(all, Radius(), Alpha(veil, veil.a * a));
+    }
     if (loading_ && !closing_) {
         if (pageIconIds_.empty() || catalog_.IconsReady(pageIconIds_, iconPx_) || c.now - openedMs_ > kLoadWaitMs) {
             loading_ = false;
@@ -576,10 +569,11 @@ void Launchpad::PaintRevealedSheet(Canvas& c, const Theme& t)
     if (e < 1)
         c.Continue();
     c.BeginGroup(e, 1 + 0.04f * (1 - e), w_ / 2, (grid_.gridTop + h_ - kDotsFromBottom) * 0.5f);
+    const D2D1_RECT_F gridArea = D2D1::RectF(0, grid_.gridTop, w_, h_ - kDotsFromBottom);
     if (Shown().empty() && !query_.empty())
-        c.Text(Tr(L"No matching apps"), D2D1::RectF(0, h_ / 2 - 14, w_, h_ / 2 + 14), 17, t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        kit::EmptyState(c, t, gridArea, {std::nullopt, Tr(L"No matching apps")});
     else if (query_.empty() && openFolder_.empty() && Shown().empty() && activeCategory_ != kAllCategoryId && !ShowsAddTile())
-        c.Text(Tr(L"No apps in this category"), D2D1::RectF(0, h_ / 2 - 14, w_, h_ / 2 + 14), 17, t.subtext, DWRITE_FONT_WEIGHT_NORMAL, 1);
+        kit::EmptyState(c, t, gridArea, {std::nullopt, Tr(L"No apps in this category")});
     const int first = int(std::floor(pageShown_));
     for (int page = first; page <= first + 1; ++page)
         if (page >= 0 && page < Pages() && std::abs(float(page) - pageShown_) < 1)
@@ -598,52 +592,16 @@ void Launchpad::PaintRevealedSheet(Canvas& c, const Theme& t)
 void Launchpad::PaintSearch(Canvas& c, const Theme& t, float shown)
 {
     const D2D1_RECT_F r = SearchRect();
-    const float radius = kSearchH / 2;
-    c.Fill(r, radius, Alpha(t.hover, 1.3f));
-    c.Stroke(r, radius, Alpha(t.text, 0.10f));
-    c.Glyph(L"", D2D1::RectF(r.left + 12, r.top, r.left + 30, r.bottom), 13, t.subtext); // Search
-    const D2D1_RECT_F text = D2D1::RectF(r.left + 36, r.top, r.right - 14, r.bottom);
-    const float maxW = text.right - text.left;
-    caretX_ = text.left + std::min(c.TextWidth(query_ + composition_, 13.5f), maxW);
-    if (query_.empty() && composition_.empty()) {
-        c.Text(Tr(L"Search"), text, 13.5f, t.subtext);
-    } else {
-        c.Text(query_ + composition_, text, 13.5f, t.text);
-        if (!composition_.empty()) {
-            const float x0 = text.left + std::min(c.TextWidth(query_, 13.5f), maxW);
-            if (caretX_ > x0) {
-                const float y = (text.top + text.bottom) / 2 + 9;
-                c.Line(x0, y, caretX_, y, t.text, 1);
-            }
-        }
-    }
-    // The caret, blinking at the system's pace (kCaretTimer repaints).
     const UINT blink = GetCaretBlinkTime();
-    if (shown >= 1 && searchFocused_ && inlineEdit_ == InlineEdit::None && (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0))
-        c.Fill(D2D1::RectF(caretX_, r.top + 9, caretX_ + 1.5f, r.bottom - 9), 0.75f, t.text);
+    const bool focused = searchFocused_ && inlineEdit_ == InlineEdit::None;
+    const bool caretOn = shown >= 1 && focused && (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0);
+    const kit::State s = states_.Of(c, std::to_wstring(kSearch), hoverHit_ == kSearch && lifted_ < 0, pressed_ == kSearch);
+    const kit::State clear = states_.Of(c, std::to_wstring(kSearchClear), hoverHit_ == kSearchClear && lifted_ < 0, pressed_ == kSearchClear);
+    const kit::FieldParts parts = kit::Field(c, t, r, {query_, composition_, Tr(L"Search"), focused, caretOn}, false, s, clear);
+    caretX_ = parts.caretX;
+    if (parts.clear)
+        hits_.push_back({*parts.clear, kSearchClear});
     hits_.push_back({r, kSearch});
-}
-
-void Launchpad::PaintInlineText(Canvas& c, const Theme& t, D2D1_RECT_F rect, float fontSize, const wchar_t* placeholder, float shown) const
-{
-    const float midY = (rect.top + rect.bottom) * 0.5f;
-    const float boxW = rect.right - rect.left;
-    const bool empty = nameDraft_.empty() && composition_.empty();
-    const std::wstring shownText = empty ? std::wstring(placeholder) : nameDraft_ + composition_;
-    c.Text(shownText, rect, fontSize, empty ? t.subtext : t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
-    const float maxTextW = std::max(1.f, boxW - 16.f);
-    const float textW = empty ? 0.f : std::min(c.TextWidth(shownText, fontSize, DWRITE_FONT_WEIGHT_SEMI_BOLD), maxTextW);
-    const float cx = (rect.left + rect.right) * 0.5f;
-    const float endX = empty ? cx - std::min(c.TextWidth(shownText, fontSize, DWRITE_FONT_WEIGHT_SEMI_BOLD), maxTextW) * 0.5f : cx + textW * 0.5f + 1.f;
-    if (!composition_.empty()) {
-        const float preW = std::min(c.TextWidth(nameDraft_, fontSize, DWRITE_FONT_WEIGHT_SEMI_BOLD), maxTextW);
-        const float startX = cx - textW * 0.5f + preW;
-        if (endX > startX)
-            c.Line(startX, midY + fontSize * 0.65f, endX, midY + fontSize * 0.65f, t.text, 1.f);
-    }
-    const UINT blink = GetCaretBlinkTime();
-    if (shown >= 1.f && (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0))
-        c.Fill(D2D1::RectF(endX, midY - fontSize * 0.6f, endX + 1.5f, midY + fontSize * 0.6f), 0.75f, t.text);
 }
 
 void Launchpad::PaintFolderHeader(Canvas& c, const Theme& t, float shown)
@@ -652,17 +610,19 @@ void Launchpad::PaintFolderHeader(Canvas& c, const Theme& t, float shown)
     const std::wstring title = FolderTitle(openFolder_);
     const bool editing = inlineEdit_ == InlineEdit::Folder;
     const float boxW =
-        std::clamp(std::max(180.f, c.TextWidth(editing ? nameDraft_ + composition_ : title, 15, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 32.f), 180.f, w_ * 0.5f);
+        std::clamp(std::max(180.f, c.TextWidth(editing ? nameDraft_ + composition_ : title, design::kTypeHeadline, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 32.f), 180.f,
+                   w_ * 0.5f);
     folderTitleRect_ = D2D1::RectF((w_ - boxW) * 0.5f, midY - 15, (w_ + boxW) * 0.5f, midY + 15);
     if (IsCustomFolder(openFolder_))
         hits_.push_back({folderTitleRect_, kFolderTitle});
     if (!editing) {
-        c.Text(title, D2D1::RectF(0, top, w_, grid_.gridTop), 15, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
+        c.Text(title, D2D1::RectF(0, top, w_, grid_.gridTop), design::kTypeHeadline, t.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
         return;
     }
-    c.Fill(folderTitleRect_, 8, Alpha(t.hover, 1.5f));
-    c.Stroke(folderTitleRect_, 8, Alpha(t.accent, 0.85f), 1.5f);
-    PaintInlineText(c, t, folderTitleRect_, 15.f, Tr(L"New folder"), shown);
+    const UINT blink = GetCaretBlinkTime();
+    const bool caretOn = shown >= 1.f && (blink == INFINITE || (ULONGLONG(c.now) / std::max(1u, blink)) % 2 == 0);
+    const kit::FieldParts parts = kit::Field(c, t, folderTitleRect_, {nameDraft_, composition_, Tr(L"New folder"), true, caretOn, false, true}, false, {});
+    caretX_ = parts.caretX;
 }
 
 void Launchpad::PaintPage(Canvas& c, const Theme& t, int page, float dx)
@@ -704,25 +664,24 @@ void Launchpad::PaintPage(Canvas& c, const Theme& t, int page, float dx)
 
 void Launchpad::PaintTile(Canvas& c, const Theme& t, const CatalogApp& app, int index, D2D1_RECT_F cell)
 {
-    const float icon = grid_.iconDip, block = hideLabels_ ? icon : icon + kLabelGap + kLabelH;
+    const float icon = grid_.iconDip, iconR = icon * 0.24f, block = hideLabels_ ? icon : icon + kLabelGap + kLabelH;
     const float cx = (cell.left + cell.right) / 2, top = cell.top + (cell.bottom - cell.top - block) / 2;
     const D2D1_RECT_F ir = D2D1::RectF(cx - icon / 2, top, cx + icon / 2, top + icon);
-    // Under the pointer or the keys: a soft plate behind the icon and its name.
-    const float hv = index >= 0 ? Hover(c, index, hover_ == index || sel_ == index) : 0.f;
-    if (hv > 0.001f) {
-        const float half = std::min((cell.right - cell.left) / 2 - 4, icon * 0.5f + 22);
-        const D2D1_RECT_F plate = D2D1::RectF(cx - half, top - 12, cx + half, top + block + 10);
-        c.Fill(plate, 18, Alpha(sel_ == index && hover_ != index ? t.accent : t.hover, (sel_ == index && hover_ != index ? 0.28f : 1.f) * hv));
-    }
-    const float into = index >= 0 ? Hover(c, -10000 - index, lifted_ >= 0 && !dragInFolder_ && mergeTarget_ == index) : 0.f;
-    const float scale = index >= 0 && pressed_ == index && lifted_ < 0 ? 0.92f : 1 + 0.03f * hv + 0.10f * into;
+    const kit::State s = index >= 0 ? states_.Of(c, std::to_wstring(index), hover_ == index, pressed_ == index && lifted_ < 0) : kit::State{};
+    const float sel = index >= 0 ? states_.Hover(c, L"sel:" + std::to_wstring(index), sel_ == index) : 0.f;
+    constexpr float kPlatePadTop = 12.f, kRingPad = 5.f;
+    const float half = std::min((cell.right - cell.left) / 2 - 4, icon * 0.5f + 22);
+    const D2D1_RECT_F plate = D2D1::RectF(cx - half, top - kPlatePadTop, cx + half, top + block + 10);
+    const float plateR = std::min(iconR + std::min(half - icon * 0.5f, kPlatePadTop), std::min(plate.right - plate.left, plate.bottom - plate.top) / 2);
+    if (s.hover > 0.001f || s.press > 0.001f)
+        c.Fill(plate, plateR, kit::Plate(t, s));
+    if (sel > 0.001f)
+        kit::FocusRing(c, t, plate, plateR, sel);
+    const float into = index >= 0 ? states_.Hover(c, std::to_wstring(-10000 - index), lifted_ >= 0 && !dragInFolder_ && mergeTarget_ == index) : 0.f;
+    const float scale = s.press > 0.01f ? kit::PressScale(s.press) : 1 + 0.03f * std::max(s.hover, sel) + 0.10f * into;
     c.BeginGroup(1, scale, cx, top + icon / 2);
-    if (into > 0.01f) {
-        const float r = icon * 0.24f + 4.f;
-        const D2D1_RECT_F ring = D2D1::RectF(ir.left - 5, ir.top - 5, ir.right + 5, ir.bottom + 5);
-        c.Fill(ring, r, Alpha(t.hover, into));
-        c.Stroke(ring, r, Alpha(t.accent, 0.85f * into), 1.75f);
-    }
+    if (into > 0.01f)
+        kit::DropTarget(c, t, D2D1::RectF(ir.left - kRingPad, ir.top - kRingPad, ir.right + kRingPad, ir.bottom + kRingPad), iconR + kRingPad, into);
     if (const auto* folderApps = FolderApps(app.id))
         PaintFolder(c, t, *folderApps, ir);
     else
@@ -761,14 +720,14 @@ void Launchpad::PaintIcon(Canvas& c, const Theme& t, const std::wstring& id, D2D
     else if (IconImage image = catalog_.Icon(id, px); !image.Empty())
         c.Image(key, image, r);
     else
-        c.Fill(r, (r.right - r.left) * 0.22f, Alpha(t.hover, 1.4f));
+        kit::IconPlaceholder(c, t, r);
 }
 
 // A folder as on macOS: a plate of the glass's wash holding its first nine apps, three by three.
 void Launchpad::PaintFolder(Canvas& c, const Theme& t, const std::vector<CatalogApp>& apps, D2D1_RECT_F r)
 {
     const float s = r.right - r.left, pad = s * 0.13f, gap = s * 0.05f, mini = (s - 2 * pad - 2 * gap) / 3;
-    c.Fill(r, s * 0.24f, Alpha(t.hover, 1.6f));
+    kit::IconPlaceholder(c, t, r);
     for (size_t i = 0; i < apps.size() && i < 9; ++i) {
         const int col = int(i % 3), row = int(i / 3);
         const float x = r.left + pad + float(col) * (mini + gap), y = r.top + pad + float(row) * (mini + gap);
@@ -779,11 +738,9 @@ void Launchpad::PaintFolder(Canvas& c, const Theme& t, const std::vector<Catalog
 // While the icons are read: an arc turning once a second in the middle, shown only if it takes a moment.
 void Launchpad::PaintSpinner(Canvas& c, const Theme& t, float shown)
 {
-    const float fade = std::clamp(float((c.now - openedMs_ - 150) / 200), 0.f, 1.f) * shown;
-    if (fade <= 0)
-        return;
-    const float from = float(std::fmod(c.now * 0.36, 360.0));
-    c.Arc(w_ / 2, h_ / 2, 13, from, from + 270, Alpha(t.subtext, fade), 2.5f);
+    c.BeginGroup(shown, 1, w_ / 2, h_ / 2);
+    kit::Activity(c, t, D2D1::Point2F(w_ / 2, h_ / 2), design::kControlActivityLarge, openedMs_);
+    c.EndGroup();
 }
 
 void Launchpad::PaintDots(Canvas& c, const Theme& t)
@@ -791,13 +748,10 @@ void Launchpad::PaintDots(Canvas& c, const Theme& t)
     const int pages = Pages();
     if (pages <= 1)
         return;
-    const float y = h_ - kDotsFromBottom, x0 = w_ / 2 - float(pages - 1) * kDotStep / 2;
-    for (int p = 0; p < pages; ++p) {
-        const float x = x0 + float(p) * kDotStep;
-        const float lit = std::max(0.f, 1 - std::abs(pageShown_ - float(p))); // lit as its page comes
-        c.Circle(x, y, kDot, Alpha(t.text, 0.28f + 0.62f * lit));
-        hits_.push_back({D2D1::RectF(x - kDotStep / 2, y - 12, x + kDotStep / 2, y + 12), -2 - p});
-    }
+    const int hovered = (hoverHit_ <= -2 && hoverHit_ > -2 - pages) ? (-2 - hoverHit_) : -1;
+    const std::vector<D2D1_RECT_F> boxes = kit::PageDots(c, t, w_ / 2, h_ - kDotsFromBottom, pages, pageShown_, hovered);
+    for (int p = 0; p < pages; ++p)
+        hits_.push_back({boxes[size_t(p)], -2 - p});
 }
 
 void Launchpad::PaintDragEdgeArrows(Canvas& c, const Theme& t)
@@ -805,12 +759,11 @@ void Launchpad::PaintDragEdgeArrows(Canvas& c, const Theme& t)
     const DragEdgeHint hint = ComputeDragEdgeHint(lifted_ >= 0, Arranging(), page_, Pages(), dragEdge_, c.now - dragEdgeMs_, kDragEdgeMs);
     if (dragEdge_ != 0)
         c.Continue();
-    const float leftVis = Hover(c, kEdgeLeftAnim, hint.showLeft);
-    const float rightVis = Hover(c, kEdgeRightAnim, hint.showRight);
+    const float leftVis = states_.Hover(c, std::to_wstring(kEdgeLeftAnim), hint.showLeft);
+    const float rightVis = states_.Hover(c, std::to_wstring(kEdgeRightAnim), hint.showRight);
     if (leftVis <= 0.001f && rightVis <= 0.001f)
         return;
 
-    const float gridBottom = grid_.gridTop + float(grid_.rows) * grid_.cellH;
     const float cy = grid_.gridTop + float(grid_.rows) * grid_.cellH * 0.5f;
     const float leftEdge = std::max(kDragEdgeMargin, grid_.gridLeft - 4.f);
     const float rightEdge = std::min(w_ - kDragEdgeMargin, grid_.gridLeft + float(grid_.cols) * grid_.cellW + 4.f);
@@ -820,30 +773,18 @@ void Launchpad::PaintDragEdgeArrows(Canvas& c, const Theme& t)
     auto drawSide = [&](int dir, float vis, float cx) {
         if (vis <= 0.001f)
             return;
-        const D2D1_RECT_F pill = D2D1::RectF(cx - 18.f, cy - 34.f, cx + 18.f, cy + 34.f);
-        const wchar_t* glyph = dir < 0 ? L"\uE76B" : L"\uE76C";
-        if (hint.activeEdge != dir) {
-            c.Fill(pill, 18.f, Alpha(t.hover, 1.35f * vis));
-            c.Stroke(pill, 18.f, Alpha(t.text, 0.16f * vis), 1.f);
-            c.Glyph(glyph, pill, 15.f, Alpha(t.subtext, 0.90f * vis));
-            return;
-        }
-        const D2D1_RECT_F wash = dir < 0 ? D2D1::RectF(0.f, grid_.gridTop, 30.f, gridBottom) : D2D1::RectF(w_ - 30.f, grid_.gridTop, w_, gridBottom);
-        const D2D1_COLOR_F edgeCol = Alpha(t.accent, 0.12f * vis);
-        const D2D1_COLOR_F clearCol = D2D1::ColorF(t.accent.r, t.accent.g, t.accent.b, 0.f);
-        c.Gradient(wash, 0.f, dir < 0 ? edgeCol : clearCol, dir < 0 ? clearCol : edgeCol, false);
-        c.BeginGroup(1.f, 1.06f, cx, cy);
-        c.Fill(pill, 18.f, Alpha(t.accent, 0.18f * vis));
-        if (hint.progress > 0.001f) {
-            c.Clip(D2D1::RectF(pill.left, pill.bottom - 68.f * hint.progress, pill.right, pill.bottom));
-            c.Fill(pill, 18.f, Alpha(t.accent, 0.35f * vis));
-            c.Unclip();
-        }
-        c.Stroke(pill, 18.f, Alpha(t.accent, 0.90f * vis), 1.5f);
-        c.Glyph(glyph, pill, 15.f, Alpha(t.text, vis));
-        c.EndGroup();
-        if (hint.progress < 1.f)
+        constexpr float d = design::kControlIconButtonStandard, r = d / 2;
+        const Icon icon = dir < 0 ? Icon::ChevronLeft : Icon::ChevronRight;
+        const bool active = hint.activeEdge == dir;
+        const float act = states_.Hover(c, dir < 0 ? L"edge-act-l" : L"edge-act-r", active);
+        const D2D1_RECT_F disc = D2D1::RectF(cx - r, cy - r, cx + r, cy + r);
+        c.BeginGroup(vis, 1.f + 0.06f * act, cx, cy);
+        kit::IconButton(c, t, D2D1::Point2F(cx, cy), d, icon, kit::Style::Tinted, kit::State{act});
+        if (act > 0.005f)
+            kit::DropTarget(c, t, disc, r, act);
+        if (active && hint.progress < 1.f)
             c.Continue();
+        c.EndGroup();
     };
     drawSide(-1, leftVis, leftCx);
     drawSide(1, rightVis, rightCx);
