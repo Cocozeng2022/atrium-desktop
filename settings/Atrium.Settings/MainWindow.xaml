@@ -703,6 +703,9 @@
                                 <local:ToggleTile x:Name="GenieSwitch" Title="Genie effect" SwitchName="Minimize with the genie effect"
                                                   Toggled="OnGenieToggled" Flat="True"
                                                   Note="As on macOS, a window being minimized pours into its icon on the Atrium bar." />
+                                <local:ToggleTile x:Name="WindowGlassSwitch" Title="Window liquid glass" SwitchName="Apply liquid glass to app windows"
+                                                  Toggled="OnWindowGlassToggled" Flat="True"
+                                                  Note="Gives other apps' windows the global material's tint, rounded corners and highlight rim through system composition." />
                                 <StackPanel x:Name="GenieSpeedRow" Style="{StaticResource FlatRowStyle}" Visibility="Collapsed">
                                     <TextBlock Text="Genie speed" Style="{StaticResource RowTitleStyle}" />
                                     <local:SegmentTrack>

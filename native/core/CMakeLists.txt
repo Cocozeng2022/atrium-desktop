@@ -76,6 +76,7 @@ add_library(atrium_core_lib STATIC
     shell/start_pins.cpp
     shell/start_layout.cpp
     shell/win_key.cpp
+    shell/window_glass.cpp
     shell/app_registration.cpp
     shell/update_checker.cpp
     shell/system_chrome.cpp

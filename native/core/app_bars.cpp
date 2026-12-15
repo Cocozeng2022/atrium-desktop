@@ -26,6 +26,7 @@
 #include "shell/notification_listener.h"
 #include "shell/shell_launch.h"
 #include "shell/system_chrome.h"
+#include "shell/window_glass.h"
 #include "shell/task_model.h"
 #include "shell/tray_model.h"
 #include "shell/update_checker.h"
@@ -236,6 +237,8 @@ void ApplyDesktopAndSystemSettings(const Settings& s)
     g_app.genie->SetTiming(gt.flightMs, gt.dissolveMs);
     g_app.genie->SetEnabled(s.genieMinimize && s.bar);
     g_app.preview->SetPeek(s.windowPeek);
+    if (g_app.windowGlass)
+        g_app.windowGlass->Apply(s);
     g_app.control->SetStage(g_app.userSettings.stageManager, s.stageOnRight);
     g_app.control->SetModules(s.controlRows, s.controlButtonSize);
     g_app.widgets->SetMaterial(s.widgetMaterial == L"dusk"  ? WidgetMaterial::Dusk :

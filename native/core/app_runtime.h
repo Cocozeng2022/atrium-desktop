@@ -58,6 +58,7 @@ class UpdateChecker;
 class UsbVolumeMonitor;
 class WeChatSource;
 class WinKey;
+class WindowGlass;
 class WindowPreview;
 
 inline constexpr UINT_PTR kStatusTimer = 0x52;        // the bar's status icon
@@ -133,6 +134,7 @@ struct AppState {
     std::unique_ptr<DesktopWidgets> widgets;
     std::unique_ptr<DesktopIconAvoider> desktopIcons; // desktopIconsAvoid; made when first turned on
     std::unique_ptr<SystemChrome> chrome;
+    std::unique_ptr<WindowGlass> windowGlass; // windowGlass: other apps' windows in the global material
     std::unique_ptr<GlassMenu> menu;
     std::unique_ptr<MenuBar> menuBar; // the primary (or fixed) display's menu bar, owning shared weather/radio sources
     std::vector<std::unique_ptr<MenuBar>> secondaryMenuBars;

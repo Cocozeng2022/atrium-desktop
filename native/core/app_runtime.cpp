@@ -34,6 +34,7 @@
 #include "shell/usb_volume.h"
 #include "shell/wechat_source.h"
 #include "shell/win_key.h"
+#include "shell/window_glass.h"
 #include "ui/calendar_panel.h"
 #include "ui/control_center.h"
 #include "ui/desktop_widgets.h"
@@ -626,6 +627,7 @@ void InitializeSubsystems(HINSTANCE instance, Settings& settings)
     g_app.usb = std::make_unique<UsbVolumeMonitor>([host = g_app.host] { PostMessageW(host, WM_USB, 0, 0); });
     BindNoteAndWidgetCallbacks();
     g_app.preview = std::make_unique<WindowPreview>(instance);
+    g_app.windowGlass = std::make_unique<WindowGlass>();
     g_app.ime = std::make_unique<ImeBubble>(instance);
     g_app.moonrise = std::make_unique<Moonrise>(instance);
     g_app.moonrise->onActivate = [](const std::wstring& key, HMONITOR monitor) {

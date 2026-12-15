@@ -223,6 +223,9 @@ struct Settings {
     bool genieMinimize = false;      // windows minimize into their bar icon with the genie effect
     std::wstring genieSpeed = L"normal"; // fastest | fast | normal | slow
     bool windowPeek = true;          // resting on a window's picture in the bar's preview shows that window, the others veiled
+    // System app windows in the glass (shell/window_glass.h): other apps' top-level windows get the
+    // global material's tint, rounded corners and highlight rim through system composition.
+    bool windowGlass = false;
     bool hideBanners = false;        // Do Not Disturb: no system banners, the notifications still become cards
     bool winKeyStart = false;        // the Windows key alone opens Atrium's start menu instead of Windows'
     bool winNumbers = false;         // Win + 1..9, 0 open the bar's apps
