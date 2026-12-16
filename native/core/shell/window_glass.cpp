@@ -66,15 +66,15 @@ using SetWindowCompositionAttributeFn = BOOL(WINAPI*)(HWND, CompositionAttribute
 
 SetWindowCompositionAttributeFn CompositionSetter()
 {
-    static const SetWindowCompositionAttributeFn fn = [] {
+    static const SetWindowCompositionAttributeFn kFn = [] {
         const HMODULE user32 = GetModuleHandleW(L"user32.dll");
         const FARPROC proc = user32 ? GetProcAddress(user32, "SetWindowCompositionAttribute") : nullptr;
         SetWindowCompositionAttributeFn out = nullptr;
         static_assert(sizeof(out) == sizeof(proc));
-        std::memcpy(&out, &proc, sizeof(out));
+        std::memcpy(reinterpret_cast<void*>(&out), reinterpret_cast<const void*>(&proc), sizeof(out));
         return out;
     }();
-    return fn;
+    return kFn;
 }
 
 bool SetAccent(HWND window, int state, DWORD color)
@@ -104,7 +104,7 @@ struct WindowGlass::Impl {
 
     static BOOL CALLBACK Collect(HWND window, LPARAM context)
     {
-        static_cast<Impl*>(reinterpret_cast<void*>(context))->ApplyWindow(window);
+        reinterpret_cast<Impl*>(context)->ApplyWindow(window);
         return TRUE;
     }
 
@@ -144,8 +144,19 @@ struct WindowGlass::Impl {
         if (className.starts_with(L"Atrium"))
             return false;
         constexpr std::wstring_view kShellClasses[] = {
-            L"Progman", L"WorkerW", L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Windows.UI.Core.CoreWindow", L"Xaml_WindowedPopupClass",
-            L"ForegroundStaging", L"MultitaskingViewFrame", L"tooltips_class32", L"#32768", L"#32770", L"SysShadow", L"TaskListThumbnailWnd",
+            L"Progman",
+            L"WorkerW",
+            L"Shell_TrayWnd",
+            L"Shell_SecondaryTrayWnd",
+            L"Windows.UI.Core.CoreWindow",
+            L"Xaml_WindowedPopupClass",
+            L"ForegroundStaging",
+            L"MultitaskingViewFrame",
+            L"tooltips_class32",
+            L"#32768",
+            L"#32770",
+            L"SysShadow",
+            L"TaskListThumbnailWnd",
         };
         for (const std::wstring_view skip : kShellClasses)
             if (className == skip)
@@ -161,9 +172,7 @@ struct WindowGlass::Impl {
         if (GetWindowTextLengthW(window) == 0)
             return false;
         DWORD cloaked = 0;
-        if (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0)
-            return false;
-        return true;
+        return !(SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0);
     }
 
     DWORD RimColor() const
@@ -185,7 +194,7 @@ struct WindowGlass::Impl {
         // ACCENT_ENABLE_ACRYLICBLURBEHIND wants 0xAABBGGRR: opacity from the material's transparency
         // (1 = clear glass, no veil), hue from its tint.
         const double clear = std::clamp(material.transparency, 0.0, 1.0);
-        const uint32_t alpha = static_cast<uint32_t>(std::lround((1.0 - clear) * 255.0));
+        const auto alpha = static_cast<uint32_t>(std::lround((1.0 - clear) * 255.0));
         const uint32_t r = (material.tint >> 16) & 0xFF;
         const uint32_t g = (material.tint >> 8) & 0xFF;
         const uint32_t b = material.tint & 0xFF;
@@ -305,23 +314,17 @@ struct WindowGlass::Impl {
                 if (IsWindow(entry.first))
                     Paint(entry.first);
         }
-        EnumWindows(&Impl::Collect, reinterpret_cast<LPARAM>(static_cast<void*>(this)));
-        Log(L"window-glass: %s, %zu window(s) in %s glass (tint #%06X, transparency %.2f)",
-            first ? L"on" : L"material changed", applied.size(), material.preset == L"frosted" ? L"frosted" : L"liquid", material.tint & 0xFFFFFF, material.transparency);
+        EnumWindows(&Impl::Collect, reinterpret_cast<LPARAM>(this));
+        Log(L"window-glass: %s, %zu window(s) in %s glass (tint #%06X, transparency %.2f)", first ? L"on" : L"material changed", applied.size(),
+            material.preset == L"frosted" ? L"frosted" : L"liquid", material.tint & 0xFFFFFF, material.transparency);
     }
 };
 
 WindowGlass::WindowGlass() : impl_(std::make_unique<Impl>()) {}
 
-WindowGlass::~WindowGlass()
-{
-    Shutdown();
-}
+WindowGlass::~WindowGlass() { Shutdown(); }
 
-void WindowGlass::Apply(const Settings& settings)
-{
-    impl_->ApplySettings(settings);
-}
+void WindowGlass::Apply(const Settings& settings) { impl_->ApplySettings(settings); }
 
 void WindowGlass::Shutdown()
 {
