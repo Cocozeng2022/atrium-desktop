@@ -485,7 +485,13 @@ void TrayPanel::ActivateIcon(const TrayIcon& selected, RECT cell, bool right)
         FollowMenuAt(at, selected.exe, menuPid), lastClick_.reset();
         KillTimer(surface_.Hwnd(), kClickTimer), KillTimer(surface_.Hwnd(), kSettleTimer);
         hoverSettle_ = false;
-        StartMenuSession(selected), model_.Click(selected, true, cell);
+        StartMenuSession(selected);
+        // Our panel is topmost, which hides the native menu the app is about to
+        // open in response to the forwarded right click. Step aside after the
+        // session starts (its EndPopupSession could restore topmost) so the menu
+        // can appear and be followed; the menu session restores topmost on exit.
+        YieldTopmostForPointerFallback();
+        model_.Click(selected, true, cell);
         return;
     }
     EndPopupSession();
