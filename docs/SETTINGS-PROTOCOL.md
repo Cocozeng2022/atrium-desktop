@@ -11,7 +11,7 @@
 | `version` | number | 1–2 | 2 | 架构版本。2（v0.6）：读取版本 1 的文件时忽略其中的 `notifyListener`（版本 1 保存的是旧默认值“关”），即迁移为开启；没有 `version` 的输入（管道的部分更新）不迁移 |
 | `preset` | string | `liquid` / `frosted` / `custom` | `liquid` | 仅用于界面显示 |
 | `transparency` | number | 0–1 | 0.95 | 1 = 完全不染色；着色混合 = 1 − transparency |
-| `blur` | number | 0–1 | 0.50 | 模糊强度：主要决定 mip 级别（1 + 4.5 × blur），低值时与清晰采样混合 |
+| `blur` | number | 0–1 | 0.05 | 模糊强度：主要决定 mip 级别（1 + 4.5 × blur），低值时与清晰采样混合；液态预设接近清澈 |
 | `refraction` | number | 0–60 DIP | 30 | 边缘最大采样偏移 |
 | `edge` | number | 1–80 DIP | 24 | 发生折射的边缘宽度 |
 | `dispersion` | number | 0–0.5 | 0.30 | 通道分离比例 |
