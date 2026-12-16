@@ -34,6 +34,10 @@ constexpr wchar_t kNightLightKey[] =
     L"default$windows.data.bluelightreduction.bluelightreductionstate\\windows.data.bluelightreduction.bluelightreductionstate";
 constexpr wchar_t kPersonalizeKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 constexpr wchar_t kEnergySaverKey[] = L"Software\\Atrium\\EnergySaver";
+// Windows 11 24H2+ replaced Battery Saver with Energy Saver. Its user choice lives
+// here (1 = on, 2 = off); the old SUB_ENERGYSAVER power setting is gone on these builds.
+constexpr wchar_t kEnergySaverStateKey[] = L"SYSTEM\\CurrentControlSet\\Control\\Power";
+constexpr wchar_t kEnergySaverStateValue[] = L"EnergySaverState";
 constexpr wchar_t kRadioStateKey[] = L"SYSTEM\\CurrentControlSet\\Control\\RadioManagement\\SystemRadioState";
 constexpr CLSID kRadioManagementClsid = {0x581333F6, 0x28DB, 0x41BE, {0xBC, 0x7A, 0xFF, 0x20, 0x1F, 0x12, 0xF3, 0xF6}};
 constexpr IID kIRadioManagerIid = {0xDB3AFBFB, 0x08E6, 0x46C6, {0xAA, 0x70, 0xBF, 0x9A, 0x34, 0xC3, 0x0A, 0xB7}};
@@ -266,6 +270,16 @@ bool SetNightLight(bool on)
 
 std::optional<bool> ReadEnergySaver()
 {
+    // Windows 11 24H2+ stores the user's Energy Saver choice here (1 = on, 2 = off).
+    // SYSTEM_POWER_STATUS.SystemStatusFlag is 0 on AC power even when the user has
+    // left energy saver enabled, so it cannot be trusted as the tile's state.
+    if (const auto state = ReadRegDword(HKEY_LOCAL_MACHINE, kEnergySaverStateKey, kEnergySaverStateValue)) {
+        if (*state == 1)
+            return true;
+        if (*state == 2)
+            return false;
+    }
+    // Older builds without the value: the legacy flag is the best signal available.
     SYSTEM_POWER_STATUS sps{};
     if (!GetSystemPowerStatus(&sps))
         return std::nullopt;
@@ -332,6 +346,24 @@ EnergySaverPlan PlanEnergySaver(const EnergySaverInput& in)
 bool SetEnergySaver(bool on)
 {
     std::scoped_lock lock(g_energyMutex);
+
+    // Windows 11 24H2+ (Energy Saver): the togglable state is the EnergySaverState
+    // DWORD (1 = on, 2 = off). The old SUB_ENERGYSAVER threshold below was removed
+    // in these builds (PowerReadACValueIndex returns ERROR_FILE_NOT_FOUND), which is
+    // why clicking the tile used to fail and fall back to opening Settings. Write
+    // the modern value first and notify the shell so the change takes effect live.
+    HKEY stateKey = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kEnergySaverStateKey, 0, KEY_SET_VALUE, &stateKey) == ERROR_SUCCESS) {
+        const DWORD state = on ? 1 : 2;
+        const LSTATUS rc = RegSetValueExW(stateKey, kEnergySaverStateValue, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&state), sizeof(state));
+        RegCloseKey(stateKey);
+        if (rc == ERROR_SUCCESS) {
+            SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"Power"), SMTO_ABORTIFHUNG, 2000, nullptr);
+            return true;
+        }
+    }
+
+    // Legacy Battery Saver path for pre-24H2 builds where the power setting exists.
     GUID* active = nullptr;
     if (PowerGetActiveScheme(nullptr, &active) != ERROR_SUCCESS || !active)
         return false;
