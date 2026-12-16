@@ -29,7 +29,7 @@ inline constexpr const wchar_t* kMenuBarFixedItems[] = {L"weather", L"bluetooth"
 struct Material {
     std::wstring preset = L"liquid"; // liquid | frosted | custom (informational)
     double transparency = 0.95;      // 0 = fully tinted, 1 = clear glass
-    double blur = 0.05;              // 0 = sharp backdrop, 1 = fully frosted
+    double blur = 0.50;              // 0 = sharp backdrop, 1 = fully frosted
     double refraction = 30;          // max sample displacement at the rim
     double edge = 24;                // width of the refracting rim
     double dispersion = 0.30;        // relative channel spread of the refraction
@@ -40,21 +40,21 @@ struct Material {
 };
 
 // What a piece of glass belongs to. Each but Global may have a material of its own
-// (Settings::materials, under kMaterialKeys); without one it takes the global material.
-// Window is the glass on other apps' windows; Popup is Atrium's own floating panels.
-enum class MaterialSurface : uint8_t { Global, Taskbar, Start, Launchpad, Spotlight, Widgets, Window, Popup };
-inline constexpr size_t kMaterialSurfaces = 8;
+// (Settings::materials, under kMaterialKeys); without one it takes the global material,
+// as do the popups not named here (notifications, control centre, tray, menus).
+enum class MaterialSurface : uint8_t { Global, Taskbar, Start, Launchpad, Spotlight, Widgets };
+inline constexpr size_t kMaterialSurfaces = 6;
 inline constexpr const wchar_t* kMaterialKeys[kMaterialSurfaces] = {
-    nullptr, L"materialTaskbar", L"materialStart", L"materialLaunchpad", L"materialSpotlight", L"materialWidgets", L"materialWindow", L"materialPopup"};
+    nullptr, L"materialTaskbar", L"materialStart", L"materialLaunchpad", L"materialSpotlight", L"materialWidgets"};
 
 struct Settings {
     static constexpr int kVersion = 2; // 2: Windows notifications on by default (v1 files are migrated)
 
     // Material (presets change only these). Liquid follows macOS Liquid Glass:
-    // clear centre with no frosting, strong lensing over a wide rim, visible dispersion.
+    // nearly clear centre, strong lensing over a wide rim, visible dispersion.
     std::wstring preset = L"liquid"; // liquid | frosted | custom (informational)
     double transparency = 0.95;      // 0 = fully tinted, 1 = clear glass
-    double blur = 0.05;              // 0 = sharp backdrop, 1 = fully frosted
+    double blur = 0.50;              // 0 = sharp backdrop, 1 = fully frosted
     double refraction = 30;          // max sample displacement at the rim
     double edge = 24;                // width of the refracting rim
     double dispersion = 0.30;        // relative channel spread of the refraction
@@ -65,7 +65,7 @@ struct Settings {
     std::array<std::optional<Material>, kMaterialSurfaces> materials;
 
     // Layout and content.
-    double cornerRadius = 42;        // clamped to half the bar height when drawn
+    double cornerRadius = 30;        // clamped to half the bar height when drawn
     double width = 1200;             // maximum width when autoWidth
     double height = 60;
     double margin = 12;              // gap above the bottom of the work area (DIP, on the 4 grid)
@@ -223,11 +223,6 @@ struct Settings {
     bool genieMinimize = false;      // windows minimize into their bar icon with the genie effect
     std::wstring genieSpeed = L"normal"; // fastest | fast | normal | slow
     bool windowPeek = true;          // resting on a window's picture in the bar's preview shows that window, the others veiled
-    // System app windows in the glass (shell/window_glass.h): other apps' top-level windows get the
-    // Window material's clear glass, rounded corners and highlight rim through system composition.
-    bool windowGlass = false;
-    // Atrium's own floating panels (control centre, notifications, calendar, menus and trays).
-    bool popupGlass = true;
     bool hideBanners = false;        // Do Not Disturb: no system banners, the notifications still become cards
     bool winKeyStart = false;        // the Windows key alone opens Atrium's start menu instead of Windows'
     bool winNumbers = false;         // Win + 1..9, 0 open the bar's apps
