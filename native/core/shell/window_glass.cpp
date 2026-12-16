@@ -27,6 +27,9 @@
 #ifndef DWMWA_SYSTEMBACKDROP_TYPE
 #define DWMWA_SYSTEMBACKDROP_TYPE 38
 #endif
+#ifndef DWMSBT_NONE
+#define DWMSBT_NONE 0 // no system backdrop: the window's own clear glass shows the wallpaper through
+#endif
 #ifndef DWMSBT_TRANSIENTWINDOW
 #define DWMSBT_TRANSIENTWINDOW 3 // acrylic: the windows behind the glass are blurred live
 #endif
@@ -94,7 +97,8 @@ struct WindowGlass::Impl {
         DWORD backdrop = 0;
         DWORD corner = 0;
         DWORD border = 0;
-        bool hasBackdrop = false, hasCorner = false, hasBorder = false, accentApplied = false;
+        LONG_PTR exStyle = 0;
+        bool hasBackdrop = false, hasCorner = false, hasBorder = false, accentApplied = false, layeredApplied = false;
     };
 
     bool enabled = false;
@@ -214,9 +218,23 @@ struct WindowGlass::Impl {
         return (alpha << 24) | (b << 16) | (g << 8) | r;
     }
 
+    // Liquid is a clear material: the window itself becomes slightly translucent so
+    // its whole client area (lists, cards, toolbars) shows the wallpaper through, not
+    // just the title bar. Frosted keeps the old acrylic backdrop for the frosted preset.
+    bool Frosted() const { return material.blur >= 0.7; }
+
+    static BYTE ClearAlpha(double transparency)
+    {
+        // 255 = opaque, lower = more wallpaper. The clear end (~0.95) lands near 222,
+        // enough glass to read through without losing the ink of the app's own text.
+        const double clear = std::clamp(transparency, 0.0, 1.0);
+        return static_cast<BYTE>(std::lround(255.0 - 35.0 * clear));
+    }
+
     bool Paint(HWND window) const
     {
-        const DWORD backdrop = DWMSBT_TRANSIENTWINDOW;
+        const bool frosted = Frosted();
+        const DWORD backdrop = frosted ? DWMSBT_TRANSIENTWINDOW : DWMSBT_NONE;
         DwmSetWindowAttribute(window, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
         const DWORD corner = material.edge > 0.0 ? DWMWCP_ROUND : DWMWCP_DEFAULT;
         DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
@@ -224,24 +242,41 @@ struct WindowGlass::Impl {
             const DWORD rim = RimColor();
             DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, &rim, sizeof(rim));
         }
+        if (!frosted) {
+            // A layered window keeps the app painting its own text and section cards:
+            // only the composited result is translucent, so partitions stay crisp and
+            // no foreign process is injected. Eligibility skips windows that arrived
+            // layered; only windows we layered here are restored below.
+            const LONG_PTR exStyle = GetWindowLongPtrW(window, GWL_EXSTYLE);
+            if ((exStyle & WS_EX_LAYERED) == 0)
+                SetWindowLongPtrW(window, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
+            SetLayeredWindowAttributes(window, 0, ClearAlpha(material.transparency), LWA_ALPHA);
+            return false; // no accent to undo: it was the white-text and frosted-glass cause
+        }
         if (DrawsOwnText(window))
-            return false; // backdrop only; an accent tint would wash out the text
+            return false; // frosted backdrop only; an accent tint would wash out the text
         return SetAccent(window, kAccentAcrylicBlurBehind, TintColor());
     }
 
     void ApplyWindow(HWND window)
     {
-        if (!enabled || !Eligible(window))
+        if (!enabled || !IsWindow(window))
             return;
+        // A window we made layered must stay eligible on later material changes:
+        // Eligible() deliberately skips windows that were layered before we saw them.
         if (applied.contains(window)) {
             Paint(window);
             return;
         }
+        if (!Eligible(window))
+            return;
         Original original;
+        original.exStyle = GetWindowLongPtrW(window, GWL_EXSTYLE);
         original.hasBackdrop = SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_SYSTEMBACKDROP_TYPE, &original.backdrop, sizeof(original.backdrop)));
         original.hasCorner = SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &original.corner, sizeof(original.corner)));
         original.hasBorder = SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_BORDER_COLOR, &original.border, sizeof(original.border)));
         original.accentApplied = Paint(window);
+        original.layeredApplied = !Frosted() && (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_LAYERED) != 0;
         applied.emplace(window, original);
     }
 
@@ -265,6 +300,10 @@ struct WindowGlass::Impl {
             }
             if (original.accentApplied)
                 SetAccent(window, kAccentDisabled, 0);
+            if (original.layeredApplied) {
+                SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+                SetWindowLongPtrW(window, GWL_EXSTYLE, original.exStyle);
+            }
         }
         applied.erase(it);
     }
@@ -317,6 +356,7 @@ struct WindowGlass::Impl {
             enabled = false;
             return;
         }
+        const bool wasFrosted = Frosted();
         const bool first = !enabled;
         const bool changed = first || !(wanted == material);
         material = wanted;
@@ -324,14 +364,37 @@ struct WindowGlass::Impl {
         InstallHooks();
         if (!changed)
             return;
+        if (!first && wasFrosted != Frosted()) {
+            // Undo the old mode's effect before painting the new one: an acrylic
+            // accent and a layered window are different compositing paths.
+            for (auto& entry : applied) {
+                const HWND window = entry.first;
+                if (!IsWindow(window))
+                    continue;
+                if (wasFrosted && entry.second.accentApplied) {
+                    SetAccent(window, kAccentDisabled, 0);
+                    entry.second.accentApplied = false;
+                }
+                if (!wasFrosted && entry.second.layeredApplied) {
+                    SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+                    SetWindowLongPtrW(window, GWL_EXSTYLE, entry.second.exStyle);
+                    entry.second.layeredApplied = false;
+                }
+            }
+        }
         if (!first) {
-            for (const auto& entry : applied)
-                if (IsWindow(entry.first))
-                    Paint(entry.first);
+            for (auto& entry : applied) {
+                const HWND window = entry.first;
+                if (!IsWindow(window))
+                    continue;
+                Paint(window);
+                if (!Frosted() && (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_LAYERED) != 0)
+                    entry.second.layeredApplied = true;
+            }
         }
         EnumWindows(&Impl::Collect, reinterpret_cast<LPARAM>(this));
-        Log(L"window-glass: %s, %zu window(s) in %s glass (tint #%06X, transparency %.2f)", first ? L"on" : L"material changed", applied.size(),
-            material.preset == L"frosted" ? L"frosted" : L"liquid", material.tint & 0xFFFFFF, material.transparency);
+        Log(L"window-glass: %s, %zu window(s) in %s glass (tint #%06X, transparency %.2f, alpha %u)", first ? L"on" : L"material changed", applied.size(),
+            Frosted() ? L"frosted" : L"clear liquid", material.tint & 0xFFFFFF, material.transparency, unsigned(ClearAlpha(material.transparency)));
     }
 };
 
