@@ -41,11 +41,14 @@ struct Material {
 
 // What a piece of glass belongs to. Each but Global may have a material of its own
 // (Settings::materials, under kMaterialKeys); without one it takes the global material,
-// as do the popups not named here (notifications, control centre, tray, menus).
-enum class MaterialSurface : uint8_t { Global, Taskbar, Start, Launchpad, Spotlight, Widgets };
-inline constexpr size_t kMaterialSurfaces = 6;
+// as do the popups not named here (notifications, tray, menus).
+// Popup: the window-preview cards and the control centre's quick-setting cards —
+// given their own material so they can be made truly translucent without following
+// the taskbar's glass (which samples the desktop wallpaper behind it).
+enum class MaterialSurface : uint8_t { Global, Taskbar, Start, Launchpad, Spotlight, Widgets, Popup };
+inline constexpr size_t kMaterialSurfaces = 7;
 inline constexpr const wchar_t* kMaterialKeys[kMaterialSurfaces] = {
-    nullptr, L"materialTaskbar", L"materialStart", L"materialLaunchpad", L"materialSpotlight", L"materialWidgets"};
+    nullptr, L"materialTaskbar", L"materialStart", L"materialLaunchpad", L"materialSpotlight", L"materialWidgets", L"materialPopup"};
 
 struct Settings {
     static constexpr int kVersion = 2; // 2: Windows notifications on by default (v1 files are migrated)
