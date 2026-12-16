@@ -29,7 +29,7 @@ inline constexpr const wchar_t* kMenuBarFixedItems[] = {L"weather", L"bluetooth"
 struct Material {
     std::wstring preset = L"liquid"; // liquid | frosted | custom (informational)
     double transparency = 0.95;      // 0 = fully tinted, 1 = clear glass
-    double blur = 0.50;              // 0 = sharp backdrop, 1 = fully frosted
+    double blur = 0.05;              // 0 = sharp backdrop, 1 = fully frosted
     double refraction = 30;          // max sample displacement at the rim
     double edge = 24;                // width of the refracting rim
     double dispersion = 0.30;        // relative channel spread of the refraction
@@ -51,10 +51,10 @@ struct Settings {
     static constexpr int kVersion = 2; // 2: Windows notifications on by default (v1 files are migrated)
 
     // Material (presets change only these). Liquid follows macOS Liquid Glass:
-    // nearly clear centre, strong lensing over a wide rim, visible dispersion.
+    // clear centre with no frosting, strong lensing over a wide rim, visible dispersion.
     std::wstring preset = L"liquid"; // liquid | frosted | custom (informational)
     double transparency = 0.95;      // 0 = fully tinted, 1 = clear glass
-    double blur = 0.50;              // 0 = sharp backdrop, 1 = fully frosted
+    double blur = 0.05;              // 0 = sharp backdrop, 1 = fully frosted
     double refraction = 30;          // max sample displacement at the rim
     double edge = 24;                // width of the refracting rim
     double dispersion = 0.30;        // relative channel spread of the refraction
