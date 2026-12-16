@@ -23,7 +23,7 @@ constexpr UINT kPresentFallbackMs = 150; // force Present() if glass presentatio
 constexpr double kGlassWaitMs = 300;     // then a plain panel stands in for missing glass
 
 GlassHost* g_host = nullptr;
-bool g_capturable = false, g_captureVisible = false, g_popupGlass = true;
+bool g_capturable = false, g_captureVisible = false;
 std::vector<Surface*> g_all;
 
 bool HasPendingUserInput()
@@ -110,7 +110,6 @@ Surface::Surface(HINSTANCE instance, const wchar_t* title, bool activatable, flo
     // in what it samples (Desktop Duplication always leaves it out; other
     // captures only while the bar uses Windows.Graphics.Capture).
     g_all.push_back(this);
-    ApplyGlassState(); // honour a popup-glass-off setting for surfaces created later
     ApplyCaptureExclusion();
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(dwrite_.put())))) {
         dwrite_ = nullptr;
@@ -153,18 +152,6 @@ void Surface::SetGlassHost(GlassHost* host)
     }
     if (!host)
         FramePump::Get().Shutdown();
-}
-void Surface::SetPopupGlass(bool on)
-{
-    if (on == g_popupGlass)
-        return;
-    g_popupGlass = on;
-    const std::vector<Surface*> surfaces = g_all;
-    for (Surface* s : surfaces) {
-        if (std::ranges::find(g_all, s) == g_all.end())
-            continue;
-        s->ApplyGlassState();
-    }
 }
 void Surface::SetCapturable(bool capturable) { g_capturable = capturable; }
 void Surface::ApplyCaptureExclusion() { SetCaptureExclusion(hwnd_, (g_capturable || g_captureVisible) && !private_); }
@@ -283,25 +270,15 @@ void Surface::SetMaterial(MaterialSurface material)
     if (material == material_)
         return;
     material_ = material;
-    ApplyGlassState();
     if (visible_ || hiding_)
         PublishPanel();
 }
 
 void Surface::SetGlassless(bool on)
 {
-    if (on == explicitGlassless_)
+    if (on == glassless_)
         return;
-    explicitGlassless_ = on;
-    ApplyGlassState();
-}
-
-void Surface::ApplyGlassState()
-{
-    const bool want = explicitGlassless_ || (material_ == MaterialSurface::Popup && !g_popupGlass);
-    if (want == glassless_)
-        return;
-    if (want) {
+    if (on) {
         // Withdraw the glass layer while it is still published, then paint without waiting for it.
         const bool visible = visible_, hiding = hiding_;
         visible_ = hiding_ = false;
