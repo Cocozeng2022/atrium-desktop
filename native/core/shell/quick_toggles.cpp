@@ -352,12 +352,18 @@ EnergySaverPlan PlanEnergySaver(const EnergySaverInput& in)
 // Names Windows uses for the Energy/Battery Saver quick-setting tile, across
 // the localisations Atrium ships. Matched case-insensitively as a substring.
 const wchar_t* const kEnergySaverTileNames[] = {
-    L"Energy saver", L"Battery saver", L"Energy Saver", L"Battery Saver",
+    L"Energy saver",
+    L"Battery saver",
+    L"Energy Saver",
+    L"Battery Saver",
     L"\u8282\u80fd\u6a21\u5f0f",        // 节能模式 (zh-Hans)
     L"\u8282\u7535\u6a21\u5f0f",        // 节电模式
     L"\u7701\u7535\u6a21\u5f0f",        // 省电模式
-    L"\u8282\u80fd", L"\u7701\u7535",   // 节能 / 省电
-    L"Risparmio energia", L"Ahorro de energ\u00eda", L"\u00c9conomie d'\u00e9nergie",
+    L"\u8282\u80fd",
+    L"\u7701\u7535",   // 节能 / 省电
+    L"Risparmio energia",
+    L"Ahorro de energ\u00eda",
+    L"\u00c9conomie d'\u00e9nergie",
 };
 
 bool TileNameMatches(const std::wstring& name)
@@ -366,8 +372,7 @@ bool TileNameMatches(const std::wstring& name)
         return false;
     for (const wchar_t* candidate : kEnergySaverTileNames) {
         const std::wstring c(candidate);
-        if (c.size() <= name.size() &&
-            std::equal(c.begin(), c.end(), name.begin(), [](wchar_t a, wchar_t b) { return towlower(a) == towlower(b); }))
+        if (c.size() <= name.size() && std::equal(c.begin(), c.end(), name.begin(), [](wchar_t a, wchar_t b) { return towlower(a) == towlower(b); }))
             return true;
     }
     return false;
@@ -379,8 +384,17 @@ void SendChordKey(WORD vk, bool withWin)
 {
     INPUT in[4]{};
     int n = 0;
-    auto press = [&](WORD key) { in[n].type = INPUT_KEYBOARD; in[n].ki.wVk = key; ++n; };
-    auto release = [&](WORD key) { in[n].type = INPUT_KEYBOARD; in[n].ki.wVk = key; in[n].ki.dwFlags = KEYEVENTF_KEYUP; ++n; };
+    auto press = [&](WORD key) {
+        in[n].type = INPUT_KEYBOARD;
+        in[n].ki.wVk = key;
+        ++n;
+    };
+    auto release = [&](WORD key) {
+        in[n].type = INPUT_KEYBOARD;
+        in[n].ki.wVk = key;
+        in[n].ki.dwFlags = KEYEVENTF_KEYUP;
+        ++n;
+    };
     if (withWin)
         press(VK_LWIN);
     press(vk);
