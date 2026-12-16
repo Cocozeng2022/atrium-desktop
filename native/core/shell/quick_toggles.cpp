@@ -1,6 +1,9 @@
 #include "shell/quick_toggles.h"
+#include "log.h"
 
+#include <winrt/base.h>
 #include <windows.h>
+#include <uiautomation.h>
 #include <asyncinfo.h>
 #include <powrprof.h>
 #include <powersetting.h>
@@ -13,6 +16,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cwctype>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -343,6 +347,136 @@ EnergySaverPlan PlanEnergySaver(const EnergySaverInput& in)
     return plan;
 }
 
+// Names Windows uses for the Energy/Battery Saver quick-setting tile, across
+// the localisations Atrium ships. Matched case-insensitively as a substring.
+const wchar_t* const kEnergySaverTileNames[] = {
+    L"Energy saver", L"Battery saver", L"Energy Saver", L"Battery Saver",
+    L"\u8282\u80fd\u6a21\u5f0f",        // 节能模式 (zh-Hans)
+    L"\u8282\u7535\u6a21\u5f0f",        // 节电模式
+    L"\u7701\u7535\u6a21\u5f0f",        // 省电模式
+    L"\u8282\u80fd", L"\u7701\u7535",   // 节能 / 省电
+    L"Risparmio energia", L"Ahorro de energ\u00eda", L"\u00c9conomie d'\u00e9nergie",
+};
+
+bool TileNameMatches(const std::wstring& name)
+{
+    if (name.empty())
+        return false;
+    for (const wchar_t* candidate : kEnergySaverTileNames) {
+        const std::wstring c(candidate);
+        if (c.size() <= name.size() &&
+            std::equal(c.begin(), c.end(), name.begin(), [](wchar_t a, wchar_t b) { return towlower(a) == towlower(b); }))
+            return true;
+    }
+    return false;
+}
+
+// Sends a virtual key, optionally chorded with Windows, in one SendInput batch
+// (keybd_event is deprecated; the build treats warnings as errors).
+void SendChordKey(WORD vk, bool withWin)
+{
+    INPUT in[4]{};
+    int n = 0;
+    auto press = [&](WORD key) { in[n].type = INPUT_KEYBOARD; in[n].ki.wVk = key; ++n; };
+    auto release = [&](WORD key) { in[n].type = INPUT_KEYBOARD; in[n].ki.wVk = key; in[n].ki.dwFlags = KEYEVENTF_KEYUP; ++n; };
+    if (withWin)
+        press(VK_LWIN);
+    press(vk);
+    release(vk);
+    if (withWin)
+        release(VK_LWIN);
+    SendInput(UINT(n), in, sizeof(INPUT));
+}
+
+// Drive the Windows quick settings through UI Automation: open the panel
+// (Win+A), find the Energy Saver toggle and invoke it, then close the panel.
+// This needs no elevation — the shell performs the HKLM write as itself.
+// `want` is the desired state; a tile already in that state is left untouched.
+bool SetEnergySaverViaQuickSettings(bool want)
+{
+    // COM must be up on this worker thread; Apartment or MTA both work for UIA.
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const bool needUninit = SUCCEEDED(co);
+    bool done = false;
+    do {
+        winrt::com_ptr<IUIAutomation> uia;
+        HRESULT hr = CoCreateInstance(__uuidof(CUIAutomation8), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(uia.put()));
+        if (FAILED(hr))
+            hr = CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(uia.put()));
+        if (FAILED(hr))
+            break;
+
+        // A tile toggles; read the current state so we don't invert the wrong way.
+        const auto before = ReadEnergySaver();
+        if (before && *before == want) { // already in the wanted state
+            done = true;
+            break;
+        }
+
+        // Open the quick settings panel.
+        SendChordKey('A', true); // Win+A
+        Sleep(700);
+
+        winrt::com_ptr<IUIAutomationElement> root;
+        if (FAILED(uia->GetRootElement(root.put())))
+            break;
+
+        VARIANT v{};
+        v.vt = VT_I4;
+        v.lVal = UIA_ButtonControlTypeId;
+        winrt::com_ptr<IUIAutomationCondition> typeCond;
+        if (FAILED(uia->CreatePropertyCondition(UIA_ControlTypePropertyId, v, typeCond.put())))
+            break;
+
+        winrt::com_ptr<IUIAutomationElementCollection> buttons;
+        if (SUCCEEDED(root->FindAll(TreeScope_Descendants, typeCond.get(), buttons.put()))) {
+            int count = 0;
+            buttons->get_Count(&count);
+            for (int i = 0; i < count && !done; ++i) {
+                winrt::com_ptr<IUIAutomationElement> el;
+                if (FAILED(buttons->GetElement(i, el.put())))
+                    continue;
+                BSTR bstr = nullptr;
+                if (FAILED(el->get_CurrentName(&bstr)) || !bstr)
+                    continue;
+                const std::wstring name(bstr, SysStringLen(bstr));
+                SysFreeString(bstr);
+                if (!TileNameMatches(name))
+                    continue;
+
+                // Prefer TogglePattern (its ToggleState tells us the current value);
+                // some builds expose the tile as an InvokePattern button instead.
+                winrt::com_ptr<IUIAutomationTogglePattern> toggle;
+                if (SUCCEEDED(el->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(toggle.put())))) {
+                    ToggleState state = ToggleState_Off;
+                    if (SUCCEEDED(toggle->get_CurrentToggleState(&state)) && (state == ToggleState_On) != want) {
+                        if (SUCCEEDED(toggle->Toggle()))
+                            done = true;
+                    } else {
+                        done = true; // already in the wanted state
+                    }
+                }
+                if (!done) {
+                    winrt::com_ptr<IUIAutomationInvokePattern> invoke;
+                    if (SUCCEEDED(el->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(invoke.put())))) {
+                        if (SUCCEEDED(invoke->Invoke()))
+                            done = true;
+                    }
+                }
+                Log(L"energy: quick-settings tile '%s' -> %s (done=%d)", name.c_str(), want ? L"on" : L"off", int(done));
+            }
+        }
+
+        SendChordKey(VK_ESCAPE, false);
+        if (done)
+            Sleep(400); // let the shell apply the change before we re-read
+    } while (false);
+
+    if (needUninit)
+        CoUninitialize();
+    return done;
+}
+
 bool SetEnergySaver(bool on)
 {
     std::scoped_lock lock(g_energyMutex);
@@ -362,6 +496,15 @@ bool SetEnergySaver(bool on)
             return true;
         }
     }
+
+    // Without elevation the HKLM write is denied. Drive the shell's own quick
+    // settings instead: it performs the privileged write on our behalf.
+    Log(L"energy: HKLM write unavailable, using quick-settings UIA proxy (want=%d)", int(on));
+    if (SetEnergySaverViaQuickSettings(on)) {
+        Log(L"energy: quick-settings proxy succeeded");
+        return true;
+    }
+    Log(L"energy: quick-settings proxy did not switch the tile");
 
     // Legacy Battery Saver path for pre-24H2 builds where the power setting exists.
     GUID* active = nullptr;
