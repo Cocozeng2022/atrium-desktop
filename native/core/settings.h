@@ -40,12 +40,12 @@ struct Material {
 };
 
 // What a piece of glass belongs to. Each but Global may have a material of its own
-// (Settings::materials, under kMaterialKeys); without one it takes the global material,
-// as do the popups not named here (notifications, control centre, tray, menus).
-enum class MaterialSurface : uint8_t { Global, Taskbar, Start, Launchpad, Spotlight, Widgets };
-inline constexpr size_t kMaterialSurfaces = 6;
+// (Settings::materials, under kMaterialKeys); without one it takes the global material.
+// Window is the glass on other apps' windows; Popup is Atrium's own floating panels.
+enum class MaterialSurface : uint8_t { Global, Taskbar, Start, Launchpad, Spotlight, Widgets, Window, Popup };
+inline constexpr size_t kMaterialSurfaces = 8;
 inline constexpr const wchar_t* kMaterialKeys[kMaterialSurfaces] = {
-    nullptr, L"materialTaskbar", L"materialStart", L"materialLaunchpad", L"materialSpotlight", L"materialWidgets"};
+    nullptr, L"materialTaskbar", L"materialStart", L"materialLaunchpad", L"materialSpotlight", L"materialWidgets", L"materialWindow", L"materialPopup"};
 
 struct Settings {
     static constexpr int kVersion = 2; // 2: Windows notifications on by default (v1 files are migrated)
@@ -224,8 +224,10 @@ struct Settings {
     std::wstring genieSpeed = L"normal"; // fastest | fast | normal | slow
     bool windowPeek = true;          // resting on a window's picture in the bar's preview shows that window, the others veiled
     // System app windows in the glass (shell/window_glass.h): other apps' top-level windows get the
-    // global material's tint, rounded corners and highlight rim through system composition.
+    // Window material's clear glass, rounded corners and highlight rim through system composition.
     bool windowGlass = false;
+    // Atrium's own floating panels (control centre, notifications, calendar, menus and trays).
+    bool popupGlass = true;
     bool hideBanners = false;        // Do Not Disturb: no system banners, the notifications still become cards
     bool winKeyStart = false;        // the Windows key alone opens Atrium's start menu instead of Windows'
     bool winNumbers = false;         // Win + 1..9, 0 open the bar's apps
