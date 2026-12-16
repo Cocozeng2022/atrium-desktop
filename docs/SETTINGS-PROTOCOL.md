@@ -25,7 +25,7 @@
 | `materialWidgets` | object / null | 同 `materialTaskbar` | null | 桌面小组件自己的材质，格式同 `materialTaskbar` |
 | `materialWindow` | object / null | 同 `materialTaskbar` | null | 其他应用顶层窗口的材质，格式同 `materialTaskbar`；液态为清澈透明，磨砂保留亚克力 |
 | `materialPopup` | object / null | 同 `materialTaskbar` | null | Atrium 浮窗的材质（通知、控制中心、托盘、日历、菜单），格式同 `materialTaskbar` |
-| `cornerRadius` | number | 0–200 DIP | 30 | 绘制时不超过高度的一半 |
+| `cornerRadius` | number | 0–200 DIP | 42 | 绘制时不超过高度的一半 |
 | `width` | number | 200–8000 DIP | 1200 | `autoWidth` 关闭时的固定宽度，不超过工作区 |
 | `height` | number | 32–160 DIP | 60 | |
 | `margin` | number | 0–400 DIP | 10 | 与工作区底边的距离 |
