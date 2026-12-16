@@ -140,6 +140,7 @@ internal sealed partial class BarSettings
             ["genieSpeed"] = GenieSpeed,
             ["windowPeek"] = WindowPeek,
             ["windowGlass"] = WindowGlass,
+            ["popupGlass"] = PopupGlass,
             ["hideBanners"] = HideBanners,
             ["remoteVisible"] = RemoteVisible,
             ["remoteAuto"] = RemoteAuto,
@@ -364,6 +365,7 @@ internal sealed partial class BarSettings
         s.GenieSpeed = NormalizeGenieSpeed(Str("genieSpeed", f.GenieSpeed));
         s.WindowPeek = Flag("windowPeek", f.WindowPeek);
         s.WindowGlass = Flag("windowGlass", f.WindowGlass);
+        s.PopupGlass = Flag("popupGlass", f.PopupGlass);
         s.HideBanners = Flag("hideBanners", f.HideBanners);
         s.RemoteVisible = Flag("remoteVisible", f.RemoteVisible);
         s.RemoteAuto = o != null && !o.ContainsKey("remoteAuto") && (o.ContainsKey("rustDeskAuto") || o.ContainsKey("uuAuto"))
