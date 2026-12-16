@@ -186,6 +186,9 @@ public:
 
     // The bar draws the glass layers; development screenshots keep popups capturable.
     static void SetGlassHost(GlassHost* host);
+    // The floating-window master switch (Settings.popupGlass): off gives every
+    // popup that takes the Popup material a plain panel instead of its glass.
+    static void SetPopupGlass(bool on);
     static void SetCapturable(bool capturable);
     // Whether popups may show in screenshots: true while the bar's backdrop
     // (Desktop Duplication) leaves them out by itself. UI thread.
@@ -263,6 +266,7 @@ private:
     void ApplyRegion();
     void PublishPanel();
     void StartGlassWait();
+    void ApplyGlassState();
     POINT PopOrigin(POINT a) const
     {
         const RECT& r = desktopLayer_ ? nativeWindow_ : window_;
@@ -277,8 +281,9 @@ private:
     bool activatable_;
     bool desktopLayer_ = false;
     bool clickThrough_ = false;
-    bool glassless_ = false;
-    MaterialSurface material_ = MaterialSurface::Global;
+    bool glassless_ = false;        // effective state: no glass layer under the content
+    bool explicitGlassless_ = false; // this surface opts out on its own (menu bar, peek, stage, ...)
+    MaterialSurface material_ = MaterialSurface::Popup;
     float insetDip_;
     bool visible_ = false;
     bool hiding_ = false;    // closing animation running
