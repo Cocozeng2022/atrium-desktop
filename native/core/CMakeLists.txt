@@ -210,8 +210,8 @@ target_link_libraries(atrium_core_lib PUBLIC
 add_executable(atrium_core WIN32 main.cpp app_launch.cpp app_runtime.cpp app_bars.cpp app_menubar.cpp app_handlers.cpp core.rc core.manifest)
 # build/win-x64/<Config>/Atrium.exe
 set_target_properties(atrium_core PROPERTIES OUTPUT_NAME "Atrium" RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-# Run elevated so the energy-saver tile can write HKLM EnergySaverState on 24H2+.
-target_link_options(atrium_core PRIVATE "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'")
+# Runs as the invoking user (asInvoker): the energy-saver tile is driven through
+# the shell's own quick settings, which needs no elevation.
 # The interface face (D40) next to the exe, as in the package.
 set(ui_fonts MiSans-Medium.otf MiSans-Demibold.otf MiSans-Semibold.otf)
 list(TRANSFORM ui_fonts PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/../../assets/fonts/)
