@@ -205,6 +205,10 @@ void BindStartMenuCallbacks(Settings& settings)
 
 void AbortStuckShutdown(HANDLE mutex, const wchar_t* reason)
 {
+    // windowGlass puts DWM attributes on *other processes'* windows. Those do not
+    // revert when we die, so restore them before the hard TerminateProcess below.
+    if (g_app.windowGlass)
+        g_app.windowGlass->Shutdown();
     g_app.chrome.reset();
     Log(L"%s", reason);
     ReleaseMutex(mutex);
@@ -739,6 +743,10 @@ void HandleAgentDropFilesMessage(LPARAM l)
 
 void ShutdownApp(HANDLE mutex, std::thread& startupThread)
 {
+    // Restore the external windows first: the glass marks live on other processes'
+    // HWNDs and must be undone while our handles and logging are still intact.
+    if (g_app.windowGlass)
+        g_app.windowGlass->Shutdown();
     g_app.desktopAgentStopping.store(true);
     g_app.displaysReady = false;
     ClearGamePauseWatch();
