@@ -36,7 +36,7 @@ internal sealed partial class BarSettings
 
     public string Preset { get; set; } = "liquid";
     public double Transparency { get; set; } = 0.95;
-    public double CornerRadius { get; set; } = 30;
+    public double CornerRadius { get; set; } = 42;
     public double Blur { get; set; } = 0.05;
     public double Refraction { get; set; } = 30;
     public double Edge { get; set; } = 24;
