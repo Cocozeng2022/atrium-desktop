@@ -110,6 +110,7 @@ Surface::Surface(HINSTANCE instance, const wchar_t* title, bool activatable, flo
     // in what it samples (Desktop Duplication always leaves it out; other
     // captures only while the bar uses Windows.Graphics.Capture).
     g_all.push_back(this);
+    ApplyGlassState(); // honour a popup-glass-off setting for surfaces created later
     ApplyCaptureExclusion();
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(dwrite_.put())))) {
         dwrite_ = nullptr;
