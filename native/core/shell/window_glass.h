@@ -1,9 +1,9 @@
 // System app windows in the glass material (setting windowGlass): the global material is laid over
-// other apps' top-level windows. The system compositor does the blur behind the window (acrylic,
-// tinted with the material's tint and opacity) and DWM the rounded corners and the highlight rim,
-// so nothing is injected into other processes and nothing on disk is changed. Windows that choose a
-// material of their own (WinUI/WinAppSDK frames, the shell, our own surfaces) are left alone; every
-// window touched is put back as it was when the setting is turned off or Atrium exits.
+// other apps' top-level windows. Liquid glass is clear: the whole window is composited translucently
+// so lists, cards and toolbars show the wallpaper through, with DWM rounded corners and a highlight
+// rim; frosted glass keeps the acrylic backdrop. Nothing is injected into other processes and nothing
+// on disk is changed. Windows that were already layered, the shell and our own surfaces are left
+// alone; every window touched is put back as it was when the setting is turned off or Atrium exits.
 #pragma once
 
 #include "settings.h"
