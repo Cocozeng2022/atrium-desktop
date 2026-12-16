@@ -19,7 +19,7 @@ internal sealed record PinnedApp(string Name, string Path, string Args, string A
 
 // What a piece of glass belongs to; MaterialSurface in native/core/settings.h. Each but Global may
 // have a material of its own; without one it takes the global material, as the other popups do.
-internal enum MaterialSurface { Global, Taskbar, Start, Launchpad, Spotlight, Widgets }
+internal enum MaterialSurface { Global, Taskbar, Start, Launchpad, Spotlight, Widgets, Window, Popup }
 
 // One glass material: what a preset sets (Material in native/core/settings.h).
 internal sealed record GlassMaterial(string Preset, double Transparency, double Blur, double Refraction, double Edge, double Dispersion,
@@ -31,7 +31,8 @@ internal sealed partial class BarSettings
     public const int CurrentVersion = 2;
 
     // The surfaces' own materials in settings.json, by MaterialSurface (kMaterialKeys).
-    public static readonly string?[] MaterialKeys = [null, "materialTaskbar", "materialStart", "materialLaunchpad", "materialSpotlight", "materialWidgets"];
+    public static readonly string?[] MaterialKeys =
+        [null, "materialTaskbar", "materialStart", "materialLaunchpad", "materialSpotlight", "materialWidgets", "materialWindow", "materialPopup"];
 
     public string Preset { get; set; } = "liquid";
     public double Transparency { get; set; } = 0.95;
@@ -200,7 +201,8 @@ internal sealed partial class BarSettings
     public bool GenieMinimize { get; set; }            // windows minimize into their bar icon with the genie effect
     public string GenieSpeed { get; set; } = "normal"; // fastest | fast | normal | slow
     public bool WindowPeek { get; set; } = true;       // resting on a window's picture in the bar's preview shows that window, the others veiled
-    public bool WindowGlass { get; set; }              // other apps' windows wear the global material (tint, rounded corners, highlight rim)
+    public bool WindowGlass { get; set; }              // other apps' windows wear the Window material (clear glass, corners, highlight rim)
+    public bool PopupGlass { get; set; } = true;       // Atrium's floating panels wear the Popup material
     public bool HideBanners { get; set; }              // Do Not Disturb: no system banners, notifications still become cards
     public bool RemoteVisible { get; set; }            // remote-control apps see Atrium; the glass shows the wallpaper
     public bool RemoteAuto { get; set; } = true;
@@ -338,7 +340,7 @@ internal sealed partial class BarSettings
         WidgetLocationRegion == o.WidgetLocationRegion && WidgetLocationCity == o.WidgetLocationCity &&
         WidgetLocationCoords == o.WidgetLocationCoords && WidgetLocationTimezone == o.WidgetLocationTimezone &&
         HideTaskbar == o.HideTaskbar && HideTaskbarKeepWindow == o.HideTaskbarKeepWindow && GenieMinimize == o.GenieMinimize && GenieSpeed == o.GenieSpeed &&
-        WindowPeek == o.WindowPeek && WindowGlass == o.WindowGlass && HideBanners == o.HideBanners &&
+        WindowPeek == o.WindowPeek && WindowGlass == o.WindowGlass && PopupGlass == o.PopupGlass && HideBanners == o.HideBanners &&
         RemoteVisible == o.RemoteVisible && RemoteAuto == o.RemoteAuto && PauseDuringGames == o.PauseDuringGames &&
         WinKeyStart == o.WinKeyStart && WinNumbers == o.WinNumbers &&
         StartOnLogin == o.StartOnLogin && StartupMode == o.StartupMode && AutoUpdate == o.AutoUpdate &&
