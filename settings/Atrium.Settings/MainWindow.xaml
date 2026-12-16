@@ -125,13 +125,9 @@
                                          Checked="OnMaterialTargetChecked" />
                             <RadioButton GroupName="materialtarget" Content="Widgets" Tag="Widgets" Style="{StaticResource SegmentStyle}"
                                          Checked="OnMaterialTargetChecked" />
-                            <RadioButton GroupName="materialtarget" Content="Window" Tag="Window" Style="{StaticResource SegmentStyle}"
-                                         Checked="OnMaterialTargetChecked" />
-                            <RadioButton GroupName="materialtarget" Content="Floating window" Tag="Popup" Style="{StaticResource SegmentStyle}"
-                                         Checked="OnMaterialTargetChecked" />
                         </local:SegmentTrack>
                         <TextBlock x:Name="MaterialGlobalNote" Style="{StaticResource FootnoteStyle}" Margin="4,0,0,0" TextWrapping="Wrap"
-                                   Text="The global material is for every surface that uses it. Pick Window for other apps' windows, or Floating window for Atrium's popups: notifications, the Control centre, the tray, the calendar and menus." />
+                                   Text="The global material is for every surface that uses it, and for the popups not listed here: notifications, the Control centre, the tray, the calendar and menus." />
                         <local:ToggleTile x:Name="FollowGlobalSwitch" Title="Use the global material" SwitchName="Use the global material"
                                           Toggled="OnFollowGlobalToggled" Visibility="Collapsed"
                                           Note="Turn off to give it a material of its own, starting from the global one." />
@@ -707,12 +703,6 @@
                                 <local:ToggleTile x:Name="GenieSwitch" Title="Genie effect" SwitchName="Minimize with the genie effect"
                                                   Toggled="OnGenieToggled" Flat="True"
                                                   Note="As on macOS, a window being minimized pours into its icon on the Atrium bar." />
-                                <local:ToggleTile x:Name="WindowGlassSwitch" Title="Window liquid glass" SwitchName="Apply liquid glass to app windows"
-                                                  Toggled="OnWindowGlassToggled" Flat="True"
-                                                  Note="Gives other apps' windows the Window material's clear glass, rounded corners and highlight rim through system composition." />
-                                <local:ToggleTile x:Name="PopupGlassSwitch" Title="Floating window glass" SwitchName="Glass on Atrium's floating panels"
-                                                  Toggled="OnPopupGlassToggled" Flat="True"
-                                                  Note="Turn off to draw Atrium's popups (notifications, Control centre, tray, calendar and menus) without their glass layer." />
                                 <StackPanel x:Name="GenieSpeedRow" Style="{StaticResource FlatRowStyle}" Visibility="Collapsed">
                                     <TextBlock Text="Genie speed" Style="{StaticResource RowTitleStyle}" />
                                     <local:SegmentTrack>
