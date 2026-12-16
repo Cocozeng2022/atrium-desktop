@@ -246,8 +246,6 @@ void ReadModuleSettingsJson(const json::JsonObject& o, Settings& s)
     if (o.HasKey(L"genieSpeed") && o.GetNamedValue(L"genieSpeed").ValueType() == json::JsonValueType::String)
         s.genieSpeed = std::wstring(o.GetNamedString(L"genieSpeed"));
     flag(L"windowPeek", s.windowPeek);
-    flag(L"windowGlass", s.windowGlass);
-    flag(L"popupGlass", s.popupGlass);
     flag(L"barDodge", s.barDodge);
     flag(L"barReserve", s.barReserve);
     flag(L"barFullscreenHide", s.barFullscreenHide);
@@ -577,8 +575,6 @@ void WriteSystemJson(const json::JsonObject& o, const Settings& s)
     flag(L"genieMinimize", s.genieMinimize);
     str(L"genieSpeed", s.genieSpeed);
     flag(L"windowPeek", s.windowPeek);
-    flag(L"windowGlass", s.windowGlass);
-    flag(L"popupGlass", s.popupGlass);
     flag(L"barDodge", s.barDodge);
     flag(L"barReserve", s.barReserve);
     flag(L"barFullscreenHide", s.barFullscreenHide);
