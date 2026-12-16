@@ -44,6 +44,7 @@
 #include "ui/popup_theme.h"
 #include "ui/stage_host.h"
 #include "ui/start_menu.h"
+#include "ui/surface.h"
 #include "ui/tray_panel.h"
 #include "ui/window_preview.h"
 #include "win32_path.h"
@@ -239,6 +240,7 @@ void ApplyDesktopAndSystemSettings(const Settings& s)
     g_app.preview->SetPeek(s.windowPeek);
     if (g_app.windowGlass)
         g_app.windowGlass->Apply(s);
+    Surface::SetPopupGlass(s.popupGlass);
     g_app.control->SetStage(g_app.userSettings.stageManager, s.stageOnRight);
     g_app.control->SetModules(s.controlRows, s.controlButtonSize);
     g_app.widgets->SetMaterial(s.widgetMaterial == L"dusk"  ? WidgetMaterial::Dusk :
