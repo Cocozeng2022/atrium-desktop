@@ -351,15 +351,10 @@ void ControlCenter::FlipModule(const std::wstring& id)
         const bool switched = SetSwitch(id, want);
         if (!switched)
             Log(L"control: %s could not be switched %s", id.c_str(), want ? L"on" : L"off");
-        if (id == L"airplane" && !switched)
-            OpenUri(L"ms-settings:network-airplanemode");
-        std::optional<bool> now = ReadSwitch(id);
-        // Plugged in, Windows keeps energy saver to its own switch (the threshold only counts on battery):
-        // the threshold goes back and its settings page opens instead.
-        if (id == L"energysaver" && want && now == false) {
-            SetEnergySaver(false);
-            OpenUri(L"ms-settings:batterysaver");
-        }
+        // A tile is a direct switch: apply the requested state and keep it. Never
+        // silently undo it or replace the click with a Settings page, which left
+        // energy saver and airplane mode unable to be toggled from the control centre.
+        std::optional<bool> now = switched ? std::optional<bool>(want) : ReadSwitch(id);
         PostResult(WM_CC_MODULES, [&] {
             if (!moduleSlot_)
                 moduleSlot_.emplace();
