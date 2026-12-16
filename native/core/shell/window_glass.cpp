@@ -172,7 +172,7 @@ struct WindowGlass::Impl {
         if (GetWindowTextLengthW(window) == 0)
             return false;
         DWORD cloaked = 0;
-        return !(SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0);
+        return FAILED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || cloaked == 0;
     }
 
     DWORD RimColor() const
