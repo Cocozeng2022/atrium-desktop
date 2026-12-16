@@ -1,9 +1,11 @@
-// System app windows in the glass material (setting windowGlass): the global material is laid over
-// other apps' top-level windows. Liquid glass is clear: the whole window is composited translucently
-// so lists, cards and toolbars show the wallpaper through, with DWM rounded corners and a highlight
-// rim; frosted glass keeps the acrylic backdrop. Nothing is injected into other processes and nothing
-// on disk is changed. Windows that were already layered, the shell and our own surfaces are left
-// alone; every window touched is put back as it was when the setting is turned off or Atrium exits.
+// System app windows in the glass material (setting windowGlass): other apps' top-level windows get
+// a real acrylic pane — the wallpaper is blurred live behind the whole window, so lists, cards and
+// toolbars all sit on glass while the app still paints its own crisp text and partitions. DWM adds
+// rounded corners and a highlight rim; a light, neutral veil keeps text readable in either theme.
+// Transparency and blur feed a continuous mapping, so every slider step changes the glass and there
+// is no preset cliff. Nothing is injected into other processes and nothing on disk is changed.
+// Windows that were already layered, the shell and our own surfaces are left alone; every window
+// touched is put back as it was when the setting is turned off or Atrium exits.
 #pragma once
 
 #include "settings.h"
