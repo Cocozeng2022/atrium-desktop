@@ -455,15 +455,16 @@ bool BarPainter::StepRipple(const BarScene& scene, double nowMs)
     frame_.rippleA = 0;
     if (scene.rippleMs <= 0)
         return false;
-    constexpr double kRippleMs = 720;
+    constexpr double kPressMs = 720, kHoverMs = 520;
+    const double duration = scene.rippleSoft ? kHoverMs : kPressMs;
     const double t = nowMs - scene.rippleMs;
-    if (t < 0 || t >= kRippleMs)
+    if (t < 0 || t >= duration)
         return false;
-    const float u = float(t / kRippleMs);
+    const float u = float(t / duration);
     frame_.rippleX = MapX(scene.rippleX);
     frame_.rippleY = scene.rippleY + frame_.slideY;
-    frame_.rippleR = (scene.bar.bottom - scene.bar.top) * 1.5f * motion::EaseOut(u);
-    frame_.rippleA = 0.9f * (1 - u) * (1 - u);
+    frame_.rippleR = (scene.bar.bottom - scene.bar.top) * (scene.rippleSoft ? 1.1f : 1.5f) * motion::EaseOut(u);
+    frame_.rippleA = (scene.rippleSoft ? 0.42f : 0.9f) * (1 - u) * (1 - u);
     return true;
 }
 
