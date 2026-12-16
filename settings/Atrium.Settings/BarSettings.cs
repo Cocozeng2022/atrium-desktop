@@ -32,7 +32,11 @@ internal sealed partial class BarSettings
     public const int CurrentVersion = 2;
 
     // The surfaces' own materials in settings.json, by MaterialSurface (kMaterialKeys).
-    public static readonly string?[] MaterialKeys = [null, "materialTaskbar", "materialStart", "materialLaunchpad", "materialSpotlight", "materialWidgets", "materialPopup"];
+    public static readonly string?[] MaterialKeys =
+    [
+        null, "materialTaskbar", "materialStart", "materialLaunchpad",
+        "materialSpotlight", "materialWidgets", "materialPopup"
+    ];
 
     public string Preset { get; set; } = "liquid";
     public double Transparency { get; set; } = 0.95;
