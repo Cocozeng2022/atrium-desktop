@@ -50,8 +50,7 @@ public sealed partial class MainWindow
 
     private bool WidgetMapShown => _page == WidgetsPage || (_page == MaterialPage && _materialSurface == MaterialSurface.Widgets);
 
-    private bool HeroShown(int page) => page is 1 or 2 ||
-        (page == MaterialPage && _materialSurface is MaterialSurface.Global or MaterialSurface.Taskbar or MaterialSurface.Window or MaterialSurface.Popup);
+    private bool HeroShown(int page) => page is 1 or 2 || (page == MaterialPage && _materialSurface is MaterialSurface.Global or MaterialSurface.Taskbar);
 
     private void OnMaterialTargetChecked(object sender, RoutedEventArgs e)
     {
