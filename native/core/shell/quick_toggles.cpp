@@ -1,9 +1,11 @@
 #include "shell/quick_toggles.h"
 #include "log.h"
 
-#include <winrt/base.h>
 #include <windows.h>
+#include <ole2.h>
 #include <uiautomation.h>
+
+#include <winrt/base.h>
 #include <asyncinfo.h>
 #include <powrprof.h>
 #include <powersetting.h>
