@@ -28,7 +28,7 @@
 #define DWMWA_SYSTEMBACKDROP_TYPE 38
 #endif
 #ifndef DWMSBT_NONE
-#define DWMSBT_NONE 0 // no system backdrop: the window's own clear glass shows the wallpaper through
+#define DWMSBT_NONE 0 // no system backdrop
 #endif
 #ifndef DWMSBT_TRANSIENTWINDOW
 #define DWMSBT_TRANSIENTWINDOW 3 // acrylic: the windows behind the glass are blurred live
@@ -97,8 +97,7 @@ struct WindowGlass::Impl {
         DWORD backdrop = 0;
         DWORD corner = 0;
         DWORD border = 0;
-        LONG_PTR exStyle = 0;
-        bool hasBackdrop = false, hasCorner = false, hasBorder = false, accentApplied = false, layeredApplied = false;
+        bool hasBackdrop = false, hasCorner = false, hasBorder = false, accentApplied = false;
     };
 
     bool enabled = false;
@@ -178,20 +177,6 @@ struct WindowGlass::Impl {
         return FAILED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || cloaked == 0;
     }
 
-    // Explorer and standard dialogs paint their own text with the system theme colors.
-    // ACCENT_ENABLE_ACRYLICBLURBEHIND tints the whole client area, which makes their
-    // text unreadable in light mode (white on white). Keep the backdrop material but
-    // skip the accent tint for these windows; the material still shows through.
-    static bool DrawsOwnText(HWND window)
-    {
-        wchar_t name[128]{};
-        const int length = GetClassNameW(window, name, static_cast<int>(std::size(name)));
-        if (length <= 0)
-            return false;
-        const std::wstring_view className(name, static_cast<size_t>(length));
-        return className == L"CabinetWClass" || className == L"#32770";
-    }
-
     DWORD RimColor() const
     {
         // The material's tint, lifted towards white by its highlight: the glass's bright rim.
@@ -206,64 +191,44 @@ struct WindowGlass::Impl {
         return static_cast<DWORD>((r << 16) | (g << 8) | b); // COLORREF: 0x00BBGGRR
     }
 
-    DWORD TintColor() const
+    // ACCENT_ENABLE_ACRYLICBLURBEHIND wants 0xAABBGGRR. `material.transparency` is
+    // the amount of glass (1 = a clear pane, 0 = the veil at its strongest): a low
+    // alpha keeps the app's own text crisp while the backdrop blur shows the wallpaper
+    // through the whole window. A white tint at high alpha is what used to turn the
+    // Explorer's dark text white, so the veil is deliberately neutral and restrained.
+    //
+    // This is a continuous mapping: blur and transparency each move the veil a little,
+    // so every slider step changes the glass. There is no preset cliff at 70%.
+    DWORD VeilColor() const
     {
-        // ACCENT_ENABLE_ACRYLICBLURBEHIND wants 0xAABBGGRR: opacity from the material's transparency
-        // (1 = clear glass, no veil), hue from its tint.
-        const double clear = std::clamp(material.transparency, 0.0, 1.0);
-        const auto alpha = static_cast<uint32_t>(std::lround((1.0 - clear) * 255.0));
-        const uint32_t r = (material.tint >> 16) & 0xFF;
-        const uint32_t g = (material.tint >> 8) & 0xFF;
-        const uint32_t b = material.tint & 0xFF;
-        return (alpha << 24) | (b << 16) | (g << 8) | r;
-    }
-
-    // Liquid is a clear material: the window itself becomes slightly translucent so
-    // its whole client area (lists, cards, toolbars) shows the wallpaper through, not
-    // just the title bar. Frosted keeps the old acrylic backdrop for the frosted preset.
-    bool Frosted() const { return material.blur >= 0.7; }
-
-    static BYTE ClearAlpha(double transparency)
-    {
-        // 255 = opaque, lower = more wallpaper. The clear end (~0.95) lands near 222,
-        // enough glass to read through without losing the ink of the app's own text.
-        const double clear = std::clamp(transparency, 0.0, 1.0);
-        return static_cast<BYTE>(std::lround(255.0 - 35.0 * clear));
+        const double glass = std::clamp(material.transparency, 0.0, 1.0);
+        const double blur = std::clamp(material.blur, 0.0, 1.0);
+        // 0.95 clear / 0.05 blur -> ~14; 1.0 blur -> ~46. Never enough to wash out ink.
+        const double alpha = std::clamp(6.0 + 9.0 * (1.0 - glass) + 40.0 * blur, 6.0, 56.0);
+        return static_cast<DWORD>(std::lround(alpha)) << 24; // AABBGGRR, neutral RGB 0
     }
 
     bool Paint(HWND window) const
     {
-        const bool frosted = Frosted();
-        const DWORD backdrop = frosted ? DWMSBT_TRANSIENTWINDOW : DWMSBT_NONE;
+        // A real liquid pane: the acrylic accent blurs the wallpaper live behind the
+        // whole window, so lists, cards and toolbars all sit on glass; DWM adds the
+        // rounded corners and the bright rim. The app still paints its own text and
+        // partitions, which stay crisp because the veil is light and neutral.
+        const DWORD backdrop = DWMSBT_TRANSIENTWINDOW;
         DwmSetWindowAttribute(window, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
-        const DWORD corner = material.edge > 0.0 ? DWMWCP_ROUND : DWMWCP_DEFAULT;
+        const DWORD corner = DWMWCP_ROUND;
         DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
         if (material.highlight > 0.0) {
             const DWORD rim = RimColor();
             DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, &rim, sizeof(rim));
         }
-        if (!frosted) {
-            // A layered window keeps the app painting its own text and section cards:
-            // only the composited result is translucent, so partitions stay crisp and
-            // no foreign process is injected. Eligibility skips windows that arrived
-            // layered; only windows we layered here are restored below.
-            const LONG_PTR exStyle = GetWindowLongPtrW(window, GWL_EXSTYLE);
-            if ((exStyle & WS_EX_LAYERED) == 0)
-                SetWindowLongPtrW(window, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
-            SetLayeredWindowAttributes(window, 0, ClearAlpha(material.transparency), LWA_ALPHA);
-            return false; // no accent to undo: it was the white-text and frosted-glass cause
-        }
-        if (DrawsOwnText(window))
-            return false; // frosted backdrop only; an accent tint would wash out the text
-        return SetAccent(window, kAccentAcrylicBlurBehind, TintColor());
+        return SetAccent(window, kAccentAcrylicBlurBehind, VeilColor());
     }
 
     void ApplyWindow(HWND window)
     {
         if (!enabled || !IsWindow(window))
             return;
-        // A window we made layered must stay eligible on later material changes:
-        // Eligible() deliberately skips windows that were layered before we saw them.
         if (applied.contains(window)) {
             Paint(window);
             return;
@@ -271,12 +236,10 @@ struct WindowGlass::Impl {
         if (!Eligible(window))
             return;
         Original original;
-        original.exStyle = GetWindowLongPtrW(window, GWL_EXSTYLE);
         original.hasBackdrop = SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_SYSTEMBACKDROP_TYPE, &original.backdrop, sizeof(original.backdrop)));
         original.hasCorner = SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &original.corner, sizeof(original.corner)));
         original.hasBorder = SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_BORDER_COLOR, &original.border, sizeof(original.border)));
         original.accentApplied = Paint(window);
-        original.layeredApplied = !Frosted() && (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_LAYERED) != 0;
         applied.emplace(window, original);
     }
 
@@ -300,10 +263,6 @@ struct WindowGlass::Impl {
             }
             if (original.accentApplied)
                 SetAccent(window, kAccentDisabled, 0);
-            if (original.layeredApplied) {
-                SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
-                SetWindowLongPtrW(window, GWL_EXSTYLE, original.exStyle);
-            }
         }
         applied.erase(it);
     }
@@ -356,7 +315,6 @@ struct WindowGlass::Impl {
             enabled = false;
             return;
         }
-        const bool wasFrosted = Frosted();
         const bool first = !enabled;
         const bool changed = first || !(wanted == material);
         material = wanted;
@@ -364,37 +322,18 @@ struct WindowGlass::Impl {
         InstallHooks();
         if (!changed)
             return;
-        if (!first && wasFrosted != Frosted()) {
-            // Undo the old mode's effect before painting the new one: an acrylic
-            // accent and a layered window are different compositing paths.
-            for (auto& entry : applied) {
-                const HWND window = entry.first;
-                if (!IsWindow(window))
-                    continue;
-                if (wasFrosted && entry.second.accentApplied) {
-                    SetAccent(window, kAccentDisabled, 0);
-                    entry.second.accentApplied = false;
-                }
-                if (!wasFrosted && entry.second.layeredApplied) {
-                    SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
-                    SetWindowLongPtrW(window, GWL_EXSTYLE, entry.second.exStyle);
-                    entry.second.layeredApplied = false;
-                }
-            }
-        }
         if (!first) {
+            // One compositing path for every slider position: repaint in place. The
+            // veil is continuous, so no mode needs undoing between presets.
             for (auto& entry : applied) {
                 const HWND window = entry.first;
-                if (!IsWindow(window))
-                    continue;
-                Paint(window);
-                if (!Frosted() && (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_LAYERED) != 0)
-                    entry.second.layeredApplied = true;
+                if (IsWindow(window))
+                    Paint(window);
             }
         }
         EnumWindows(&Impl::Collect, reinterpret_cast<LPARAM>(this));
-        Log(L"window-glass: %s, %zu window(s) in %s glass (tint #%06X, transparency %.2f, alpha %u)", first ? L"on" : L"material changed", applied.size(),
-            Frosted() ? L"frosted" : L"clear liquid", material.tint & 0xFFFFFF, material.transparency, unsigned(ClearAlpha(material.transparency)));
+        Log(L"window-glass: %s, %zu window(s) in liquid glass (transparency %.2f, blur %.2f, veil alpha %u)", first ? L"on" : L"material changed",
+            applied.size(), material.transparency, material.blur, unsigned(VeilColor() >> 24));
     }
 };
 
