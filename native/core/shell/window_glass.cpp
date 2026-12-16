@@ -211,9 +211,7 @@ struct WindowGlass::Impl {
         const int luma = static_cast<int>((r * 54 + g * 183 + b * 19) / 256);
         const int grey = 110 + (luma * 90) / 255; // 110 (dark tint) .. 200 (white), never 255
         const double alpha = std::clamp(6.0 + 9.0 * (1.0 - glass) + 40.0 * blur + 12.0 * highlight, 6.0, 64.0);
-        return (static_cast<DWORD>(std::lround(alpha)) << 24) |
-               (static_cast<DWORD>(grey) << 16) |
-               (static_cast<DWORD>(grey) << 8) |
+        return (static_cast<DWORD>(std::lround(alpha)) << 24) | (static_cast<DWORD>(grey) << 16) | (static_cast<DWORD>(grey) << 8) |
                static_cast<DWORD>(grey); // AABBGGRR, neutral
     }
 
