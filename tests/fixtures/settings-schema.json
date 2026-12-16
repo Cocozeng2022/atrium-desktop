@@ -15,6 +15,7 @@
     "materialLaunchpad": {"type": "material", "default": null},
     "materialSpotlight": {"type": "material", "default": null},
     "materialWidgets": {"type": "material", "default": null},
+    "materialPopup": {"type": "material", "default": null},
     "cornerRadius": {"type": "number", "default": 30, "min": 0, "max": 200, "uiMin": 0, "uiMax": 80, "uiScale": 1, "sliderProp": "CornerRadius"},
     "width": {"type": "number", "default": 1200, "min": 200, "max": 8000, "uiMin": 300, "uiMax": 4000, "uiScale": 1, "sliderProp": "Width"},
     "height": {"type": "number", "default": 60, "min": 32, "max": 160, "uiMin": 32, "uiMax": 120, "uiScale": 1, "sliderProp": "Height"},
