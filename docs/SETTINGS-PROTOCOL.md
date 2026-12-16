@@ -23,7 +23,7 @@
 | `materialLaunchpad` | object / null | 同 `materialTaskbar` | null | 启动台自己的材质，格式同 `materialTaskbar` |
 | `materialSpotlight` | object / null | 同 `materialTaskbar` | null | 聚焦搜索自己的材质，格式同 `materialTaskbar` |
 | `materialWidgets` | object / null | 同 `materialTaskbar` | null | 桌面小组件自己的材质，格式同 `materialTaskbar` |
-| `materialPopup` | object / null | 同 `materialTaskbar` | null | 浮窗卡片自己的材质，格式同 `materialTaskbar`：任务栏窗口预览与快速设置面板的卡片。`null` 时使用通透默认值（transparency 0.35、blur 0.85），不再透出桌面壁纸原图；设置中心“材质”页选“Cards”调节 |
+| `materialPopup` | object / null | 同 `materialTaskbar` | null | 浮窗卡片自己的材质，格式同 `materialTaskbar`：任务栏窗口预览与快速设置面板的卡片。`null` 时跟随全局材质（与全局透明度、模糊等设置保持同步）；设置中心“材质”页选“Cards”可单独调节 |
 | `cornerRadius` | number | 0–200 DIP | 30 | 绘制时不超过高度的一半 |
 | `width` | number | 200–8000 DIP | 1200 | `autoWidth` 关闭时的固定宽度，不超过工作区 |
 | `height` | number | 32–160 DIP | 60 | |
