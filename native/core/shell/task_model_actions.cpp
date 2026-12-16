@@ -66,10 +66,25 @@ void TaskModel::Impl::Launch(const std::wstring& key)
                 fallback->Queue(std::move(plan), m->second.source.exePath);
             return;
         }
-        // A chat app running in the tray whose icon could not be clicked (not listed yet, the
-        // tray not hosted): started again, it would open another account's login window.
+        // A chat app closed to its tray has a live process but no visible window, so the
+        // visible-window filter above left an empty list. Starting it again would open a
+        // second account's login window; instead restore its already-hidden main window.
+        // Without this the bar icon only bounces and the app never appears when the tray
+        // click could not be delegated (tray not hosted).
         if (m != meta.end() && MessengerOfProgram(m->second.source.exePath) != Messenger::None && detail::ProcessRuns(m->second.source.exePath)) {
-            Log(L"tasks: %s runs, its tray icon not reached: not started again", PathFindFileNameW(m->second.source.exePath.c_str()));
+            const std::wstring& exe = m->second.source.exePath;
+            if (HWND hidden = detail::FindHiddenMainWindowForExe(exe)) {
+                Log(L"tasks: %s runs in tray: restoring its hidden window", PathFindFileNameW(exe.c_str()));
+                ShowWindowAsync(hidden, IsIconic(hidden) ? SW_RESTORE : SW_SHOW);
+                // Activate after the window is actually visible; a direct BringToFront here
+                // would be skipped by its IsWindowVisible guard during the async show.
+                if (restoreMsg)
+                    PostMessageW(ui, restoreMsg, 0, reinterpret_cast<LPARAM>(hidden));
+                else
+                    BringToFront(hidden);
+                return;
+            }
+            Log(L"tasks: %s runs, its tray icon not reached: not started again", PathFindFileNameW(exe.c_str()));
             return;
         }
     }
