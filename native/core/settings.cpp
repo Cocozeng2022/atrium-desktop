@@ -645,19 +645,9 @@ Material Settings::MaterialFor(MaterialSurface surface) const
 {
     if (const auto& own = materials[size_t(surface)])
         return *own;
-    // Popup cards (window previews, control centre) sit over live content. The
-    // global liquid material (transparency 0.95) samples the desktop wallpaper
-    // almost verbatim, which reads as a wallpaper picture rather than glass.
-    // Until the user sets materialPopup, give these cards a genuinely translucent
-    // default: a strong tint mix and a heavier blur hide the sampled wallpaper
-    // while keeping the refraction / highlight / shadow glass cues.
-    if (surface == MaterialSurface::Popup) {
-        Material m{preset, transparency, blur, refraction, edge, dispersion, highlight, shadow, tint};
-        m.transparency = 0.35; // tintMix 0.65 -> wallpaper no longer shows through
-        m.blur = 0.85;         // frosted backdrop, no sharp wallpaper image
-        m.preset = L"custom";
-        return m;
-    }
+    // Every surface, including the Popup cards (window previews, control centre),
+    // uses the global material until the user gives it its own. This keeps the
+    // cards transparent and in step with the global settings the user tunes live.
     return Material{preset, transparency, blur, refraction, edge, dispersion, highlight, shadow, tint};
 }
 
