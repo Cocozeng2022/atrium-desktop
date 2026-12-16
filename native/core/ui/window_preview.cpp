@@ -69,6 +69,7 @@ std::unordered_map<const WindowPreview*, PreviewIconCache>& PreviewCaches()
 
 WindowPreview::WindowPreview(HINSTANCE instance) : surface_(instance, L"Atrium Window Previews", false), peek_(instance)
 {
+    surface_.SetMaterial(MaterialSurface::Popup);
     surface_.paint = [this](Canvas& c) { Paint(c); };
     surface_.message = [this](UINT m, WPARAM w, LPARAM l, LRESULT& r) { return Message(m, w, l, r); };
     surface_.onDismiss = [this] { Close(); };
