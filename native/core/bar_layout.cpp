@@ -342,6 +342,7 @@ BarScene Bar::InitLayoutScene(const RelayoutTarget& target, const LayoutMetrics&
     scene.rippleX = scene_.rippleX + shift.x;
     scene.rippleY = scene_.rippleY + shift.y;
     scene.rippleMs = scene_.rippleMs;
+    scene.rippleSoft = scene_.rippleSoft;
     return scene;
 }
 
