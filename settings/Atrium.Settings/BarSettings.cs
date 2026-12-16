@@ -19,7 +19,8 @@ internal sealed record PinnedApp(string Name, string Path, string Args, string A
 
 // What a piece of glass belongs to; MaterialSurface in native/core/settings.h. Each but Global may
 // have a material of its own; without one it takes the global material, as the other popups do.
-internal enum MaterialSurface { Global, Taskbar, Start, Launchpad, Spotlight, Widgets }
+// Popup: the window-preview and control-centre cards (materialPopup).
+internal enum MaterialSurface { Global, Taskbar, Start, Launchpad, Spotlight, Widgets, Popup }
 
 // One glass material: what a preset sets (Material in native/core/settings.h).
 internal sealed record GlassMaterial(string Preset, double Transparency, double Blur, double Refraction, double Edge, double Dispersion,
@@ -31,7 +32,7 @@ internal sealed partial class BarSettings
     public const int CurrentVersion = 2;
 
     // The surfaces' own materials in settings.json, by MaterialSurface (kMaterialKeys).
-    public static readonly string?[] MaterialKeys = [null, "materialTaskbar", "materialStart", "materialLaunchpad", "materialSpotlight", "materialWidgets"];
+    public static readonly string?[] MaterialKeys = [null, "materialTaskbar", "materialStart", "materialLaunchpad", "materialSpotlight", "materialWidgets", "materialPopup"];
 
     public string Preset { get; set; } = "liquid";
     public double Transparency { get; set; } = 0.95;
@@ -229,14 +230,29 @@ internal sealed partial class BarSettings
 
     public GlassMaterial GlobalMaterial => new(Preset, Transparency, Blur, Refraction, Edge, Dispersion, Highlight, Shadow, Tint);
 
-    // The material `surface` is drawn with: its own, else the global one.
-    public GlassMaterial MaterialFor(MaterialSurface surface) => Materials[(int)surface] ?? GlobalMaterial;
+    // Popup cards sit over live content: the global liquid material (transparency
+    // 0.95) samples the wallpaper almost verbatim and reads as a picture, not
+    // glass. Mirror native/core/settings.cpp's fallback until materialPopup is set.
+    private static GlassMaterial PopupFallback(GlassMaterial global) => global with
+    {
+        Preset = "custom",
+        Transparency = 0.35,
+        Blur = 0.85,
+    };
+
+    // The material `surface` is drawn with: its own, else the global one (Popup: its translucent fallback).
+    public GlassMaterial MaterialFor(MaterialSurface surface)
+    {
+        if (Materials[(int)surface] is { } own) return own;
+        return surface == MaterialSurface.Popup ? PopupFallback(GlobalMaterial) : GlobalMaterial;
+    }
 
     // These settings with `surface`'s material in the material's fields: what its glass is drawn with.
     public BarSettings ForSurface(MaterialSurface surface)
     {
         var copy = Clone();
         if (Materials[(int)surface] is { } own) copy.SetGlobalMaterial(own);
+        else if (surface == MaterialSurface.Popup) copy.SetGlobalMaterial(PopupFallback(GlobalMaterial));
         return copy;
     }
 
