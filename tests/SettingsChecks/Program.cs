@@ -422,7 +422,7 @@ Require(new PinnedApp("Explorer", "", "", "Microsoft.Windows.Explorer").AllowsMu
     ownMaterial.Materials[(int)MaterialSurface.Start] = BarSettings.Frosted().GlobalMaterial;
     Require(BarSettings.FromJson(ownMaterial.ToJson(), new()).SameAs(ownMaterial) && !ownMaterial.SameAs(new BarSettings()),
         "A surface's own material must survive a round trip and count as an edit.");
-    Require(ownMaterial.ForSurface(MaterialSurface.Start).Blur == 1 && ownMaterial.ForSurface(MaterialSurface.Taskbar).Blur == 0.5 &&
+    Require(ownMaterial.ForSurface(MaterialSurface.Start).Blur == 1 && ownMaterial.ForSurface(MaterialSurface.Taskbar).Blur == 0.05 &&
             ownMaterial.ForSurface(MaterialSurface.Start).Width == ownMaterial.Width,
         "A surface's settings must carry its own material, or the global one, and nothing else of it.");
     Require(BarSettings.FromJson(JsonNode.Parse("""{"materialStart":null}""")!.AsObject(), ownMaterial).Materials[(int)MaterialSurface.Start] == null &&
