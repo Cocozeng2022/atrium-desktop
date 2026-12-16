@@ -444,10 +444,10 @@ bool SetEnergySaverViaQuickSettings(bool want)
         if (FAILED(uia->CreatePropertyCondition(UIA_ControlTypePropertyId, v, typeCond.put())))
             break;
 
-        winrt::com_ptr<IUIAutomationElementCollection> buttons;
+        winrt::com_ptr<IUIAutomationElementArray> buttons;
         if (SUCCEEDED(root->FindAll(TreeScope_Descendants, typeCond.get(), buttons.put()))) {
             int count = 0;
-            buttons->get_Count(&count);
+            buttons->get_Length(&count);
             for (int i = 0; i < count && !done; ++i) {
                 winrt::com_ptr<IUIAutomationElement> el;
                 if (FAILED(buttons->GetElement(i, el.put())))
