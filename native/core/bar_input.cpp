@@ -128,14 +128,6 @@ void Bar::HandleMouseMove(HWND h, WPARAM w, POINT pt)
         if (hover != scene_.hoverKey) {
             appVolumeWheel_.Reset();
             scene_.hoverKey = hover;
-            // Highlighting a button sends a gentle ripple through the glass; a bare
-            // move across empty bar stays calm. The full wave is reserved for a press.
-            if (!hover.empty() && !pressedLeft_) {
-                scene_.rippleX = float(pt.x);
-                scene_.rippleY = float(pt.y);
-                scene_.rippleMs = ClockMs();
-                scene_.rippleSoft = true;
-            }
             // With a preview up, the next app's windows follow the pointer without the tooltip's delay.
             const bool quick = previewShown_ || (previewOpen && previewOpen());
             HideTooltip();
@@ -425,7 +417,6 @@ void Bar::HandleButtonDown(HWND h, UINT m, WPARAM w, POINT pt)
         scene_.rippleX = float(pt.x);
         scene_.rippleY = float(pt.y);
         scene_.rippleMs = ClockMs();
-        scene_.rippleSoft = false;
     }
     SetCapture(h);
     Publish();
