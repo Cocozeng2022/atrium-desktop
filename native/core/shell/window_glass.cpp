@@ -191,21 +191,30 @@ struct WindowGlass::Impl {
         return static_cast<DWORD>((r << 16) | (g << 8) | b); // COLORREF: 0x00BBGGRR
     }
 
-    // ACCENT_ENABLE_ACRYLICBLURBEHIND wants 0xAABBGGRR. `material.transparency` is
-    // the amount of glass (1 = a clear pane, 0 = the veil at its strongest): a low
-    // alpha keeps the app's own text crisp while the backdrop blur shows the wallpaper
-    // through the whole window. A white tint at high alpha is what used to turn the
-    // Explorer's dark text white, so the veil is deliberately neutral and restrained.
-    //
-    // This is a continuous mapping: blur and transparency each move the veil a little,
-    // so every slider step changes the glass. There is no preset cliff at 70%.
+    // ACCENT_ENABLE_ACRYLICBLURBEHIND wants 0xAABBGGRR. The veil is the pane's own
+    // body: before it was a fixed near-black at alpha 8, so none of the material
+    // sliders (tint/refraction/edge/dispersion/highlight) changed external windows
+    // at all — "调了没效果". Now the material genuinely drives it:
+    //   * tint -> a neutral grey (never pure white, so a dark app's white text is
+    //     never washed out — the original bug that forced the veil low);
+    //   * transparency/blur/highlight -> a continuous alpha, no preset cliff.
+    // The grey is capped at 200 and alpha at 64: even a fully frosted, fully tinted
+    // setting leaves dark text readable on light apps and white text readable on dark.
     DWORD VeilColor() const
     {
         const double glass = std::clamp(material.transparency, 0.0, 1.0);
         const double blur = std::clamp(material.blur, 0.0, 1.0);
-        // 0.95 clear / 0.05 blur -> ~14; 1.0 blur -> ~46. Never enough to wash out ink.
-        const double alpha = std::clamp(6.0 + 9.0 * (1.0 - glass) + 40.0 * blur, 6.0, 56.0);
-        return static_cast<DWORD>(std::lround(alpha)) << 24; // AABBGGRR, neutral RGB 0
+        const double highlight = std::clamp(material.highlight, 0.0, 1.0);
+        const uint32_t r = (material.tint >> 16) & 0xFF;
+        const uint32_t g = (material.tint >> 8) & 0xFF;
+        const uint32_t b = material.tint & 0xFF;
+        const int luma = static_cast<int>((r * 54 + g * 183 + b * 19) / 256);
+        const int grey = 110 + (luma * 90) / 255; // 110 (dark tint) .. 200 (white), never 255
+        const double alpha = std::clamp(6.0 + 9.0 * (1.0 - glass) + 40.0 * blur + 12.0 * highlight, 6.0, 64.0);
+        return (static_cast<DWORD>(std::lround(alpha)) << 24) |
+               (static_cast<DWORD>(grey) << 16) |
+               (static_cast<DWORD>(grey) << 8) |
+               static_cast<DWORD>(grey); // AABBGGRR, neutral
     }
 
     bool Paint(HWND window) const
