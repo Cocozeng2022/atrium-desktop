@@ -18,11 +18,12 @@
 | `highlight` | number | 0–1 | 0.80 | 边缘高光与玻璃下内容的鲜艳度 |
 | `shadow` | number | 0–1 | 0.30 | 投影浓度 |
 | `tint` | string | `#RRGGBB` | `#FFFFFF` | 染色 |
-| `materialTaskbar` | object / null | 见说明 | null | 任务栏自己的材质。对象含 `preset`、`transparency`、`blur`、`refraction`、`edge`、`dispersion`、`highlight`、`shadow`、`tint` 九项，键名、范围与上面的全局材质相同，缺少的项取全局材质的值；`null` 表示跟随全局材质（设置中心“材质”页选“全局”时调节的就是上面那组）。其他类型的值忽略。保存时总是写出这一键。没有单独列出的弹窗（通知、控制中心、托盘、日历、菜单等）始终使用全局材质 |
+| `materialTaskbar` | object / null | 见说明 | null | 任务栏自己的材质。对象含 `preset`、`transparency`、`blur`、`refraction`、`edge`、`dispersion`、`highlight`、`shadow`、`tint` 九项，键名、范围与上面的全局材质相同，缺少的项取全局材质的值；`null` 表示跟随全局材质（设置中心“材质”页选“全局”时调节的就是上面那组）。其他类型的值忽略。保存时总是写出这一键。没有单独列出的弹窗（通知、托盘、日历、菜单等）始终使用全局材质；窗口预览与控制中心卡片见 `materialPopup` |
 | `materialStart` | object / null | 同 `materialTaskbar` | null | 开始菜单自己的材质，格式同 `materialTaskbar` |
 | `materialLaunchpad` | object / null | 同 `materialTaskbar` | null | 启动台自己的材质，格式同 `materialTaskbar` |
 | `materialSpotlight` | object / null | 同 `materialTaskbar` | null | 聚焦搜索自己的材质，格式同 `materialTaskbar` |
 | `materialWidgets` | object / null | 同 `materialTaskbar` | null | 桌面小组件自己的材质，格式同 `materialTaskbar` |
+| `materialPopup` | object / null | 同 `materialTaskbar` | null | 浮窗卡片自己的材质，格式同 `materialTaskbar`：任务栏窗口预览与快速设置面板的卡片。`null` 时使用通透默认值（transparency 0.35、blur 0.85），不再透出桌面壁纸原图；设置中心“材质”页选“Cards”调节 |
 | `cornerRadius` | number | 0–200 DIP | 30 | 绘制时不超过高度的一半 |
 | `width` | number | 200–8000 DIP | 1200 | `autoWidth` 关闭时的固定宽度，不超过工作区 |
 | `height` | number | 32–160 DIP | 60 | |
