@@ -34,7 +34,6 @@
 #include "shell/usb_volume.h"
 #include "shell/wechat_source.h"
 #include "shell/win_key.h"
-#include "shell/window_glass.h"
 #include "ui/calendar_panel.h"
 #include "ui/control_center.h"
 #include "ui/desktop_widgets.h"
@@ -205,10 +204,6 @@ void BindStartMenuCallbacks(Settings& settings)
 
 void AbortStuckShutdown(HANDLE mutex, const wchar_t* reason)
 {
-    // windowGlass puts DWM attributes on *other processes'* windows. Those do not
-    // revert when we die, so restore them before the hard TerminateProcess below.
-    if (g_app.windowGlass)
-        g_app.windowGlass->Shutdown();
     g_app.chrome.reset();
     Log(L"%s", reason);
     ReleaseMutex(mutex);
@@ -631,7 +626,6 @@ void InitializeSubsystems(HINSTANCE instance, Settings& settings)
     g_app.usb = std::make_unique<UsbVolumeMonitor>([host = g_app.host] { PostMessageW(host, WM_USB, 0, 0); });
     BindNoteAndWidgetCallbacks();
     g_app.preview = std::make_unique<WindowPreview>(instance);
-    g_app.windowGlass = std::make_unique<WindowGlass>();
     g_app.ime = std::make_unique<ImeBubble>(instance);
     g_app.moonrise = std::make_unique<Moonrise>(instance);
     g_app.moonrise->onActivate = [](const std::wstring& key, HMONITOR monitor) {
@@ -743,10 +737,6 @@ void HandleAgentDropFilesMessage(LPARAM l)
 
 void ShutdownApp(HANDLE mutex, std::thread& startupThread)
 {
-    // Restore the external windows first: the glass marks live on other processes'
-    // HWNDs and must be undone while our handles and logging are still intact.
-    if (g_app.windowGlass)
-        g_app.windowGlass->Shutdown();
     g_app.desktopAgentStopping.store(true);
     g_app.displaysReady = false;
     ClearGamePauseWatch();
