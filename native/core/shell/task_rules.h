@@ -95,7 +95,14 @@ inline HWND SelectActivationTarget(HWND owner, bool ownerEnabled, ActivationCand
     return owner;
 }
 
-inline bool IsSystemHelperWindowClass(std::wstring_view className) { return className == L"IME" || className == L"MSCTFIME UI" || className == L"GDI+ Window"; }
+inline bool IsSystemHelperWindowClass(std::wstring_view className)
+{
+    // Qt chat apps (WeChat/Weixin) keep a hidden tray-message helper window with a real caption
+    // and full-frame size (e.g. Qt51514WxTrayIconMessageWindowClass), larger than the real main
+    // window. It must never be picked as the app's hidden main window and shown as a blank window.
+    return className == L"IME" || className == L"MSCTFIME UI" || className == L"GDI+ Window" ||
+           className.find(L"TrayIconMessageWindow") != std::wstring_view::npos;
+}
 
 inline bool HasAppFrameStyle(DWORD style, DWORD exStyle)
 {
