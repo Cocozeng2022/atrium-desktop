@@ -55,6 +55,7 @@ void Bar::HandleTouchDown(HWND h, uint32_t id, POINT pt, ULONGLONG now)
     scene_.rippleX = float(pt.x);
     scene_.rippleY = float(pt.y);
     scene_.rippleMs = ClockMs();
+    scene_.rippleSoft = false;
     Publish();
 }
 
