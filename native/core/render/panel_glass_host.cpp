@@ -100,7 +100,11 @@ GlassParams ParamsFor(const Settings& settings, float scale, float insetDip, Mat
     // only at the low end avoids double images at medium settings.
     p.blurMix = float(std::min(1.0, s.blur * 4.0));
     p.blurLod = float(1.0 + 4.5 * s.blur);
-    p.tintMix = float(1.0 - s.transparency);
+    // A clear pane still needs a visible body of glass, otherwise it reads as a
+    // plain translucent card with no liquid feel. Give the tint a floor so the
+    // glass always has substance, while leaving the centre transparent enough to
+    // show the refracted backdrop. Full tint (transparency 0) stays fully opaque.
+    p.tintMix = float(std::clamp(0.12 + 0.88 * (1.0 - s.transparency), 0.0, 1.0));
     p.tintR = float((s.tint >> 16) & 0xFF) / 255.f;
     p.tintG = float((s.tint >> 8) & 0xFF) / 255.f;
     p.tintB = float(s.tint & 0xFF) / 255.f;
