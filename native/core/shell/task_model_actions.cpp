@@ -51,26 +51,13 @@ void TaskModel::Impl::Launch(const std::wstring& key)
                 return;
             }
         auto m = meta.find(key);
-        const uint32_t targetPid = task && task->pid ? task->pid : (m != meta.end() ? m->second.pid : 0);
-        const std::wstring openTarget =
-            (m != meta.end() && targetPid != 0 && (IsMultiInstanceMessenger(m->second.source.exePath) || IsMultiInstanceMessenger(m->second.source.aumid))) ?
-                InstanceTaskKey(m->second.source.exePath, targetPid) :
-                (m != meta.end() ? m->second.source.exePath : std::wstring{});
-        if (m != meta.end() && openExisting && Lower(PathFindFileNameW(m->second.source.exePath.c_str())) != L"explorer.exe" && openExisting(openTarget)) {
-            // Its tray icon was clicked (an app running in the background). Most open their
-            // window then; one that does not within a moment is started as its pin starts it
-            // (a single-instance app then shows its window) instead of the click doing nothing (#15).
-            // Never a chat app: WeChat, QQ and the like run several accounts side by side, and
-            // starting one again opens another one's login window.
-            if (auto plan = PlanFor(key); plan && MessengerOfProgram(m->second.source.exePath) == Messenger::None)
-                fallback->Queue(std::move(plan), m->second.source.exePath);
-            return;
-        }
         // A chat app closed to its tray has a live process but no visible window, so the
-        // visible-window filter above left an empty list. Starting it again would open a
-        // second account's login window; instead restore its already-hidden main window.
-        // Without this the bar icon only bounces and the app never appears when the tray
-        // click could not be delegated (tray not hosted).
+        // visible-window filter above left an empty list. Restore its already-hidden main
+        // window before trying the tray icon: OpenExisting() reports success as soon as a
+        // tray click is sent, even when the app ignores it (icon unavailable / overflow
+        // hidden - the observed stateHr=0x80040201 case), and that optimistic return would
+        // skip this path and leave the bar icon just bouncing. Starting the app again
+        // would open another account's login window.
         if (m != meta.end() && MessengerOfProgram(m->second.source.exePath) != Messenger::None && detail::ProcessRuns(m->second.source.exePath)) {
             const std::wstring& exe = m->second.source.exePath;
             if (HWND hidden = detail::FindHiddenMainWindowForExe(exe)) {
@@ -85,6 +72,21 @@ void TaskModel::Impl::Launch(const std::wstring& key)
                 return;
             }
             Log(L"tasks: %s runs, its tray icon not reached: not started again", PathFindFileNameW(exe.c_str()));
+            return;
+        }
+        const uint32_t targetPid = task && task->pid ? task->pid : (m != meta.end() ? m->second.pid : 0);
+        const std::wstring openTarget =
+            (m != meta.end() && targetPid != 0 && (IsMultiInstanceMessenger(m->second.source.exePath) || IsMultiInstanceMessenger(m->second.source.aumid))) ?
+                InstanceTaskKey(m->second.source.exePath, targetPid) :
+                (m != meta.end() ? m->second.source.exePath : std::wstring{});
+        if (m != meta.end() && openExisting && Lower(PathFindFileNameW(m->second.source.exePath.c_str())) != L"explorer.exe" && openExisting(openTarget)) {
+            // Its tray icon was clicked (an app running in the background). Most open their
+            // window then; one that does not within a moment is started as its pin starts it
+            // (a single-instance app then shows its window) instead of the click doing nothing (#15).
+            // Never a chat app: WeChat, QQ and the like run several accounts side by side, and
+            // starting one again opens another one's login window.
+            if (auto plan = PlanFor(key); plan && MessengerOfProgram(m->second.source.exePath) == Messenger::None)
+                fallback->Queue(std::move(plan), m->second.source.exePath);
             return;
         }
     }
