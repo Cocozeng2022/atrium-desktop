@@ -389,6 +389,8 @@ bool WriteEnergySaverStateDirect(bool on)
     return rc == ERROR_SUCCESS;
 }
 
+bool SetEnergySaverLegacy(bool on);
+
 // Direct HKLM write (if already elevated) or one UAC-prompted helper child, then
 // confirm the shell's state value actually changed. Falls back to the legacy
 // battery-threshold path on builds without EnergySaverState.
