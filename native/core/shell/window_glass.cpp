@@ -154,7 +154,6 @@ struct WindowGlass::Impl {
             L"MultitaskingViewFrame",
             L"tooltips_class32",
             L"#32768",
-            L"#32770",
             L"SysShadow",
             L"TaskListThumbnailWnd",
         };
@@ -173,6 +172,20 @@ struct WindowGlass::Impl {
             return false;
         DWORD cloaked = 0;
         return FAILED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || cloaked == 0;
+    }
+
+    // Explorer and standard dialogs paint their own text with the system theme colors.
+    // ACCENT_ENABLE_ACRYLICBLURBEHIND tints the whole client area, which makes their
+    // text unreadable in light mode (white on white). Keep the backdrop material but
+    // skip the accent tint for these windows; the material still shows through.
+    static bool DrawsOwnText(HWND window)
+    {
+        wchar_t name[128]{};
+        const int length = GetClassNameW(window, name, static_cast<int>(std::size(name)));
+        if (length <= 0)
+            return false;
+        const std::wstring_view className(name, static_cast<size_t>(length));
+        return className == L"CabinetWClass" || className == L"#32770";
     }
 
     DWORD RimColor() const
@@ -211,6 +224,8 @@ struct WindowGlass::Impl {
             const DWORD rim = RimColor();
             DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, &rim, sizeof(rim));
         }
+        if (DrawsOwnText(window))
+            return false; // backdrop only; an accent tint would wash out the text
         return SetAccent(window, kAccentAcrylicBlurBehind, TintColor());
     }
 
