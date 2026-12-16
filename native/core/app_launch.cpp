@@ -168,8 +168,26 @@ std::thread StartLogonUpdate(const Settings& settings)
     });
 }
 
+// Runs only inside the runas helper child: write the modern Windows 11 Energy
+// Saver state (1 = on, 2 = off). This is the value the shell's own quick-setting
+// tile toggles; writing it under elevation is what actually switches the mode.
+bool ApplyElevatedEnergySaver(bool on)
+{
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Power", 0, KEY_SET_VALUE, &key) != ERROR_SUCCESS)
+        return false;
+    const DWORD state = on ? 1u : 2u;
+    const LSTATUS rc = RegSetValueExW(key, L"EnergySaverState", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&state), sizeof(state));
+    RegCloseKey(key);
+    if (rc == ERROR_SUCCESS)
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"Power"), SMTO_ABORTIFHUNG, 2000, nullptr);
+    return rc == ERROR_SUCCESS;
+}
+
 std::optional<int> HandleLaunchCommand(const CoreLaunchOptions& launch, HINSTANCE instance)
 {
+    if (launch.applyEnergySaver.has_value())
+        return ApplyElevatedEnergySaver(*launch.applyEnergySaver) ? 0 : 1;
     if (launch.uninstall) {
         if (MessageBoxW(nullptr, Tr(L"Uninstall Atrium? Your personal settings and desktop widget layout will be kept."), L"Atrium",
                         MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND) != IDYES)
