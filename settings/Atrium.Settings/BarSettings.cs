@@ -234,21 +234,12 @@ internal sealed partial class BarSettings
 
     public GlassMaterial GlobalMaterial => new(Preset, Transparency, Blur, Refraction, Edge, Dispersion, Highlight, Shadow, Tint);
 
-    // Popup cards sit over live content: the global liquid material (transparency
-    // 0.95) samples the wallpaper almost verbatim and reads as a picture, not
-    // glass. Mirror native/core/settings.cpp's fallback until materialPopup is set.
-    private static GlassMaterial PopupFallback(GlassMaterial global) => global with
-    {
-        Preset = "custom",
-        Transparency = 0.35,
-        Blur = 0.85,
-    };
-
-    // The material `surface` is drawn with: its own, else the global one (Popup: its translucent fallback).
+    // The material `surface` is drawn with: its own, else the global one. Popup
+    // cards (window previews, control centre) follow the global material too, so
+    // they stay transparent and in step with the settings the user tunes live.
     public GlassMaterial MaterialFor(MaterialSurface surface)
     {
-        if (Materials[(int)surface] is { } own) return own;
-        return surface == MaterialSurface.Popup ? PopupFallback(GlobalMaterial) : GlobalMaterial;
+        return Materials[(int)surface] is { } own ? own : GlobalMaterial;
     }
 
     // These settings with `surface`'s material in the material's fields: what its glass is drawn with.
@@ -256,7 +247,6 @@ internal sealed partial class BarSettings
     {
         var copy = Clone();
         if (Materials[(int)surface] is { } own) copy.SetGlobalMaterial(own);
-        else if (surface == MaterialSurface.Popup) copy.SetGlobalMaterial(PopupFallback(GlobalMaterial));
         return copy;
     }
 
