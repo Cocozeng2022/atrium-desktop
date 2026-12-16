@@ -3,7 +3,7 @@
     "version": {"type": "number", "default": 2, "min": 1, "max": 2},
     "preset": {"type": "enum", "default": "liquid", "values": ["liquid", "frosted", "custom"], "fallback": "custom"},
     "transparency": {"type": "number", "default": 0.95, "min": 0, "max": 1, "uiMin": 0, "uiMax": 100, "uiScale": 100, "sliderProp": "Transparency"},
-    "blur": {"type": "number", "default": 0.5, "min": 0, "max": 1, "uiMin": 0, "uiMax": 100, "uiScale": 100, "sliderProp": "Blur"},
+    "blur": {"type": "number", "default": 0.05, "min": 0, "max": 1, "uiMin": 0, "uiMax": 100, "uiScale": 100, "sliderProp": "Blur"},
     "refraction": {"type": "number", "default": 30, "min": 0, "max": 60, "uiMin": 0, "uiMax": 60, "uiScale": 1, "sliderProp": "Refraction"},
     "edge": {"type": "number", "default": 24, "min": 1, "max": 80, "uiMin": 1, "uiMax": 80, "uiScale": 1, "sliderProp": "Edge"},
     "dispersion": {"type": "number", "default": 0.3, "min": 0, "max": 0.5, "uiMin": 0, "uiMax": 50, "uiScale": 100, "sliderProp": "Dispersion"},
