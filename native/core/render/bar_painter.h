@@ -89,11 +89,9 @@ struct BarScene {
     // icon hopping a few times (attentionBounce).
     bool alertLight = true;
     bool alertBounce = false;
-    // Ripple in the glass (window px), started at ClockMs() `rippleMs`. A press uses
-    // the full wave; a hover highlight uses a gentler one that fades faster.
+    // Press ripple in the glass (window px), started at ClockMs() `rippleMs`.
     float rippleX = 0, rippleY = 0;
     double rippleMs = 0;
-    bool rippleSoft = false;
 };
 
 // What the glass needs each frame: the stretched shape, local rise and ripple.
