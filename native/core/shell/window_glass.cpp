@@ -346,7 +346,7 @@ struct WindowGlass::Impl {
     void ApplySettings(const Settings& settings)
     {
         const bool want = settings.windowGlass;
-        const Material wanted = settings.MaterialFor(MaterialSurface::Global);
+        const Material wanted = settings.MaterialFor(MaterialSurface::Window);
         if (!want) {
             if (enabled || !applied.empty()) {
                 RestoreAll();
