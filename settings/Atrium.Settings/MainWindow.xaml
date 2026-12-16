@@ -125,9 +125,11 @@
                                          Checked="OnMaterialTargetChecked" />
                             <RadioButton GroupName="materialtarget" Content="Widgets" Tag="Widgets" Style="{StaticResource SegmentStyle}"
                                          Checked="OnMaterialTargetChecked" />
+                            <RadioButton GroupName="materialtarget" Content="Cards" Tag="Popup" Style="{StaticResource SegmentStyle}"
+                                         Checked="OnMaterialTargetChecked" />
                         </local:SegmentTrack>
                         <TextBlock x:Name="MaterialGlobalNote" Style="{StaticResource FootnoteStyle}" Margin="4,0,0,0" TextWrapping="Wrap"
-                                   Text="The global material is for every surface that uses it, and for the popups not listed here: notifications, the Control centre, the tray, the calendar and menus." />
+                                   Text="The global material is for every surface that uses it, and for the popups not listed here: notifications, the tray, the calendar and menus. Cards sets the window previews and the Control centre's quick-setting tiles." />
                         <local:ToggleTile x:Name="FollowGlobalSwitch" Title="Use the global material" SwitchName="Use the global material"
                                           Toggled="OnFollowGlobalToggled" Visibility="Collapsed"
                                           Note="Turn off to give it a material of its own, starting from the global one." />
