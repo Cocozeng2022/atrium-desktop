@@ -5,6 +5,7 @@
 #include <powrprof.h>
 #include <powersetting.h>
 #include <roapi.h>
+#include <shellapi.h>
 #include <windows.networking.connectivity.h>
 #include <windows.networking.networkoperators.h>
 #include <wrl/client.h>
@@ -34,6 +35,8 @@ constexpr wchar_t kNightLightKey[] =
     L"default$windows.data.bluelightreduction.bluelightreductionstate\\windows.data.bluelightreduction.bluelightreductionstate";
 constexpr wchar_t kPersonalizeKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 constexpr wchar_t kEnergySaverKey[] = L"Software\\Atrium\\EnergySaver";
+constexpr wchar_t kEnergySaverStateKey[] = L"SYSTEM\\CurrentControlSet\\Control\\Power";
+constexpr wchar_t kEnergySaverStateValue[] = L"EnergySaverState";
 constexpr wchar_t kRadioStateKey[] = L"SYSTEM\\CurrentControlSet\\Control\\RadioManagement\\SystemRadioState";
 constexpr CLSID kRadioManagementClsid = {0x581333F6, 0x28DB, 0x41BE, {0xBC, 0x7A, 0xFF, 0x20, 0x1F, 0x12, 0xF3, 0xF6}};
 constexpr IID kIRadioManagerIid = {0xDB3AFBFB, 0x08E6, 0x46C6, {0xAA, 0x70, 0xBF, 0x9A, 0x34, 0xC3, 0x0A, 0xB7}};
@@ -264,12 +267,54 @@ bool SetNightLight(bool on)
     return rc == ERROR_SUCCESS;
 }
 
+// Reads the value the shell tile owns (1 = on, 2 = off) so the card reflects the
+// real mode on modern builds; falls back to the legacy power-status flag.
+std::optional<bool> ReadEnergySaverState()
+{
+    DWORD value = 0;
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, kEnergySaverStateKey, kEnergySaverStateValue, RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS)
+        return std::nullopt;
+    return value == 1u;
+}
+
 std::optional<bool> ReadEnergySaver()
 {
+    if (const auto state = ReadEnergySaverState())
+        return state;
     SYSTEM_POWER_STATUS sps{};
     if (!GetSystemPowerStatus(&sps))
         return std::nullopt;
     return (sps.SystemStatusFlag & 1u) != 0;
+}
+
+// Timer wait without Sleep: wait on a never-signalled event until it times out.
+bool WaitForEnergySaverState(bool on, DWORD timeoutMs)
+{
+    const DWORD deadline = GetTickCount() + timeoutMs;
+    do {
+        if (const auto state = ReadEnergySaverState(); state && *state == on)
+            return true;
+        HANDLE timer = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (timer) {
+            WaitForSingleObject(timer, 120);
+            CloseHandle(timer);
+        }
+    } while (GetTickCount() < deadline);
+    return false;
+}
+
+// Ask the already-elevated helper child (Atrium.exe --apply-energy-saver=on|off)
+// to write HKLM. runas triggers exactly one UAC prompt; the child writes and exits
+// before the instance mutex, so it never starts the shell or loops back.
+bool LaunchEnergySaverHelper(bool on)
+{
+    wchar_t self[MAX_PATH]{};
+    if (!GetModuleFileNameW(nullptr, self, MAX_PATH))
+        return false;
+    const wchar_t* args = on ? L"--apply-energy-saver=on" : L"--apply-energy-saver=off";
+    const HINSTANCE result = ShellExecuteW(nullptr, L"runas", self, args, nullptr, SW_HIDE);
+    return reinterpret_cast<INT_PTR>(result) > 32;
 }
 
 struct EnergySaverInput {
@@ -329,9 +374,35 @@ EnergySaverPlan PlanEnergySaver(const EnergySaverInput& in)
     return plan;
 }
 
+// Writes HKLM directly when the process already has the privilege; otherwise
+// returns false so the caller can launch the elevated helper.
+bool WriteEnergySaverStateDirect(bool on)
+{
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kEnergySaverStateKey, 0, KEY_SET_VALUE, &key) != ERROR_SUCCESS)
+        return false;
+    const DWORD state = on ? 1u : 2u;
+    const LSTATUS rc = RegSetValueExW(key, kEnergySaverStateValue, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&state), sizeof(state));
+    RegCloseKey(key);
+    if (rc == ERROR_SUCCESS)
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"Power"), SMTO_ABORTIFHUNG, 2000, nullptr);
+    return rc == ERROR_SUCCESS;
+}
+
+// Direct HKLM write (if already elevated) or one UAC-prompted helper child, then
+// confirm the shell's state value actually changed. Falls back to the legacy
+// battery-threshold path on builds without EnergySaverState.
 bool SetEnergySaver(bool on)
 {
     std::scoped_lock lock(g_energyMutex);
+    const bool written = WriteEnergySaverStateDirect(on) || (LaunchEnergySaverHelper(on) && WaitForEnergySaverState(on, 20000));
+    if (written)
+        return true;
+    return SetEnergySaverLegacy(on);
+}
+
+bool SetEnergySaverLegacy(bool on)
+{
     GUID* active = nullptr;
     if (PowerGetActiveScheme(nullptr, &active) != ERROR_SUCCESS || !active)
         return false;
