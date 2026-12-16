@@ -65,7 +65,7 @@ struct Settings {
     std::array<std::optional<Material>, kMaterialSurfaces> materials;
 
     // Layout and content.
-    double cornerRadius = 30;        // clamped to half the bar height when drawn
+    double cornerRadius = 42;        // clamped to half the bar height when drawn
     double width = 1200;             // maximum width when autoWidth
     double height = 60;
     double margin = 12;              // gap above the bottom of the work area (DIP, on the 4 grid)
