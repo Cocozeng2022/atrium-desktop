@@ -67,7 +67,9 @@ public sealed partial class MainWindow
     private void OnFollowGlobalToggled(object sender, RoutedEventArgs e)
     {
         if (_loading || _materialSurface == MaterialSurface.Global) return;
-        CurrentSettings.Materials[(int)_materialSurface] = FollowGlobalSwitch.IsOn ? null : CurrentSettings.GlobalMaterial;
+        // Give the surface its own material starting from what it currently shows —
+        // for Popup that is the translucent fallback, not the global liquid one.
+        CurrentSettings.Materials[(int)_materialSurface] = FollowGlobalSwitch.IsOn ? null : CurrentSettings.MaterialFor(_materialSurface);
         LoadMaterialControls();
         Changed();
     }
