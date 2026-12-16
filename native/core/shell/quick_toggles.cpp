@@ -404,6 +404,66 @@ void SendChordKey(WORD vk, bool withWin)
     SendInput(UINT(n), in, sizeof(INPUT));
 }
 
+// Waits on a never-signalled event: WaitForSingleObject times out after `ms`,
+// which is a timer wait rather than a blocking Sleep.
+void WaitMs(DWORD ms)
+{
+    const winrt::handle timer{CreateEventW(nullptr, TRUE, FALSE, nullptr)};
+    if (timer)
+        WaitForSingleObject(timer.get(), ms);
+}
+
+// Toggles one Energy Saver tile. TogglePattern tells us its state; some builds
+// expose the tile as an InvokePattern button instead.
+bool ToggleEnergyTile(IUIAutomationElement* el, bool want)
+{
+    winrt::com_ptr<IUIAutomationTogglePattern> toggle;
+    if (SUCCEEDED(el->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(toggle.put())))) {
+        ToggleState state = ToggleState_Off;
+        if (SUCCEEDED(toggle->get_CurrentToggleState(&state)) && (state == ToggleState_On) != want)
+            return SUCCEEDED(toggle->Toggle());
+        return true; // already in the wanted state
+    }
+    winrt::com_ptr<IUIAutomationInvokePattern> invoke;
+    return SUCCEEDED(el->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(invoke.put()))) && SUCCEEDED(invoke->Invoke());
+}
+
+// Finds the Energy Saver button among the quick settings and toggles it.
+bool FindAndToggleTile(IUIAutomation* uia, bool want)
+{
+    winrt::com_ptr<IUIAutomationElement> root;
+    if (FAILED(uia->GetRootElement(root.put())))
+        return false;
+    VARIANT v{};
+    v.vt = VT_I4;
+    v.lVal = UIA_ButtonControlTypeId;
+    winrt::com_ptr<IUIAutomationCondition> typeCond;
+    if (FAILED(uia->CreatePropertyCondition(UIA_ControlTypePropertyId, v, typeCond.put())))
+        return false;
+    winrt::com_ptr<IUIAutomationElementArray> buttons;
+    if (FAILED(root->FindAll(TreeScope_Descendants, typeCond.get(), buttons.put())))
+        return false;
+    int count = 0;
+    buttons->get_Length(&count);
+    for (int i = 0; i < count; ++i) {
+        winrt::com_ptr<IUIAutomationElement> el;
+        if (FAILED(buttons->GetElement(i, el.put())))
+            continue;
+        BSTR bstr = nullptr;
+        if (FAILED(el->get_CurrentName(&bstr)) || !bstr)
+            continue;
+        const std::wstring name(bstr, SysStringLen(bstr));
+        SysFreeString(bstr);
+        if (!TileNameMatches(name))
+            continue;
+        const bool done = ToggleEnergyTile(el.get(), want);
+        Log(L"energy: quick-settings tile '%s' -> %s (done=%d)", name.c_str(), want ? L"on" : L"off", int(done));
+        if (done)
+            return true;
+    }
+    return false;
+}
+
 // Drive the Windows quick settings through UI Automation: open the panel
 // (Win+A), find the Energy Saver toggle and invoke it, then close the panel.
 // This needs no elevation — the shell performs the HKLM write as itself.
@@ -411,82 +471,28 @@ void SendChordKey(WORD vk, bool withWin)
 bool SetEnergySaverViaQuickSettings(bool want)
 {
     // COM must be up on this worker thread; Apartment or MTA both work for UIA.
-    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool needUninit = SUCCEEDED(co);
-    bool done = false;
-    do {
+
+    // A tile toggles; don't invert it when already in the wanted state.
+    const auto before = ReadEnergySaver();
+    bool done = before && *before == want;
+
+    if (!done) {
         winrt::com_ptr<IUIAutomation> uia;
         HRESULT hr = CoCreateInstance(__uuidof(CUIAutomation8), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(uia.put()));
         if (FAILED(hr))
             hr = CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(uia.put()));
-        if (FAILED(hr))
-            break;
 
-        // A tile toggles; read the current state so we don't invert the wrong way.
-        const auto before = ReadEnergySaver();
-        if (before && *before == want) { // already in the wanted state
-            done = true;
-            break;
+        if (SUCCEEDED(hr)) {
+            SendChordKey('A', true); // Win+A opens quick settings
+            WaitMs(700);             // let the panel animate in
+            done = FindAndToggleTile(uia.get(), want);
+            SendChordKey(VK_ESCAPE, false);
+            if (done)
+                WaitMs(400); // let the shell apply it before we re-read
         }
-
-        // Open the quick settings panel.
-        SendChordKey('A', true); // Win+A
-        Sleep(700);
-
-        winrt::com_ptr<IUIAutomationElement> root;
-        if (FAILED(uia->GetRootElement(root.put())))
-            break;
-
-        VARIANT v{};
-        v.vt = VT_I4;
-        v.lVal = UIA_ButtonControlTypeId;
-        winrt::com_ptr<IUIAutomationCondition> typeCond;
-        if (FAILED(uia->CreatePropertyCondition(UIA_ControlTypePropertyId, v, typeCond.put())))
-            break;
-
-        winrt::com_ptr<IUIAutomationElementArray> buttons;
-        if (SUCCEEDED(root->FindAll(TreeScope_Descendants, typeCond.get(), buttons.put()))) {
-            int count = 0;
-            buttons->get_Length(&count);
-            for (int i = 0; i < count && !done; ++i) {
-                winrt::com_ptr<IUIAutomationElement> el;
-                if (FAILED(buttons->GetElement(i, el.put())))
-                    continue;
-                BSTR bstr = nullptr;
-                if (FAILED(el->get_CurrentName(&bstr)) || !bstr)
-                    continue;
-                const std::wstring name(bstr, SysStringLen(bstr));
-                SysFreeString(bstr);
-                if (!TileNameMatches(name))
-                    continue;
-
-                // Prefer TogglePattern (its ToggleState tells us the current value);
-                // some builds expose the tile as an InvokePattern button instead.
-                winrt::com_ptr<IUIAutomationTogglePattern> toggle;
-                if (SUCCEEDED(el->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(toggle.put())))) {
-                    ToggleState state = ToggleState_Off;
-                    if (SUCCEEDED(toggle->get_CurrentToggleState(&state)) && (state == ToggleState_On) != want) {
-                        if (SUCCEEDED(toggle->Toggle()))
-                            done = true;
-                    } else {
-                        done = true; // already in the wanted state
-                    }
-                }
-                if (!done) {
-                    winrt::com_ptr<IUIAutomationInvokePattern> invoke;
-                    if (SUCCEEDED(el->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(invoke.put())))) {
-                        if (SUCCEEDED(invoke->Invoke()))
-                            done = true;
-                    }
-                }
-                Log(L"energy: quick-settings tile '%s' -> %s (done=%d)", name.c_str(), want ? L"on" : L"off", int(done));
-            }
-        }
-
-        SendChordKey(VK_ESCAPE, false);
-        if (done)
-            Sleep(400); // let the shell apply the change before we re-read
-    } while (false);
+    }
 
     if (needUninit)
         CoUninitialize();
