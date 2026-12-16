@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cwchar>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,9 @@ struct CoreLaunchOptions {
     bool desktopAgent = false;
     DWORD desktopAgentCorePid = 0;
     uint64_t desktopAgentGeneration = 0;
+    // When set, the elevated helper child writes EnergySaverState (1 = on, 2 =
+    // off) and exits immediately, without starting the shell UI.
+    std::optional<bool> applyEnergySaver;
 };
 
 namespace detail {
@@ -112,6 +116,10 @@ inline CoreLaunchOptions ParseCoreLaunchOptions(const std::vector<std::wstring>&
             options.debugCapturable = true;
         else if (arg == L"--replace")
             options.replace = true;
+        else if (arg == L"--apply-energy-saver=on")
+            options.applyEnergySaver = true;
+        else if (arg == L"--apply-energy-saver=off")
+            options.applyEnergySaver = false;
     }
     return options;
 }
