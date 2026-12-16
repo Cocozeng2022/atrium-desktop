@@ -145,7 +145,7 @@ struct WindowGlass::Impl {
             return false;
         constexpr std::wstring_view kShellClasses[] = {
             L"Progman", L"WorkerW", L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Windows.UI.Core.CoreWindow", L"Xaml_WindowedPopupClass",
-            L"ForegroundStaging", L"MultitaskingViewFrame", L"tooltips_class32", L"#32768", L"SysShadow", L"TaskListThumbnailWnd",
+            L"ForegroundStaging", L"MultitaskingViewFrame", L"tooltips_class32", L"#32768", L"#32770", L"SysShadow", L"TaskListThumbnailWnd",
         };
         for (const std::wstring_view skip : kShellClasses)
             if (className == skip)
