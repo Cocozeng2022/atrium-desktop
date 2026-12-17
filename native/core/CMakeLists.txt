@@ -112,6 +112,7 @@ add_library(atrium_core_lib STATIC
     shell/folder_stacks.cpp
     shell/desktop_icons.cpp
     shell/desktop_shelf.cpp
+    shell/energy_saver_uia.cpp
     shell/wechat_source.cpp
     shell/wechat_db.cpp
     shell/feishu_source.cpp
