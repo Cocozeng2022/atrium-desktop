@@ -8,6 +8,7 @@
 #include "log.h"
 
 #include <windows.h>
+#include <ole2.h>
 #include <shellapi.h>
 #include <uiautomation.h>
 
@@ -154,6 +155,22 @@ std::optional<DWORD> ReadEnergyState()
     return value;
 }
 
+HWND NativeHandle(IUIAutomationElement* window)
+{
+    if (!window)
+        return nullptr;
+    UIA_HWND handle{};
+    if (FAILED(window->get_CurrentNativeWindowHandle(&handle)))
+        return nullptr;
+    return reinterpret_cast<HWND>(handle);
+}
+
+bool IsOffscreen(IUIAutomationElement* element)
+{
+    BOOL offscreen = FALSE;
+    return element && SUCCEEDED(element->get_CurrentIsOffscreen(&offscreen)) && offscreen;
+}
+
 void CloseWindow(IUIAutomationElement* window)
 {
     if (!window)
@@ -162,6 +179,20 @@ void CloseWindow(IUIAutomationElement* window)
     if (SUCCEEDED(window->GetCurrentPatternAs(UIA_WindowPatternId, IID_PPV_ARGS(pattern.put()))) && pattern)
         pattern->Close();
 }
+
+// Restore the foreground window we displaced, if the OS moved focus to Settings.
+class ForegroundGuard {
+public:
+    ForegroundGuard() : previous_(GetForegroundWindow()) {}
+    ~ForegroundGuard()
+    {
+        if (previous_ && previous_ != GetForegroundWindow())
+            SetForegroundWindow(previous_);
+    }
+
+private:
+    HWND previous_;
+};
 
 } // namespace
 
@@ -179,15 +210,28 @@ bool ToggleEnergySaverViaUia(bool on)
     if (before && *before == wanted)
         return true;
 
-    const bool existed = FindSettingsWindow(uia.get()) != nullptr;
-    // Always navigate to the energy page: an already-open Settings window may
-    // be showing a different page. The URI activates the existing window in place.
-    ShellExecuteW(nullptr, L"open", kSettingsUri, nullptr, nullptr, SW_SHOWMINIMIZED);
+    ForegroundGuard foreground;
+    auto existing = FindSettingsWindow(uia.get());
+    const bool existed = existing != nullptr;
+    const bool wasOffscreen = existed && IsOffscreen(existing.get());
+
+    // Navigate to the energy page. A visible window is required for the XAML
+    // tree to be built, so restore a minimized Settings window without activating.
+    ShellExecuteW(nullptr, L"open", kSettingsUri, nullptr, nullptr, SW_SHOWNORMAL);
     auto window = FindSettingsWindow(uia.get());
     const auto pageDeadline = clock::now() + std::chrono::seconds(12);
     while (clock::now() < pageDeadline) {
         Pause(400);
         window = FindSettingsWindow(uia.get());
+        if (!window)
+            continue;
+        if (IsOffscreen(window.get())) {
+            const HWND hwnd = NativeHandle(window.get());
+            if (hwnd)
+                ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            Pause(400);
+            window = FindSettingsWindow(uia.get());
+        }
         if (window && FindDescendant(uia.get(), window.get(), UIA_AutomationIdPropertyId, kPageMarkerId))
             break;
     }
@@ -222,8 +266,13 @@ bool ToggleEnergySaverViaUia(bool on)
                 break;
         }
     }
-    if (!existed)
+    if (!existed) {
         CloseWindow(window.get());
+    } else if (wasOffscreen) {
+        const HWND hwnd = NativeHandle(window.get());
+        if (hwnd && IsWindow(hwnd))
+            ShowWindow(hwnd, SW_MINIMIZE);
+    }
     return result;
 }
 
