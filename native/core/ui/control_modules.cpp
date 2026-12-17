@@ -343,12 +343,6 @@ void ControlCenter::FlipModule(const std::wstring& id)
         if (id == L"airplane" && !switched)
             OpenUri(L"ms-settings:network-airplanemode");
         std::optional<bool> now = ReadSwitch(id);
-        // Plugged in, Windows keeps energy saver to its own switch (the threshold only counts on battery):
-        // the threshold goes back and its settings page opens instead.
-        if (id == L"energysaver" && want && now == false) {
-            SetEnergySaver(false);
-            OpenUri(L"ms-settings:batterysaver");
-        }
         PostResult(WM_CC_MODULES, [&] {
             if (!moduleSlot_)
                 moduleSlot_.emplace();
